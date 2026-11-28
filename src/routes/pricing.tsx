@@ -413,12 +413,6 @@ function Pricing() {
               activePlanId === planSlug && (planSlug === 'free' || isPaidActive)
             const bullets = PLAN_FEATURE_BULLETS[planSlug]
             const priceLabel = formatPlanPrice(p.price_tzs, p.price_usd)
-            const headerLabel =
-              planSlug === 'free'
-                ? 'I · Free'
-                : planSlug === 'pro'
-                  ? 'II · Operator'
-                  : 'III · Institutional'
 
             const cleanSummary =
               planSlug === 'free'
@@ -451,33 +445,26 @@ function Pricing() {
                 id={p.id}
                 className={`flex min-w-0 flex-col rounded-2xl p-6 transition-all duration-200 lg:p-8 ${surfaceClasses}`}
               >
-                {/* Top Header Row: Clean Label (No "TIER") + In-Flow Badges */}
-                <div className="flex min-h-[26px] flex-wrap items-center justify-between gap-2">
-                  <span
-                    className={`font-mono text-xs font-semibold tracking-wide lg:text-[13px] ${
-                      isHighlighted ? 'text-[#B85D19]' : 'text-[#57534E]'
-                    }`}
-                  >
-                    {headerLabel}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {isHighlighted && (
-                      <span className="rounded-full border border-[#B85D19]/30 bg-[#B85D19]/10 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold tracking-wide text-[#B85D19]">
-                        {ui('Most Popular', 'Chaguo Bora', 'Más Popular')}
-                      </span>
-                    )}
-                    {isCurrent && (
-                      <span className="rounded-full border border-[#1C1917]/20 bg-[#E7E0D2] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold tracking-wide text-[#1C1917]">
-                        {ui('Current Plan', 'Mpango Wako', 'Plan Actual')}
-                      </span>
-                    )}
-                  </div>
+                {/* Classic Serif Plan Title & In-Flow Status Tags */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-display text-3xl font-medium tracking-tight text-[#1C1917] lg:text-[34px]">
+                    {p.name}
+                  </h2>
+                  {(isHighlighted || isCurrent) && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {isHighlighted && (
+                        <span className="rounded-full border border-[#B85D19]/30 bg-[#B85D19]/10 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wide text-[#B85D19]">
+                          {ui('Most Popular', 'Chaguo Bora', 'Más Popular')}
+                        </span>
+                      )}
+                      {isCurrent && (
+                        <span className="rounded-full border border-[#1C1917]/20 bg-[#E7E0D2] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wide text-[#1C1917]">
+                          {ui('Current Plan', 'Mpango Wako', 'Plan Actual')}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
-
-                {/* Classic Serif Title & Natural One-Line Summary */}
-                <h2 className="mt-3 font-display text-3xl font-medium tracking-tight text-[#1C1917] lg:text-[34px]">
-                  {p.name}
-                </h2>
                 <p className="mt-2 min-h-[44px] text-sm leading-relaxed text-[#44403C] lg:text-[15px]">
                   {cleanSummary}
                 </p>
