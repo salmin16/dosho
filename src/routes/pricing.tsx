@@ -414,25 +414,6 @@ function Pricing() {
             const bullets = PLAN_FEATURE_BULLETS[planSlug]
             const priceLabel = formatPlanPrice(p.price_tzs, p.price_usd)
 
-            const cleanSummary =
-              planSlug === 'free'
-                ? ui(
-                    'Explore live mineral benchmarks, the Tanzania GIS map, and public listing previews.',
-                    'Tazama bei za madini, ramani ya mikoa 31, na muhtasari wa fursa za umma.',
-                    'Explora precios de minerales, el mapa GIS de Tanzania y vistas previas públicas.',
-                  )
-                : planSlug === 'pro'
-                  ? ui(
-                      'Publish active listings, send monthly RFQs, and unlock full tenement dossiers.',
-                      'Chapisha miradi hai, tuma maombi ya bei kila mwezi, na fungua faili za leseni.',
-                      'Publica listados activos, envía solicitudes mensuales y accede a expedientes completos.',
-                    )
-                  : ui(
-                      'Unlimited listings and RFQs with full NDA data room access for deal teams.',
-                      'Miradi na maombi bila kikomo pamoja na chumba kamili cha nyaraka za NDA.',
-                      'Listados y solicitudes ilimitadas con acceso completo a la sala de datos NDA.',
-                    )
-
             const surfaceClasses = isHighlighted
               ? 'border-[1.5px] border-[#B85D19] bg-[#FBF7F0] shadow-[0_16px_36px_-20px_rgba(184,93,25,0.22)]'
               : isInstitutional
@@ -465,9 +446,6 @@ function Pricing() {
                     </div>
                   )}
                 </div>
-                <p className="mt-2 min-h-[44px] text-sm leading-relaxed text-[#44403C] lg:text-[15px]">
-                  {cleanSummary}
-                </p>
 
                 {/* Prominent Tabular-Nums Price Block */}
                 <div className="mt-5 border-y border-[#DDD4C4] py-5">
