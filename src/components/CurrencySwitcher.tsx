@@ -16,7 +16,6 @@ export default function CurrencySwitcher({
 }: CurrencySwitcherProps) {
   const {
     currency,
-    currencyMeta,
     rateForSelected,
     ratesSource,
     ratesProvider,
@@ -151,7 +150,6 @@ export default function CurrencySwitcher({
       >
         <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
           <Coins size={13} className="shrink-0 text-gold" />
-          <span className="shrink-0">{currencyMeta.flag}</span>
           <span className="truncate">{currency}</span>
         </span>
         <ChevronDown
@@ -227,7 +225,6 @@ export default function CurrencySwitcher({
                   }`}
                 >
                   <span className="flex items-center gap-2">
-                    <span>{item.flag}</span>
                     <span>{item.name}</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5 font-mono text-[11px] tabular-nums">

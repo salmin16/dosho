@@ -7,7 +7,6 @@ import {
   Check,
   CheckCircle2,
   CreditCard,
-  Crown,
   Loader2,
   Lock,
   RefreshCw,
@@ -101,9 +100,7 @@ function Pricing() {
   const { session } = useAuthState()
   const {
     plans,
-    plan: activePlan,
     planId: activePlanId,
-    accountState,
     isPaidActive,
     refreshSubscription,
   } = useSubscription()
@@ -393,13 +390,6 @@ function Pricing() {
     <div className="min-h-screen bg-[#F3EFE6] pt-[72px] text-[#1C1917]">
       {/* Masthead */}
       <section className="px-4 pb-12 pt-14 text-center sm:px-6 lg:px-8 xl:px-10">
-        <p className="eyebrow mb-3 text-[#B85D19]">
-          {ui(
-            'Institutional Subscriptions & Entitlements',
-            'Mipango ya Uanachama na Haki za Matumizi',
-            'Suscripciones Institucionales y Acceso',
-          )}
-        </p>
         <h1 className="font-display mx-auto max-w-3xl text-4xl font-light leading-[1.04] text-[#1C1917] sm:text-5xl md:text-6xl">
           {t('pricing.titlePre')}
           <em className="italic text-[#B85D19]">{t('pricing.titleEm')}</em>
@@ -412,28 +402,8 @@ function Pricing() {
           )}
         </p>
 
-        {/* Active / Dormant / Free Account Status Pill + Live Currency Switcher */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-          <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full border border-[#DDD4C4] bg-[#FAF8F4] px-4 py-1.5 font-mono text-xs text-[#57534E]">
-            <Crown size={13} className="shrink-0 text-[#B85D19]" />
-            <span>
-              {ui('Active Plan:', 'Mpango Wako:', 'Plan Actual:')}{' '}
-              <strong className="text-[#1C1917]">{activePlan.name}</strong>
-            </span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                accountState === 'active'
-                  ? 'bg-moss text-paper'
-                  : accountState === 'dormant'
-                    ? 'bg-danger text-paper'
-                    : 'bg-[#1C1917] text-gold'
-              }`}
-            >
-              {accountState === 'dormant'
-                ? ui('Dormant · Renew to Unlock', 'Imesimama · Huisha', 'Inactivo · Renovar')
-                : accountState}
-            </span>
-          </div>
+        {/* Live Currency Switcher */}
+        <div className="mt-6 flex items-center justify-center">
           <CurrencySwitcher />
         </div>
       </section>
