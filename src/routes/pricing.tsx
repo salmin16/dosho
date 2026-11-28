@@ -17,6 +17,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { useLocalization } from '../context/LocalizationContext'
+import CurrencySwitcher from '../components/CurrencySwitcher'
 import TurnstileWidget, {
   isTurnstileEnabled,
   type TurnstileWidgetHandle,
@@ -387,21 +388,21 @@ function Pricing() {
   }
 
   return (
-    <div className="min-h-screen bg-paper pt-[72px] text-ink">
+    <div className="min-h-screen bg-[#F5F1EA] pt-[72px] text-[#18181B]">
       {/* Masthead */}
-      <section className="px-5 pb-12 pt-14 text-center lg:px-8">
-        <p className="eyebrow mb-3 text-ochre">
+      <section className="px-4 pb-12 pt-14 text-center sm:px-6 lg:px-8 xl:px-10">
+        <p className="eyebrow mb-3 text-[#B85D19]">
           {ui(
             'Institutional Subscriptions & Entitlements',
             'Mipango ya Uanachama na Haki za Matumizi',
             'Suscripciones Institucionales y Acceso',
           )}
         </p>
-        <h1 className="font-display mx-auto max-w-3xl text-4xl font-light leading-[1.04] sm:text-5xl md:text-6xl">
+        <h1 className="font-display mx-auto max-w-3xl text-4xl font-light leading-[1.04] text-[#18181B] sm:text-5xl md:text-6xl">
           {t('pricing.titlePre')}
-          <em className="italic text-ochre">{t('pricing.titleEm')}</em>
+          <em className="italic text-[#B85D19]">{t('pricing.titleEm')}</em>
         </h1>
-        <p className="mx-auto mt-4 max-w-xl text-base text-stone sm:text-lg">
+        <p className="mx-auto mt-4 max-w-xl text-base text-[#6B665E] sm:text-lg">
           {ui(
             'Select a plan, enter your Mobile Money or Bank/Card details, and activate immediately for 30 days.',
             'Chagua mpango, weka taarifa za Simu au Benki/Kadi, na uwashe papo hapo kwa siku 30.',
@@ -409,21 +410,21 @@ function Pricing() {
           )}
         </p>
 
-        {/* Active / Dormant / Free Account Status Pill */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-          <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full border border-ochre/30 bg-ochre/10 px-4 py-1.5 font-mono text-xs text-ochre">
-            <Crown size={13} className="shrink-0" />
+        {/* Active / Dormant / Free Account Status Pill + Live Currency Switcher */}
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full border border-[#E4DDD0] bg-[#FAF8F5] px-4 py-1.5 font-mono text-xs text-[#6B665E]">
+            <Crown size={13} className="shrink-0 text-[#B85D19]" />
             <span>
-              {ui('Account Tier:', 'Mpango Wako:', 'Plan Actual:')}{' '}
-              <strong>{activePlan.name}</strong>
+              {ui('Active Plan:', 'Mpango Wako:', 'Plan Actual:')}{' '}
+              <strong className="text-[#18181B]">{activePlan.name}</strong>
             </span>
             <span
-              className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+              className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                 accountState === 'active'
                   ? 'bg-moss text-paper'
                   : accountState === 'dormant'
                     ? 'bg-danger text-paper'
-                    : 'bg-ink text-gold'
+                    : 'bg-[#18181B] text-gold'
               }`}
             >
               {accountState === 'dormant'
@@ -431,12 +432,13 @@ function Pricing() {
                 : accountState}
             </span>
           </div>
+          <CurrencySwitcher />
         </div>
       </section>
 
-      {/* 3-Tier Editorial Pricing Cards */}
+      {/* 3-Column Classic Institutional Pricing Cards */}
       <section className="px-4 pb-16 sm:px-6 lg:px-8 xl:px-10">
-        <div className="mx-auto grid w-full max-w-[1920px] grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="mx-auto grid w-full max-w-[1920px] grid-cols-1 items-stretch gap-6 lg:grid-cols-3">
           {plans.map((p) => {
             const planSlug = normalizePlanId(p.id)
             const isHighlighted = planSlug === 'pro'
@@ -444,140 +446,110 @@ function Pricing() {
               activePlanId === planSlug && (planSlug === 'free' || isPaidActive)
             const bullets = PLAN_FEATURE_BULLETS[planSlug]
             const priceLabel = formatPlanPrice(p.price_tzs, p.price_usd)
+            const headerLabel =
+              planSlug === 'free'
+                ? 'I · FREE'
+                : planSlug === 'pro'
+                  ? 'II · OPERATOR'
+                  : 'III · INSTITUTIONAL'
 
             return (
               <article
                 key={p.id}
                 id={p.id}
-                className={`relative flex min-w-0 flex-col rounded-2xl border p-6 transition duration-200 sm:p-7 ${
+                className={`flex min-w-0 flex-col rounded-2xl border bg-[#FAF8F5] p-6 transition-all duration-200 sm:p-8 ${
                   isHighlighted
-                    ? 'border-ink bg-ink text-paper shadow-lg'
-                    : 'border-ink/15 bg-white shadow-xs hover:border-ochre/50'
+                    ? 'border-[#B85D19]/55 ring-1 ring-[#B85D19]/15 shadow-[0_14px_34px_-18px_rgba(184,93,25,0.22)]'
+                    : 'border-[#E4DDD0] shadow-2xs hover:border-[#B85D19]/45 hover:shadow-[0_14px_30px_-18px_rgba(24,24,27,0.14)]'
                 }`}
               >
-                {isHighlighted && (
-                  <span className="absolute -top-3 left-6 rounded-full bg-gold px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-ink">
-                    {ui('Most Popular', 'Chaguo Bora', 'Más Popular')}
+                {/* Top Header Row: Label + In-Flow Badges (No Overlapping Outside Badges) */}
+                <div className="flex min-h-[26px] flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B85D19]">
+                    {headerLabel}
                   </span>
-                )}
-                {isCurrent && (
-                  <span className="absolute -top-3 right-6 rounded-full bg-moss px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-paper">
-                    {ui('Current Plan', 'Mpango Wako', 'Plan Actual')}
-                  </span>
-                )}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {isHighlighted && (
+                      <span className="rounded-full border border-[#B85D19]/30 bg-[#B85D19]/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#B85D19]">
+                        {ui('Most Popular', 'Chaguo Bora', 'Más Popular')}
+                      </span>
+                    )}
+                    {isCurrent && (
+                      <span className="rounded-full border border-moss/30 bg-moss-light px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-moss">
+                        {ui('Current Plan', 'Mpango Wako', 'Plan Actual')}
+                      </span>
+                    )}
+                  </div>
+                </div>
 
-                <span
-                  className={`font-mono text-[10px] font-semibold uppercase tracking-[0.16em] ${
-                    isHighlighted ? 'text-gold' : 'text-ochre'
-                  }`}
-                >
-                  {planSlug === 'free'
-                    ? 'TIER 01 · VIEW-ONLY (FREE)'
-                    : planSlug === 'pro'
-                      ? 'TIER 02 · OPERATOR'
-                      : 'TIER 03 · INSTITUTIONAL'}
-                </span>
-
-                <h2 className="mt-1.5 font-display text-3xl font-medium">
+                {/* Classic Serif Title & Concise One-Line Summary */}
+                <h2 className="mt-3 font-display text-3xl font-medium tracking-tight text-[#18181B]">
                   {p.name}
                 </h2>
-                <p
-                  className={`mt-1.5 text-sm leading-relaxed ${
-                    isHighlighted ? 'text-paper/70' : 'text-stone'
-                  }`}
-                >
+                <p className="mt-1.5 min-h-[40px] text-sm leading-relaxed text-[#6B665E]">
                   {p.tagline}
                 </p>
 
-                <div className="mt-6 flex items-baseline gap-1.5">
-                  <span className="font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
-                    {priceLabel}
-                  </span>
-                  {p.price_tzs > 0 && (
-                    <span
-                      className={`font-mono text-xs ${
-                        isHighlighted ? 'text-paper/65' : 'text-stone'
-                      }`}
-                    >
-                      {ui('/month', '/mwezi', '/mes')}
+                {/* Prominent Tabular-Nums Price Block */}
+                <div className="mt-5 border-y border-[#EAE4DA] py-5">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="font-mono text-3xl font-bold tracking-tight text-[#18181B] tabular-nums sm:text-[34px]">
+                      {priceLabel}
                     </span>
-                  )}
+                    {p.price_tzs > 0 && (
+                      <span className="font-mono text-xs font-medium text-[#6B665E]">
+                        {ui('/ month', '/ mwezi', '/ mes')}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 min-h-[18px] font-mono text-[11px] text-[#6B665E] tabular-nums">
+                    {p.price_tzs === 0
+                      ? ui(
+                          'No card required · View-only access',
+                          'Hakuna kadi · Mtazamaji pekee',
+                          'Sin tarjeta · Acceso solo lectura',
+                        )
+                      : currency === 'TZS'
+                        ? `≈ US$${p.price_usd.toLocaleString('en-US')} / month · Billed in TZS`
+                        : `TSh ${p.price_tzs.toLocaleString('en-US')} / month · Billed in TZS`}
+                  </p>
                 </div>
 
-                {p.price_tzs > 0 && (
-                  <p
-                    className={`mt-1 font-mono text-[11px] tabular-nums ${
-                      isHighlighted ? 'text-paper/55' : 'text-stone'
-                    }`}
-                  >
-                    {currency === 'TZS'
-                      ? `≈ US$${p.price_usd.toLocaleString('en-US')}/mo`
-                      : `TSh ${p.price_tzs.toLocaleString('en-US')}/mo`}
-                  </p>
-                )}
-
-                <dl
-                  className={`mt-5 grid grid-cols-2 gap-2.5 rounded-xl border p-3 font-mono text-[11px] ${
-                    isHighlighted
-                      ? 'border-paper/12 bg-ink-2'
-                      : 'border-ink/10 bg-paper-2/70'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <dt
-                      className={`text-[9.5px] uppercase ${
-                        isHighlighted ? 'text-paper/55' : 'text-stone'
-                      }`}
-                    >
-                      {ui('Project Listings', 'Miradi', 'Proyectos')}
+                {/* Clean Single-Line Key-Value Quota Rows */}
+                <dl className="divide-y divide-[#EAE4DA] border-b border-[#EAE4DA] text-xs">
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="font-mono text-[11px] uppercase tracking-wider text-[#6B665E]">
+                      {ui('Listings', 'Miradi', 'Proyectos')}
                     </dt>
-                    <dd className="mt-0.5 font-bold tabular-nums">
+                    <dd className="font-mono font-semibold text-[#18181B] tabular-nums">
                       {p.max_active_listings < 0
                         ? ui('Unlimited', 'Bila Kikomo', 'Ilimitado')
                         : p.max_active_listings}
                     </dd>
                   </div>
-                  <div
-                    className={`min-w-0 border-l pl-2.5 ${
-                      isHighlighted ? 'border-paper/12' : 'border-ink/10'
-                    }`}
-                  >
-                    <dt
-                      className={`text-[9.5px] uppercase ${
-                        isHighlighted ? 'text-paper/55' : 'text-stone'
-                      }`}
-                    >
-                      {ui('Quote / Info RFQs', 'Maombi / Mwezi', 'RFQs / Mes')}
+
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="font-mono text-[11px] uppercase tracking-wider text-[#6B665E]">
+                      {ui('Monthly RFQs', 'Maombi / Mwezi', 'RFQs / Mes')}
                     </dt>
-                    <dd className="mt-0.5 font-bold tabular-nums">
+                    <dd className="font-mono font-semibold text-[#18181B] tabular-nums">
                       {p.max_monthly_rfqs < 0
                         ? ui('Unlimited', 'Bila Kikomo', 'Ilimitado')
                         : p.max_monthly_rfqs === 0
                           ? ui('0 (View-Only)', '0 (Mtazamaji)', '0 (Solo Vista)')
-                          : `${p.max_monthly_rfqs}/mo`}
+                          : `${p.max_monthly_rfqs} / mo`}
                     </dd>
                   </div>
-                  <div
-                    className={`min-w-0 border-t pt-2 ${
-                      isHighlighted ? 'border-paper/12' : 'border-ink/10'
-                    }`}
-                  >
-                    <dt
-                      className={`text-[9.5px] uppercase ${
-                        isHighlighted ? 'text-paper/55' : 'text-stone'
-                      }`}
-                    >
+
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="font-mono text-[11px] uppercase tracking-wider text-[#6B665E]">
                       {ui('Dossier & NDA', 'Faili & NDA', 'Expediente')}
                     </dt>
                     <dd
-                      className={`mt-0.5 truncate font-bold ${
+                      className={`font-mono font-semibold ${
                         p.can_access_data_room || planSlug === 'pro'
-                          ? isHighlighted
-                            ? 'text-gold'
-                            : 'text-moss'
-                          : isHighlighted
-                            ? 'text-paper/45'
-                            : 'text-stone'
+                          ? 'text-[#B85D19]'
+                          : 'text-[#6B665E]'
                       }`}
                     >
                       {p.can_access_data_room
@@ -587,27 +559,14 @@ function Pricing() {
                           : ui('Preview Only', 'Muhtasari', 'Vista Previa')}
                     </dd>
                   </div>
-                  <div
-                    className={`min-w-0 border-l border-t pl-2.5 pt-2 ${
-                      isHighlighted ? 'border-paper/12' : 'border-ink/10'
-                    }`}
-                  >
-                    <dt
-                      className={`text-[9.5px] uppercase ${
-                        isHighlighted ? 'text-paper/55' : 'text-stone'
-                      }`}
-                    >
+
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="font-mono text-[11px] uppercase tracking-wider text-[#6B665E]">
                       {ui('Markets CSV', 'Pakua CSV', 'CSV Mercado')}
                     </dt>
                     <dd
-                      className={`mt-0.5 truncate font-bold ${
-                        p.can_export_markets
-                          ? isHighlighted
-                            ? 'text-[#9de4b4]'
-                            : 'text-moss'
-                          : isHighlighted
-                            ? 'text-paper/45'
-                            : 'text-stone'
+                      className={`font-mono font-semibold ${
+                        p.can_export_markets ? 'text-moss' : 'text-[#6B665E]'
                       }`}
                     >
                       {p.can_export_markets
@@ -617,25 +576,27 @@ function Pricing() {
                   </div>
                 </dl>
 
-                <ul className="mt-5 flex-1 space-y-2.5 text-sm">
+                {/* Concise Capability Lines */}
+                <ul className="mt-5 flex-1 space-y-2.5 text-sm text-[#3F3B36]">
                   {bullets.map((f) => (
-                    <li key={f} className="flex items-start gap-2">
+                    <li key={f} className="flex items-start gap-2.5">
                       <Check
                         size={15}
                         className={`mt-0.5 shrink-0 ${
-                          isHighlighted ? 'text-gold' : 'text-moss'
+                          isHighlighted ? 'text-[#B85D19]' : 'text-moss'
                         }`}
                       />
-                      <span>{f}</span>
+                      <span className="leading-snug">{f}</span>
                     </li>
                   ))}
                 </ul>
 
-                <div className="mt-7">
+                {/* Uniform Bottom CTA Button */}
+                <div className="mt-7 pt-1">
                   {planSlug === 'free' ? (
                     <Link
                       to={session ? '/dashboard' : '/signup'}
-                      className="btn-ghost w-full justify-center"
+                      className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#D8CFC0] bg-white px-4 py-2.5 text-sm font-semibold text-[#18181B] transition hover:border-[#B85D19] hover:text-[#B85D19]"
                     >
                       {session
                         ? ui('Included Free', 'Imejumuishwa Bure', 'Incluido Gratis')
@@ -645,9 +606,11 @@ function Pricing() {
                     <button
                       type="button"
                       onClick={() => openCheckoutSheet(planSlug)}
-                      className={`${
-                        isHighlighted ? 'btn-primary' : 'btn-ghost'
-                      } w-full justify-center`}
+                      className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                        isHighlighted
+                          ? 'bg-[#B85D19] text-[#FAF8F5] shadow-xs hover:bg-[#9E4D12]'
+                          : 'border border-[#18181B] bg-white text-[#18181B] hover:bg-[#18181B] hover:text-[#FAF8F5]'
+                      }`}
                     >
                       <Zap size={14} />
                       {isCurrent
