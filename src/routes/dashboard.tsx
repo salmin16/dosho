@@ -26,6 +26,10 @@ import { useSavedProjects } from '../lib/saved'
 import { PROJECTS } from '../data/fixtures'
 import { useLocalization } from '../context/LocalizationContext'
 import PriceDisplay from '../components/PriceDisplay'
+import ProjectCard, {
+  EditorialOpportunityCard,
+  resolveOpportunityCoverUrl,
+} from '../components/ProjectCard'
 import SubscriptionQuotaBar from '../components/SubscriptionQuotaBar'
 import { DashboardWorkspaceSkeleton } from '../components/Skeletons'
 import { normalizeVerificationLevel } from '../lib/verificationLevels'
@@ -95,6 +99,8 @@ export function DashboardRouteComponent() {
     DEFAULT_OPPORTUNITIES_FILTER,
   )
   const [oppMobileFiltersOpen, setOppMobileFiltersOpen] = useState(false)
+  const [selectedOpportunityDetail, setSelectedOpportunityDetail] =
+    useState<UserOpportunityRecord | null>(null)
   const [serviceCategoryFilter, setServiceCategoryFilter] =
     useState<ServiceCategorySelection>('ALL')
   const [serviceSearchQuery, setServiceSearchQuery] = useState<string>('')
@@ -1083,35 +1089,34 @@ export function DashboardRouteComponent() {
                           No submitted opportunities match the current filters.
                         </p>
                       ) : (
-                        filteredUserOpportunities.map((opp) => (
-                          <div
-                            key={opp.id}
-                            className="rounded-lg border border-ink/10 bg-paper p-4"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-mono text-[10px] uppercase tracking-wider text-ochre">
-                                OPPORTUNITY · {formatOpportunityCategory(opp)} · {opp.location} ({opp.reference_code})
-                              </span>
-                              <span className="rounded bg-gold/20 px-2 py-0.5 font-mono text-[10px] uppercase text-ink">
-                                {opp.status}
-                              </span>
-                            </div>
-                            <h3 className="mt-1 font-display text-base font-semibold text-ink">
-                              {convertText(opp.title)}
-                            </h3>
-                            <p className="mt-1 text-xs text-stone">
-                              {opp.organization} · {ui('Deadline:', 'Mwisho:', 'Fecha límite:')} {opp.deadline} ·{' '}
-                              {ui('Budget', 'Bajeti', 'Presupuesto')} ({currency}):{' '}
-                              <strong className="font-mono text-ochre tabular-nums">
-                                {opp.compensation_usd > 0 ? (
-                                  <PriceDisplay amountInUSD={opp.compensation_usd} />
-                                ) : (
-                                  ui('Per Tender Schedule', 'Kulingana na Zabuni', 'Según Licitación')
-                                )}
-                              </strong>
-                            </p>
-                          </div>
-                        ))
+                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                          {filteredUserOpportunities.map((opp) => {
+                            const details =
+                              opp.structured_details && typeof opp.structured_details === 'object'
+                                ? (opp.structured_details as Record<string, unknown>)
+                                : null
+                            const coverUrl = resolveOpportunityCoverUrl({
+                              coverUrl:
+                                typeof details?.coverImageUrl === 'string'
+                                  ? details.coverImageUrl
+                                  : null,
+                              commodity:
+                                typeof details?.commodity === 'string'
+                                  ? details.commodity
+                                  : opp.category,
+                              title: opp.title,
+                            })
+                            return (
+                              <EditorialOpportunityCard
+                                key={opp.id}
+                                imageSrc={coverUrl}
+                                title={convertText(opp.title)}
+                                issuer={opp.organization}
+                                onClick={() => setSelectedOpportunityDetail(opp)}
+                              />
+                            )
+                          })}
+                        </div>
                       )}
                     </div>
                   )}
@@ -1384,28 +1389,9 @@ export function DashboardRouteComponent() {
                   .
                 </p>
               ) : (
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                   {savedProjects.map((proj) => (
-                    <Link
-                      key={proj.id}
-                      to="/opportunities/$projectId"
-                      params={{ projectId: proj.id }}
-                      className="rounded-lg border border-ink/10 bg-paper p-4 transition hover:border-ochre"
-                    >
-                      <span className="font-mono text-[10px] uppercase tracking-wider text-ochre">
-                        {proj.minerals.join(', ')} · {proj.region}
-                      </span>
-                      <h3 className="mt-1 font-display text-base font-semibold text-ink">
-                        {proj.title}
-                      </h3>
-                      <p className="mt-1 text-xs text-stone">
-                        {ui('Seeking', 'Inahitaji', 'Buscando')} ({currency}):{' '}
-                        <strong className="text-ink">
-                          <PriceDisplay amountInUSD={proj.investmentUsd} compact />
-                        </strong>{' '}
-                        · {ui('Stage:', 'Hatua:', 'Etapa:')} {proj.stage}
-                      </p>
-                    </Link>
+                    <ProjectCard key={proj.id} project={proj} />
                   ))}
                 </div>
               )}
@@ -1413,6 +1399,165 @@ export function DashboardRouteComponent() {
           </section>
         </div>
       </div>
+
+      {/* Submitted Opportunity Detail Modal */}
+      {selectedOpportunityDetail && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dashboard-opp-detail-title"
+        >
+          <div
+            className="absolute inset-0 bg-ink/60 backdrop-blur-xs"
+            onClick={() => setSelectedOpportunityDetail(null)}
+          />
+          <div className="relative z-10 max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E5DFD5] bg-[#FAF8F5] shadow-2xl">
+            <div className="aspect-[16/9] w-full overflow-hidden bg-[#EAE4DA]">
+              <img
+                src={resolveOpportunityCoverUrl({
+                  coverUrl:
+                    selectedOpportunityDetail.structured_details &&
+                    typeof selectedOpportunityDetail.structured_details === 'object' &&
+                    typeof (selectedOpportunityDetail.structured_details as Record<string, unknown>)
+                      .coverImageUrl === 'string'
+                      ? String(
+                          (
+                            selectedOpportunityDetail.structured_details as Record<
+                              string,
+                              unknown
+                            >
+                          ).coverImageUrl,
+                        )
+                      : null,
+                  commodity:
+                    selectedOpportunityDetail.structured_details &&
+                    typeof selectedOpportunityDetail.structured_details === 'object' &&
+                    typeof (selectedOpportunityDetail.structured_details as Record<string, unknown>)
+                      .commodity === 'string'
+                      ? String(
+                          (
+                            selectedOpportunityDetail.structured_details as Record<
+                              string,
+                              unknown
+                            >
+                          ).commodity,
+                        )
+                      : selectedOpportunityDetail.category,
+                  title: selectedOpportunityDetail.title,
+                })}
+                alt={selectedOpportunityDetail.title}
+                className="h-full w-full object-cover"
+              />
+            </div>
+
+            <div className="p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-ink px-2 py-0.5 font-mono text-[10px] font-semibold text-gold">
+                      {selectedOpportunityDetail.reference_code}
+                    </span>
+                    <span className="rounded bg-ochre/15 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-ochre">
+                      {formatOpportunityCategory(selectedOpportunityDetail)}
+                    </span>
+                    <span className="rounded bg-gold/20 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-ink">
+                      {selectedOpportunityDetail.status}
+                    </span>
+                  </div>
+                  <h3
+                    id="dashboard-opp-detail-title"
+                    className="mt-3 text-xl font-bold leading-snug text-[#18181B]"
+                  >
+                    {convertText(selectedOpportunityDetail.title)}
+                  </h3>
+                  <p className="mt-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#6B665E]">
+                    {selectedOpportunityDetail.organization}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOpportunityDetail(null)}
+                  aria-label="Close opportunity details"
+                  className="rounded-lg border border-ink/15 bg-white p-2 text-stone transition hover:border-ink/35 hover:text-ink"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <dl className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-[#EAE4DA] bg-white/75 p-4 text-xs sm:grid-cols-3">
+                <div>
+                  <dt className="font-mono text-[10px] uppercase tracking-wider text-stone">
+                    Location
+                  </dt>
+                  <dd className="mt-0.5 font-semibold text-ink">
+                    {selectedOpportunityDetail.location}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-[10px] uppercase tracking-wider text-stone">
+                    {ui('Deadline', 'Mwisho', 'Fecha límite')}
+                  </dt>
+                  <dd className="mt-0.5 font-semibold text-ink tabular-nums">
+                    {selectedOpportunityDetail.deadline}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-[10px] uppercase tracking-wider text-stone">
+                    {ui('Indicative Value', 'Thamani', 'Valor')} ({currency})
+                  </dt>
+                  <dd className="mt-0.5 font-mono font-semibold text-[#B85D19] tabular-nums">
+                    {selectedOpportunityDetail.compensation_usd > 0 ? (
+                      <PriceDisplay amountInUSD={selectedOpportunityDetail.compensation_usd} />
+                    ) : (
+                      ui('Per Tender Schedule', 'Kulingana na Zabuni', 'Según Licitación')
+                    )}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-5">
+                <h4 className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-stone">
+                  Scope &amp; Technical Summary
+                </h4>
+                <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink-3">
+                  {convertText(selectedOpportunityDetail.description)}
+                </p>
+              </div>
+
+              {selectedOpportunityDetail.requirements?.length > 0 && (
+                <div className="mt-5">
+                  <h4 className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-stone">
+                    Counterparty Requirements
+                  </h4>
+                  <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs text-ink-3">
+                    {selectedOpportunityDetail.requirements.map((req, idx) => (
+                      <li key={idx}>{req}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-[#EAE4DA] pt-4">
+                <Link
+                  to="/dashboard/opportunities"
+                  onClick={() => setSelectedOpportunityDetail(null)}
+                  className="btn-ghost !py-2 text-xs"
+                >
+                  Manage in Opportunities Wizard →
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOpportunityDetail(null)}
+                  className="btn-primary !py-2 text-xs"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -1,14 +1,128 @@
 import { Link } from '@tanstack/react-router'
-import { Bookmark, BookmarkCheck, MapPin, ArrowUpRight } from 'lucide-react'
-import { formatUsd, type Project } from '../data/fixtures'
+import type { Project } from '../data/fixtures'
 import { img } from '../lib/img'
 import { useI18n } from '../i18n'
-import VerificationBadge, { VerificationLimitsNotice } from './VerificationBadge'
+
+/**
+ * Resolves a cover photo URL for an opportunity or listed project:
+ * uses an uploaded cover photo URL when present, otherwise selects
+ * a local domain-matched editorial cover image.
+ */
+export function resolveOpportunityCoverUrl(input: {
+  coverUrl?: string | null
+  commodity?: string | null
+  title?: string | null
+}): string {
+  const raw = (input.coverUrl || '').trim()
+  if (raw && (/^https?:\/\//i.test(raw) || raw.startsWith('/'))) {
+    return raw
+  }
+  const text = `${input.commodity || ''} ${input.title || ''}`.toLowerCase()
+  if (/tanzanite|gemstone|ruby|emerald|sapphire/.test(text)) {
+    return img('tanzanite', 640)
+  }
+  if (/copper|nickel|cobalt|zinc|iron/.test(text)) {
+    return img('copper', 640)
+  }
+  if (/graphite|lithium|rare earth|coal|limestone|industrial/.test(text)) {
+    return img('graphite', 640)
+  }
+  if (/gold/.test(text)) {
+    return img('gold', 640)
+  }
+  return img('field', 640)
+}
+
+interface EditorialOpportunityCardProps {
+  imageSrc: string
+  title: string
+  issuer: string
+  layout?: 'grid' | 'row'
+  onClick?: () => void
+  to?: '/opportunities/$projectId'
+  params?: { projectId: string }
+}
+
+/**
+ * Refined, uncluttered editorial Opportunity card:
+ * - Clean 16:10 cover photo with zero overlaid badges or text
+ * - Bold mixed/sentence-case opportunity title (line-clamp-2)
+ * - Crisp uppercase tracked issuing entity directly below
+ * - Hairline bottom footer with "View opportunity details →" in #B85D19
+ */
+export function EditorialOpportunityCard({
+  imageSrc,
+  title,
+  issuer,
+  layout = 'grid',
+  onClick,
+  to,
+  params,
+}: EditorialOpportunityCardProps) {
+  const cardClasses = [
+    'group w-full overflow-hidden rounded-xl border border-[#E5DFD5] bg-[#FAF8F5] text-left cursor-pointer',
+    'transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B85D19]/50 hover:shadow-[0_12px_28px_-12px_rgba(24,24,27,0.14)] active:scale-[0.99]',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B85D19]/50',
+    layout === 'row' ? 'grid sm:grid-cols-[260px_1fr]' : 'flex flex-col',
+  ].join(' ')
+
+  const inner = (
+    <>
+      <div
+        className={
+          layout === 'row'
+            ? 'aspect-[16/10] w-full overflow-hidden bg-[#EAE4DA] sm:aspect-auto sm:h-full'
+            : 'aspect-[16/10] w-full overflow-hidden bg-[#EAE4DA]'
+        }
+      >
+        <img
+          src={imageSrc}
+          alt={title}
+          loading="lazy"
+          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+        />
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-1 flex-col px-5 pb-4 pt-4">
+          <h3 className="line-clamp-2 text-[17px] font-bold leading-snug text-[#18181B]">
+            {title}
+          </h3>
+          <p className="mt-1.5 truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6B665E]">
+            {issuer}
+          </p>
+        </div>
+
+        <div className="mt-auto flex items-center justify-between border-t border-[#EAE4DA] px-5 py-3.5 text-[13px] font-semibold text-[#B85D19]">
+          <span>View opportunity details</span>
+          <span
+            aria-hidden="true"
+            className="inline-block transition-transform duration-300 group-hover:translate-x-1"
+          >
+            →
+          </span>
+        </div>
+      </div>
+    </>
+  )
+
+  if (to && params) {
+    return (
+      <Link to={to} params={params} className={cardClasses}>
+        {inner}
+      </Link>
+    )
+  }
+
+  return (
+    <button type="button" onClick={onClick} className={cardClasses}>
+      {inner}
+    </button>
+  )
+}
 
 export default function ProjectCard({
   project,
-  saved,
-  onToggleSave,
   layout = 'grid',
 }: {
   project: Project
@@ -16,92 +130,17 @@ export default function ProjectCard({
   onToggleSave?: (id: string) => void
   layout?: 'grid' | 'row'
 }) {
-  const { t, tv, localizeProject } = useI18n()
+  const { localizeProject } = useI18n()
   const p = localizeProject(project)
-  const SaveIcon = saved ? BookmarkCheck : Bookmark
 
   return (
-    <article
-      className={`group relative overflow-hidden rounded-xl border border-ink/12 bg-white shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-ink/25 hover:shadow-md ${
-        layout === 'row' ? 'grid sm:grid-cols-[240px_1fr]' : 'flex flex-col'
-      }`}
-    >
-      <div className={`relative overflow-hidden bg-ink ${layout === 'row' ? 'aspect-[16/10] sm:aspect-auto' : 'aspect-[16/10]'}`}>
-        <img
-          src={img(p.image, 640)}
-          alt=""
-          loading="lazy"
-          className="h-full w-full object-cover opacity-90 transition duration-700 group-hover:scale-[1.04] group-hover:opacity-100"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent" />
-        <div className="absolute left-3 top-3 right-12 flex flex-wrap gap-1.5">
-          {p.minerals.map((m) => (
-            <span key={m} className="rounded-full bg-ink/75 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-paper backdrop-blur">
-              {tv(m)}
-            </span>
-          ))}
-          {p.featured && (
-            <span className="rounded-full bg-gold px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-ink">
-              {t('card.featured')}
-            </span>
-          )}
-        </div>
-        <span className="absolute bottom-3 left-3 flex items-center gap-1 text-xs font-medium text-paper">
-          <MapPin size={13} /> {p.district}, {p.region}
-        </span>
-        {onToggleSave && (
-          <button
-            onClick={(e) => {
-              e.preventDefault()
-              onToggleSave(p.id)
-            }}
-            className={`absolute right-3 top-3 z-10 rounded-full p-2 backdrop-blur transition ${
-              saved ? 'bg-gold text-ink' : 'bg-ink/50 text-paper hover:bg-ink/80'
-            }`}
-            aria-label={saved ? t('card.removeSaved') : t('card.saveProject')}
-            aria-pressed={saved}
-          >
-            <SaveIcon size={15} />
-          </button>
-        )}
-      </div>
-
-      <div className="flex flex-1 flex-col p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-stone">{p.id}</span>
-          <VerificationBadge level={p.verification.level} />
-        </div>
-        <h3 className="font-display text-xl font-medium leading-snug">
-          <Link to="/opportunities/$projectId" params={{ projectId: p.id }} className="after:absolute after:inset-0">
-            {p.title}
-          </Link>
-        </h3>
-        <p className="mt-1.5 text-sm text-stone">{tv(p.type)}</p>
-
-        <div className="mt-3">
-          <VerificationLimitsNotice level={p.verification.level} compact />
-        </div>
-
-        <dl className="mt-auto grid grid-cols-3 gap-3 border-t border-ink/10 pt-4 text-sm mt-4">
-          <div className="min-w-0">
-            <dt className="truncate font-mono text-[10px] uppercase tracking-wider text-stone">{t('card.seeking')}</dt>
-            <dd className="mt-0.5 font-semibold tabular-nums">{formatUsd(p.investmentUsd)}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="truncate font-mono text-[10px] uppercase tracking-wider text-stone">{t('card.stage')}</dt>
-            <dd className="mt-0.5 break-words font-medium leading-tight">{tv(p.stage)}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="truncate font-mono text-[10px] uppercase tracking-wider text-stone">{t('card.licence')}</dt>
-            <dd className="mt-0.5 break-words font-medium leading-tight">{tv(p.licence.type)}</dd>
-          </div>
-        </dl>
-        <ArrowUpRight
-          size={18}
-          className="absolute bottom-5 right-5 text-ochre opacity-0 transition group-hover:opacity-100"
-          aria-hidden
-        />
-      </div>
-    </article>
+    <EditorialOpportunityCard
+      imageSrc={img(p.image, 640)}
+      title={p.title}
+      issuer={p.owner.name}
+      layout={layout}
+      to="/opportunities/$projectId"
+      params={{ projectId: p.id }}
+    />
   )
 }

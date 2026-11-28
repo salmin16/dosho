@@ -3,22 +3,22 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Bookmark,
   CheckCircle2,
-  FileCheck2,
   LayoutGrid,
   List,
   Map as MapIcon,
   Search,
   SearchX,
   SlidersHorizontal,
-  Star,
-  Unlock,
   X,
 } from 'lucide-react'
 import { PROJECTS, formatUsd } from '../data/fixtures'
 import { useSavedProjects } from '../lib/saved'
 import { fetchApprovedPublicOpportunities } from '../lib/supabaseAuth'
 import { useI18n } from '../i18n'
-import ProjectCard from '../components/ProjectCard'
+import ProjectCard, {
+  EditorialOpportunityCard,
+  resolveOpportunityCoverUrl,
+} from '../components/ProjectCard'
 import { ProjectListingSkeletonGrid } from '../components/Skeletons'
 import TanzaniaMap, { MapLegend } from '../components/TanzaniaMap'
 import TenementDossierGate from '../components/TenementDossierGate'
@@ -27,8 +27,6 @@ import {
   buildLiveProjectDossier,
   type CounterpartyDossierData,
 } from '../lib/counterpartyDossier'
-import { useSubscription } from '../lib/subscriptions'
-import { formatOpportunityCategory } from '../lib/opportunityCategories'
 import {
   DEFAULT_OPPORTUNITIES_FILTER,
   OPPORTUNITY_COMMODITIES,
@@ -117,7 +115,6 @@ function Opportunities() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: '/opportunities' })
   const { saved, isSaved, toggle } = useSavedProjects()
-  const { isPaidActive, canAccessDataRoom } = useSubscription()
 
   // Strictly local isolated filter, sort, and view states so live market/FX ticks never reset UI
   const [filters, setFilters] = useState<OpportunitiesFilterState>(() =>
@@ -130,7 +127,6 @@ function Opportunities() {
   const [liveProjects, setLiveProjects] = useState<UserListedProject[]>([])
   const [loadingLiveFeed, setLoadingLiveFeed] = useState(true)
   const [activeLiveDossier, setActiveLiveDossier] = useState<CounterpartyDossierData | null>(null)
-  const hasDossierUnlocked = isPaidActive || canAccessDataRoom
 
   // Sync only if an external route link changes incoming search params
   const searchKey = JSON.stringify({
@@ -280,7 +276,7 @@ function Opportunities() {
   const selectedProject = results.find((p) => p.id === selected) ?? results[0]
 
   return (
-    <div className="pt-[72px]">
+    <div className="min-h-screen bg-[#F5F1EA] pt-[72px]">
       <section className="border-b border-ink/10 bg-paper-2">
         <div className="mx-auto w-full max-w-[1920px] px-4 pb-8 pt-12 sm:px-6 lg:px-8 xl:px-10">
           <p className="eyebrow mb-3 text-ochre">{t('opp.eyebrow')}</p>
@@ -872,94 +868,44 @@ function Opportunities() {
                     </h2>
                   </div>
                 </div>
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-                  {filteredLiveOpportunities.map((opp) => (
-                    <article
-                      key={`opp-${opp.id}`}
-                      className="flex flex-col rounded-xl border border-ink/12 bg-paper/60 p-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="rounded bg-ink px-2 py-0.5 font-mono text-[10px] text-gold">
-                          {formatOpportunityCategory(opp)}
-                        </span>
-                        {opp.is_featured && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-gold/25 px-2 py-0.5 font-mono text-[10px] font-semibold text-ochre">
-                            <Star size={10} className="fill-gold text-gold" /> Featured
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="mt-2 font-display text-lg font-semibold text-ink">
-                        {opp.title}
-                      </h3>
-                      <p className="text-xs text-ochre">
-                        {opp.organization} · {opp.location}
-                      </p>
-                      <p className="mt-2 line-clamp-3 text-xs text-stone">{opp.description}</p>
-                      <div className="mt-auto space-y-2.5 border-t border-ink/10 pt-3">
-                        <div className="flex items-center justify-between font-mono text-[11px] text-stone tabular-nums">
-                          <span>
-                            {opp.compensation_usd > 0
-                              ? formatUsd(opp.compensation_usd)
-                              : 'Schedule'}
-                          </span>
-                          <span>Due {opp.deadline}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setActiveLiveDossier(buildLiveOpportunityDossier(opp))}
-                          className="btn-ghost w-full justify-center !py-2 text-xs"
-                        >
-                          {hasDossierUnlocked ? (
-                            <Unlock size={13} className="text-moss" />
-                          ) : (
-                            <FileCheck2 size={13} className="text-ochre" />
-                          )}
-                          Tenement Dossier &amp; Contact
-                        </button>
-                      </div>
-                    </article>
-                  ))}
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                  {filteredLiveOpportunities.map((opp) => {
+                    const details =
+                      opp.structured_details && typeof opp.structured_details === 'object'
+                        ? (opp.structured_details as Record<string, unknown>)
+                        : null
+                    const coverUrl = resolveOpportunityCoverUrl({
+                      coverUrl:
+                        typeof details?.coverImageUrl === 'string'
+                          ? details.coverImageUrl
+                          : null,
+                      commodity:
+                        typeof details?.commodity === 'string'
+                          ? details.commodity
+                          : opp.category,
+                      title: opp.title,
+                    })
+                    return (
+                      <EditorialOpportunityCard
+                        key={`opp-${opp.id}`}
+                        imageSrc={coverUrl}
+                        title={opp.title}
+                        issuer={opp.organization}
+                        onClick={() => setActiveLiveDossier(buildLiveOpportunityDossier(opp))}
+                      />
+                    )
+                  })}
                   {filteredLiveProjects.map((proj) => (
-                    <article
+                    <EditorialOpportunityCard
                       key={`proj-${proj.id}`}
-                      className="flex flex-col rounded-xl border border-ink/12 bg-paper/60 p-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="rounded bg-moss px-2 py-0.5 font-mono text-[10px] text-paper">
-                          VERIFIED PROJECT
-                        </span>
-                        <span className="font-mono text-[10px] text-ochre">
-                          {proj.mineral} · {proj.region}
-                        </span>
-                      </div>
-                      <h3 className="mt-2 font-display text-lg font-semibold text-ink">
-                        {proj.title}
-                      </h3>
-                      <p className="text-xs text-stone">
-                        {proj.licence_type} ({proj.licence_reference})
-                      </p>
-                      <p className="mt-2 line-clamp-3 text-xs text-stone">{proj.summary}</p>
-                      <div className="mt-auto space-y-2.5 border-t border-ink/10 pt-3">
-                        <div className="flex items-center justify-between font-mono text-[11px] text-stone tabular-nums">
-                          <span className="font-semibold text-ink">
-                            {formatUsd(proj.investment_usd)}
-                          </span>
-                          <span>{new Date(proj.created_at).toLocaleDateString()}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setActiveLiveDossier(buildLiveProjectDossier(proj))}
-                          className="btn-ghost w-full justify-center !py-2 text-xs"
-                        >
-                          {hasDossierUnlocked ? (
-                            <Unlock size={13} className="text-moss" />
-                          ) : (
-                            <FileCheck2 size={13} className="text-ochre" />
-                          )}
-                          Tenement Dossier &amp; Contact
-                        </button>
-                      </div>
-                    </article>
+                      imageSrc={resolveOpportunityCoverUrl({
+                        commodity: proj.mineral,
+                        title: proj.title,
+                      })}
+                      title={proj.title}
+                      issuer={`${proj.region} · ${proj.licence_type} Holder`}
+                      onClick={() => setActiveLiveDossier(buildLiveProjectDossier(proj))}
+                    />
                   ))}
                 </div>
               </div>
@@ -1027,7 +973,7 @@ function Opportunities() {
             <div
               className={
                 view === 'grid'
-                  ? 'grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5'
+                  ? 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5'
                   : 'grid gap-4'
               }
             >
