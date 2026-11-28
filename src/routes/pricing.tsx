@@ -16,7 +16,6 @@ import {
   Zap,
 } from 'lucide-react'
 import { useLocalization } from '../context/LocalizationContext'
-import CurrencySwitcher from '../components/CurrencySwitcher'
 import TurnstileWidget, {
   isTurnstileEnabled,
   type TurnstileWidgetHandle,
@@ -389,10 +388,10 @@ function Pricing() {
   return (
     <div className="min-h-screen bg-[#F3EFE6] pt-[72px] text-[#1C1917]">
       {/* Masthead */}
-      <section className="px-4 pb-12 pt-14 text-center sm:px-6 lg:px-8 xl:px-10">
+      <section className="px-4 pb-10 pt-14 text-center sm:px-6 lg:px-8 xl:px-10">
         <h1 className="font-display mx-auto max-w-3xl text-4xl font-light leading-[1.04] text-[#1C1917] sm:text-5xl md:text-6xl">
           {t('pricing.titlePre')}
-          <em className="italic text-[#B85D19]">{t('pricing.titleEm')}</em>
+          <em className="italic text-[#1C1917]">{t('pricing.titleEm')}</em>
         </h1>
         <p className="mx-auto mt-4 max-w-xl text-base text-[#57534E] sm:text-lg">
           {ui(
@@ -401,11 +400,6 @@ function Pricing() {
             'Elige tu plan, ingresa tus datos de Dinero Móvil o Banco y actívalo de inmediato por 30 días.',
           )}
         </p>
-
-        {/* Live Currency Switcher */}
-        <div className="mt-6 flex items-center justify-center">
-          <CurrencySwitcher />
-        </div>
       </section>
 
       {/* 3-Column Classic Institutional Pricing Cards */}
