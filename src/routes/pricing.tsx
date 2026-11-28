@@ -107,8 +107,7 @@ function Pricing() {
     isPaidActive,
     refreshSubscription,
   } = useSubscription()
-  const { t, fixtures, currency, formatPrice, convertText, ui } =
-    useLocalization()
+  const { t, currency, formatPrice, ui } = useLocalization()
 
   const [checkoutPlanId, setCheckoutPlanId] = useState<
     Exclude<SubscriptionPlanId, 'free'> | null
@@ -642,62 +641,6 @@ function Pricing() {
               </article>
             )
           })}
-        </div>
-      </section>
-
-      {/* Platform Fees & Statutory Distinction Table */}
-      <section className="border-t border-ink/10 bg-paper-2 px-4 py-16 sm:px-6 lg:px-8 xl:px-10">
-        <div className="mx-auto w-full max-w-[1920px]">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2 className="font-display text-3xl font-light sm:text-4xl">
-                {t('pricing.feesTitle')}
-              </h2>
-              <p className="mt-2 text-stone">{t('pricing.feesSubtitle')}</p>
-            </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-white px-3.5 py-1.5 font-mono text-xs text-stone">
-              <ShieldCheck size={14} className="text-moss" />
-              {ui(
-                'Platform Fees Separate from Mining Commission Statutory Fees',
-                'Ada za Jukwaa ni Tofauti na Ada za Kisheria za Tume ya Madini',
-                'Tarifas de Plataforma Separadas de Tasas Gubernamentales',
-              )}
-            </span>
-          </div>
-
-          <div className="mt-8 overflow-x-auto rounded-xl border border-ink/10 bg-white/70">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-ink/10 font-mono text-[11px] uppercase tracking-wider text-stone">
-                  <th className="px-5 py-4 font-normal">{t('pricing.col.product')}</th>
-                  <th className="px-5 py-4 font-normal">{t('pricing.col.price')}</th>
-                  <th className="px-5 py-4 font-normal">{t('pricing.col.customer')}</th>
-                  <th className="px-5 py-4 font-normal">{t('pricing.col.basis')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ink/10">
-                {fixtures.servicesPricing.map((r) => (
-                  <tr key={r.product} className="hover:bg-paper/60">
-                    <td className="px-5 py-4 font-medium">{r.product}</td>
-                    <td className="px-5 py-4 font-display text-lg">
-                      {convertText(r.price)}
-                    </td>
-                    <td className="px-5 py-4 text-stone">{r.customer}</td>
-                    <td className="px-5 py-4 text-stone">{r.type}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-6 text-xs leading-relaxed text-stone">
-            {t('pricing.footnote')}
-          </p>
-          <Link
-            to="/faq"
-            className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-ochre hover:underline"
-          >
-            {t('pricing.faqLink')} <ArrowRight size={15} />
-          </Link>
         </div>
       </section>
 
