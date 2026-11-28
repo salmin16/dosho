@@ -457,25 +457,25 @@ function Pricing() {
               <article
                 key={p.id}
                 id={p.id}
-                className={`flex min-w-0 flex-col rounded-2xl border bg-[#FAF8F5] p-6 transition-all duration-200 sm:p-8 ${
+                className={`flex min-w-0 flex-col rounded-2xl border bg-[#FAF8F5] p-6 transition-all duration-200 lg:p-8 ${
                   isHighlighted
-                    ? 'border-[#B85D19]/55 ring-1 ring-[#B85D19]/15 shadow-[0_14px_34px_-18px_rgba(184,93,25,0.22)]'
-                    : 'border-[#E4DDD0] shadow-2xs hover:border-[#B85D19]/45 hover:shadow-[0_14px_30px_-18px_rgba(24,24,27,0.14)]'
+                    ? 'border-[#18181B]/30 shadow-[0_14px_34px_-18px_rgba(24,24,27,0.18)]'
+                    : 'border-[#E4DDD0] shadow-2xs hover:border-[#18181B]/30 hover:shadow-[0_14px_30px_-18px_rgba(24,24,27,0.14)]'
                 }`}
               >
                 {/* Top Header Row: Label + In-Flow Badges (No Overlapping Outside Badges) */}
                 <div className="flex min-h-[26px] flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B85D19]">
+                  <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#3F3F46] lg:text-[13px]">
                     {headerLabel}
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {isHighlighted && (
-                      <span className="rounded-full border border-[#B85D19]/30 bg-[#B85D19]/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#B85D19]">
+                      <span className="rounded-full bg-[#18181B] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAF8F5]">
                         {ui('Most Popular', 'Chaguo Bora', 'Más Popular')}
                       </span>
                     )}
                     {isCurrent && (
-                      <span className="rounded-full border border-moss/30 bg-moss-light px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-moss">
+                      <span className="rounded-full border border-[#3F3F46]/25 bg-[#EAE4DA] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#18181B]">
                         {ui('Current Plan', 'Mpango Wako', 'Plan Actual')}
                       </span>
                     )}
@@ -483,10 +483,10 @@ function Pricing() {
                 </div>
 
                 {/* Classic Serif Title & Concise One-Line Summary */}
-                <h2 className="mt-3 font-display text-3xl font-medium tracking-tight text-[#18181B]">
+                <h2 className="mt-3 font-display text-3xl font-medium tracking-tight text-[#18181B] lg:text-[34px]">
                   {p.name}
                 </h2>
-                <p className="mt-1.5 min-h-[40px] text-sm leading-relaxed text-[#6B665E]">
+                <p className="mt-2 min-h-[44px] text-sm leading-relaxed text-[#27272A] lg:text-[15px]">
                   {p.tagline}
                 </p>
 
@@ -497,12 +497,12 @@ function Pricing() {
                       {priceLabel}
                     </span>
                     {p.price_tzs > 0 && (
-                      <span className="font-mono text-xs font-medium text-[#6B665E]">
+                      <span className="font-mono text-xs font-medium text-[#3F3F46] lg:text-[13px]">
                         {ui('/ month', '/ mwezi', '/ mes')}
                       </span>
                     )}
                   </div>
-                  <p className="mt-1.5 min-h-[18px] font-mono text-[11px] text-[#6B665E] tabular-nums">
+                  <p className="mt-1.5 min-h-[20px] font-mono text-xs text-[#3F3F46] tabular-nums">
                     {p.price_tzs === 0
                       ? ui(
                           'No card required · View-only access',
@@ -515,13 +515,13 @@ function Pricing() {
                   </p>
                 </div>
 
-                {/* Clean Single-Line Key-Value Quota Rows */}
-                <dl className="divide-y divide-[#EAE4DA] border-b border-[#EAE4DA] text-xs">
+                {/* Clean Single-Line Key-Value Quota Rows (Unified High-Contrast Ink) */}
+                <dl className="divide-y divide-[#EAE4DA] border-b border-[#EAE4DA]">
                   <div className="flex items-center justify-between gap-3 py-2.5">
-                    <dt className="font-mono text-[11px] uppercase tracking-wider text-[#6B665E]">
+                    <dt className="font-mono text-xs font-semibold uppercase tracking-wider text-[#3F3F46] lg:text-[13px]">
                       {ui('Listings', 'Miradi', 'Proyectos')}
                     </dt>
-                    <dd className="font-mono font-semibold text-[#18181B] tabular-nums">
+                    <dd className="font-mono text-sm font-bold text-[#18181B] tabular-nums lg:text-[15px]">
                       {p.max_active_listings < 0
                         ? ui('Unlimited', 'Bila Kikomo', 'Ilimitado')
                         : p.max_active_listings}
@@ -529,10 +529,10 @@ function Pricing() {
                   </div>
 
                   <div className="flex items-center justify-between gap-3 py-2.5">
-                    <dt className="font-mono text-[11px] uppercase tracking-wider text-[#6B665E]">
+                    <dt className="font-mono text-xs font-semibold uppercase tracking-wider text-[#3F3F46] lg:text-[13px]">
                       {ui('Monthly RFQs', 'Maombi / Mwezi', 'RFQs / Mes')}
                     </dt>
-                    <dd className="font-mono font-semibold text-[#18181B] tabular-nums">
+                    <dd className="font-mono text-sm font-bold text-[#18181B] tabular-nums lg:text-[15px]">
                       {p.max_monthly_rfqs < 0
                         ? ui('Unlimited', 'Bila Kikomo', 'Ilimitado')
                         : p.max_monthly_rfqs === 0
@@ -542,16 +542,10 @@ function Pricing() {
                   </div>
 
                   <div className="flex items-center justify-between gap-3 py-2.5">
-                    <dt className="font-mono text-[11px] uppercase tracking-wider text-[#6B665E]">
+                    <dt className="font-mono text-xs font-semibold uppercase tracking-wider text-[#3F3F46] lg:text-[13px]">
                       {ui('Dossier & NDA', 'Faili & NDA', 'Expediente')}
                     </dt>
-                    <dd
-                      className={`font-mono font-semibold ${
-                        p.can_access_data_room || planSlug === 'pro'
-                          ? 'text-[#B85D19]'
-                          : 'text-[#6B665E]'
-                      }`}
-                    >
+                    <dd className="font-mono text-sm font-bold text-[#18181B] tabular-nums lg:text-[15px]">
                       {p.can_access_data_room
                         ? ui('Full NDA Room', 'NDA Kamili', 'Sala NDA')
                         : planSlug === 'pro'
@@ -561,14 +555,10 @@ function Pricing() {
                   </div>
 
                   <div className="flex items-center justify-between gap-3 py-2.5">
-                    <dt className="font-mono text-[11px] uppercase tracking-wider text-[#6B665E]">
+                    <dt className="font-mono text-xs font-semibold uppercase tracking-wider text-[#3F3F46] lg:text-[13px]">
                       {ui('Markets CSV', 'Pakua CSV', 'CSV Mercado')}
                     </dt>
-                    <dd
-                      className={`font-mono font-semibold ${
-                        p.can_export_markets ? 'text-moss' : 'text-[#6B665E]'
-                      }`}
-                    >
+                    <dd className="font-mono text-sm font-bold text-[#18181B] tabular-nums lg:text-[15px]">
                       {p.can_export_markets
                         ? ui('Included', 'Imejumuishwa', 'Incluido')
                         : ui('Locked', 'Imefungwa', 'Bloqueado')}
@@ -576,27 +566,25 @@ function Pricing() {
                   </div>
                 </dl>
 
-                {/* Concise Capability Lines */}
-                <ul className="mt-5 flex-1 space-y-2.5 text-sm text-[#3F3B36]">
+                {/* Concise Capability Lines (Unified High-Contrast Editorial Ink) */}
+                <ul className="mt-5 flex-1 space-y-2.5 text-sm leading-relaxed text-[#18181B] lg:text-[15px]">
                   {bullets.map((f) => (
                     <li key={f} className="flex items-start gap-2.5">
                       <Check
-                        size={15}
-                        className={`mt-0.5 shrink-0 ${
-                          isHighlighted ? 'text-[#B85D19]' : 'text-moss'
-                        }`}
+                        size={16}
+                        className="mt-1 shrink-0 text-[#18181B]"
                       />
-                      <span className="leading-snug">{f}</span>
+                      <span>{f}</span>
                     </li>
                   ))}
                 </ul>
 
-                {/* Uniform Bottom CTA Button */}
+                {/* Uniform Bottom CTA Button (#B85D19 strictly reserved for primary CTA) */}
                 <div className="mt-7 pt-1">
                   {planSlug === 'free' ? (
                     <Link
                       to={session ? '/dashboard' : '/signup'}
-                      className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#D8CFC0] bg-white px-4 py-2.5 text-sm font-semibold text-[#18181B] transition hover:border-[#B85D19] hover:text-[#B85D19]"
+                      className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#D8CFC0] bg-white px-4 py-2.5 text-sm font-semibold text-[#18181B] transition hover:border-[#18181B] hover:bg-[#18181B] hover:text-[#FAF8F5]"
                     >
                       {session
                         ? ui('Included Free', 'Imejumuishwa Bure', 'Incluido Gratis')
