@@ -82,22 +82,22 @@ export const CANONICAL_SUBSCRIPTION_PLANS: readonly SubscriptionPlanRecord[] = [
 
 export const PLAN_FEATURE_BULLETS: Record<SubscriptionPlanId, string[]> = {
   free: [
-    'View-only market benchmarks, Multi-Year Trend Chart & 31-Mikoa GIS Map',
-    'Browse public listing & technical service previews only',
-    '0 project, opportunity, or service listings (upgrade to publish)',
-    '0 quote, information, or due-diligence requests · No dossier or contact unlock',
+    'Live mineral price benchmarks and historical trend charts',
+    'Interactive 31-region Tanzania mining and tenement map',
+    'Public previews across opportunities and technical services',
+    'Upgrade anytime to publish listings or contact counterparties',
   ],
   pro: [
-    'Publish up to 3 active mining projects, opportunities & services',
-    'Up to 25 Quote, Info & Due-Diligence Requests (RFQs) per month',
-    'Full Tenement & Due-Diligence Dossier + Direct Counterparty Contacts',
-    'Export Markets Valuation CSV (Live Spot Feed & Statutory Matrix)',
+    'Publish up to 3 active projects, opportunities, or services',
+    'Send up to 25 quote and due-diligence requests each month',
+    'Unlock complete tenement dossiers and direct contacts',
+    'Export live market valuation snapshots to CSV',
   ],
   enterprise: [
-    'Unlimited active project, opportunity & technical service listings',
-    'Unlimited monthly Quote, Info & Due-Diligence Requests (RFQs)',
-    'Full Tenement Dossier, Direct Contacts & Restricted NDA Data Room Docs',
-    'Export Markets Valuation CSV (Spot Feed & Matrix in TZS / USD / EUR)',
+    'Publish unlimited projects, opportunities, and technical services',
+    'Unlimited quote, information, and due-diligence requests',
+    'Full tenement dossiers, direct contacts, and NDA data room',
+    'Multi-currency market valuation CSV exports for deal teams',
   ],
 };
 

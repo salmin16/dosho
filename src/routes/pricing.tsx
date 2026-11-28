@@ -388,7 +388,7 @@ function Pricing() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F1EA] pt-[72px] text-[#18181B]">
+    <div className="min-h-screen bg-[#F3EFE6] pt-[72px] text-[#1C1917]">
       {/* Masthead */}
       <section className="px-4 pb-12 pt-14 text-center sm:px-6 lg:px-8 xl:px-10">
         <p className="eyebrow mb-3 text-[#B85D19]">
@@ -398,25 +398,25 @@ function Pricing() {
             'Suscripciones Institucionales y Acceso',
           )}
         </p>
-        <h1 className="font-display mx-auto max-w-3xl text-4xl font-light leading-[1.04] text-[#18181B] sm:text-5xl md:text-6xl">
+        <h1 className="font-display mx-auto max-w-3xl text-4xl font-light leading-[1.04] text-[#1C1917] sm:text-5xl md:text-6xl">
           {t('pricing.titlePre')}
           <em className="italic text-[#B85D19]">{t('pricing.titleEm')}</em>
         </h1>
-        <p className="mx-auto mt-4 max-w-xl text-base text-[#6B665E] sm:text-lg">
+        <p className="mx-auto mt-4 max-w-xl text-base text-[#57534E] sm:text-lg">
           {ui(
-            'Select a plan, enter your Mobile Money or Bank/Card details, and activate immediately for 30 days.',
-            'Chagua mpango, weka taarifa za Simu au Benki/Kadi, na uwashe papo hapo kwa siku 30.',
-            'Elige tu plan, ingresa tus datos de Dinero Móvil o Banco/Tarjeta y actívalo de inmediato por 30 días.',
+            'Select a plan, enter your Mobile Money or Bank details, and activate immediately for 30 days.',
+            'Chagua mpango, weka taarifa za Simu au Benki, na uwashe papo hapo kwa siku 30.',
+            'Elige tu plan, ingresa tus datos de Dinero Móvil o Banco y actívalo de inmediato por 30 días.',
           )}
         </p>
 
         {/* Active / Dormant / Free Account Status Pill + Live Currency Switcher */}
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-          <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full border border-[#E4DDD0] bg-[#FAF8F5] px-4 py-1.5 font-mono text-xs text-[#6B665E]">
+          <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full border border-[#DDD4C4] bg-[#FAF8F4] px-4 py-1.5 font-mono text-xs text-[#57534E]">
             <Crown size={13} className="shrink-0 text-[#B85D19]" />
             <span>
               {ui('Active Plan:', 'Mpango Wako:', 'Plan Actual:')}{' '}
-              <strong className="text-[#18181B]">{activePlan.name}</strong>
+              <strong className="text-[#1C1917]">{activePlan.name}</strong>
             </span>
             <span
               className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
@@ -424,11 +424,11 @@ function Pricing() {
                   ? 'bg-moss text-paper'
                   : accountState === 'dormant'
                     ? 'bg-danger text-paper'
-                    : 'bg-[#18181B] text-gold'
+                    : 'bg-[#1C1917] text-gold'
               }`}
             >
               {accountState === 'dormant'
-                ? ui('DORMANT · Renew to Unlock', 'IMESIMAMA · Huisha', 'INACTIVO · Renovar')
+                ? ui('Dormant · Renew to Unlock', 'Imesimama · Huisha', 'Inactivo · Renovar')
                 : accountState}
             </span>
           </div>
@@ -442,67 +442,93 @@ function Pricing() {
           {plans.map((p) => {
             const planSlug = normalizePlanId(p.id)
             const isHighlighted = planSlug === 'pro'
+            const isInstitutional = planSlug === 'enterprise'
             const isCurrent =
               activePlanId === planSlug && (planSlug === 'free' || isPaidActive)
             const bullets = PLAN_FEATURE_BULLETS[planSlug]
             const priceLabel = formatPlanPrice(p.price_tzs, p.price_usd)
             const headerLabel =
               planSlug === 'free'
-                ? 'I · FREE'
+                ? 'I · Free'
                 : planSlug === 'pro'
-                  ? 'II · OPERATOR'
-                  : 'III · INSTITUTIONAL'
+                  ? 'II · Operator'
+                  : 'III · Institutional'
+
+            const cleanSummary =
+              planSlug === 'free'
+                ? ui(
+                    'Explore live mineral benchmarks, the Tanzania GIS map, and public listing previews.',
+                    'Tazama bei za madini, ramani ya mikoa 31, na muhtasari wa fursa za umma.',
+                    'Explora precios de minerales, el mapa GIS de Tanzania y vistas previas públicas.',
+                  )
+                : planSlug === 'pro'
+                  ? ui(
+                      'Publish active listings, send monthly RFQs, and unlock full tenement dossiers.',
+                      'Chapisha miradi hai, tuma maombi ya bei kila mwezi, na fungua faili za leseni.',
+                      'Publica listados activos, envía solicitudes mensuales y accede a expedientes completos.',
+                    )
+                  : ui(
+                      'Unlimited listings and RFQs with full NDA data room access for deal teams.',
+                      'Miradi na maombi bila kikomo pamoja na chumba kamili cha nyaraka za NDA.',
+                      'Listados y solicitudes ilimitadas con acceso completo a la sala de datos NDA.',
+                    )
+
+            const surfaceClasses = isHighlighted
+              ? 'border-[1.5px] border-[#B85D19] bg-[#FBF7F0] shadow-[0_16px_36px_-20px_rgba(184,93,25,0.22)]'
+              : isInstitutional
+                ? 'border border-[#DDD4C4] bg-[#F5F0E6] shadow-2xs hover:border-[#B85D19]/50 hover:shadow-[0_14px_30px_-18px_rgba(28,25,23,0.14)]'
+                : 'border border-[#DDD4C4] bg-[#FAF8F4] shadow-2xs hover:border-[#B85D19]/50 hover:shadow-[0_14px_30px_-18px_rgba(28,25,23,0.14)]'
 
             return (
               <article
                 key={p.id}
                 id={p.id}
-                className={`flex min-w-0 flex-col rounded-2xl border bg-[#FAF8F5] p-6 transition-all duration-200 lg:p-8 ${
-                  isHighlighted
-                    ? 'border-[#18181B]/30 shadow-[0_14px_34px_-18px_rgba(24,24,27,0.18)]'
-                    : 'border-[#E4DDD0] shadow-2xs hover:border-[#18181B]/30 hover:shadow-[0_14px_30px_-18px_rgba(24,24,27,0.14)]'
-                }`}
+                className={`flex min-w-0 flex-col rounded-2xl p-6 transition-all duration-200 lg:p-8 ${surfaceClasses}`}
               >
-                {/* Top Header Row: Label + In-Flow Badges (No Overlapping Outside Badges) */}
+                {/* Top Header Row: Clean Label (No "TIER") + In-Flow Badges */}
                 <div className="flex min-h-[26px] flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#3F3F46] lg:text-[13px]">
+                  <span
+                    className={`font-mono text-xs font-semibold tracking-wide lg:text-[13px] ${
+                      isHighlighted ? 'text-[#B85D19]' : 'text-[#57534E]'
+                    }`}
+                  >
                     {headerLabel}
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {isHighlighted && (
-                      <span className="rounded-full bg-[#18181B] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAF8F5]">
+                      <span className="rounded-full border border-[#B85D19]/30 bg-[#B85D19]/10 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold tracking-wide text-[#B85D19]">
                         {ui('Most Popular', 'Chaguo Bora', 'Más Popular')}
                       </span>
                     )}
                     {isCurrent && (
-                      <span className="rounded-full border border-[#3F3F46]/25 bg-[#EAE4DA] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#18181B]">
+                      <span className="rounded-full border border-[#1C1917]/20 bg-[#E7E0D2] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold tracking-wide text-[#1C1917]">
                         {ui('Current Plan', 'Mpango Wako', 'Plan Actual')}
                       </span>
                     )}
                   </div>
                 </div>
 
-                {/* Classic Serif Title & Concise One-Line Summary */}
-                <h2 className="mt-3 font-display text-3xl font-medium tracking-tight text-[#18181B] lg:text-[34px]">
+                {/* Classic Serif Title & Natural One-Line Summary */}
+                <h2 className="mt-3 font-display text-3xl font-medium tracking-tight text-[#1C1917] lg:text-[34px]">
                   {p.name}
                 </h2>
-                <p className="mt-2 min-h-[44px] text-sm leading-relaxed text-[#27272A] lg:text-[15px]">
-                  {p.tagline}
+                <p className="mt-2 min-h-[44px] text-sm leading-relaxed text-[#44403C] lg:text-[15px]">
+                  {cleanSummary}
                 </p>
 
                 {/* Prominent Tabular-Nums Price Block */}
-                <div className="mt-5 border-y border-[#EAE4DA] py-5">
+                <div className="mt-5 border-y border-[#DDD4C4] py-5">
                   <div className="flex items-baseline gap-1.5">
-                    <span className="font-mono text-3xl font-bold tracking-tight text-[#18181B] tabular-nums sm:text-[34px]">
+                    <span className="font-mono text-3xl font-bold tracking-tight text-[#1C1917] tabular-nums sm:text-[34px]">
                       {priceLabel}
                     </span>
                     {p.price_tzs > 0 && (
-                      <span className="font-mono text-xs font-medium text-[#3F3F46] lg:text-[13px]">
-                        {ui('/ month', '/ mwezi', '/ mes')}
+                      <span className="font-mono text-xs font-medium text-[#57534E] lg:text-[13px]">
+                        {ui('/ mo', '/ mwezi', '/ mes')}
                       </span>
                     )}
                   </div>
-                  <p className="mt-1.5 min-h-[20px] font-mono text-xs text-[#3F3F46] tabular-nums">
+                  <p className="mt-1.5 min-h-[20px] font-mono text-xs text-[#57534E] tabular-nums">
                     {p.price_tzs === 0
                       ? ui(
                           'No card required · View-only access',
@@ -510,81 +536,83 @@ function Pricing() {
                           'Sin tarjeta · Acceso solo lectura',
                         )
                       : currency === 'TZS'
-                        ? `≈ US$${p.price_usd.toLocaleString('en-US')} / month · Billed in TZS`
-                        : `TSh ${p.price_tzs.toLocaleString('en-US')} / month · Billed in TZS`}
+                        ? `USD ${p.price_usd.toLocaleString('en-US')} / mo · Billed in TZS`
+                        : `TSh ${p.price_tzs.toLocaleString('en-US')} / mo · Billed in TZS`}
                   </p>
                 </div>
 
-                {/* Clean Single-Line Key-Value Quota Rows (Unified High-Contrast Ink) */}
-                <dl className="divide-y divide-[#EAE4DA] border-b border-[#EAE4DA]">
+                {/* Clean Title-Case Specification Rows */}
+                <dl className="divide-y divide-[#DDD4C4]/80 border-b border-[#DDD4C4]">
                   <div className="flex items-center justify-between gap-3 py-2.5">
-                    <dt className="font-mono text-xs font-semibold uppercase tracking-wider text-[#3F3F46] lg:text-[13px]">
-                      {ui('Listings', 'Miradi', 'Proyectos')}
+                    <dt className="text-sm font-medium text-[#57534E] lg:text-[15px]">
+                      {ui('Active listings', 'Miradi hai', 'Listados activos')}
                     </dt>
-                    <dd className="font-mono text-sm font-bold text-[#18181B] tabular-nums lg:text-[15px]">
+                    <dd className="text-sm font-semibold text-[#1C1917] tabular-nums lg:text-[15px]">
                       {p.max_active_listings < 0
-                        ? ui('Unlimited', 'Bila Kikomo', 'Ilimitado')
-                        : p.max_active_listings}
+                        ? ui('Unlimited', 'Bila kikomo', 'Ilimitados')
+                        : p.max_active_listings === 0
+                          ? ui('None', 'Hakuna', 'Ninguno')
+                          : ui(`${p.max_active_listings} active`, `${p.max_active_listings} hai`, `${p.max_active_listings} activos`)}
                     </dd>
                   </div>
 
                   <div className="flex items-center justify-between gap-3 py-2.5">
-                    <dt className="font-mono text-xs font-semibold uppercase tracking-wider text-[#3F3F46] lg:text-[13px]">
-                      {ui('Monthly RFQs', 'Maombi / Mwezi', 'RFQs / Mes')}
+                    <dt className="text-sm font-medium text-[#57534E] lg:text-[15px]">
+                      {ui('Monthly RFQs', 'Maombi kwa mwezi', 'RFQs mensuales')}
                     </dt>
-                    <dd className="font-mono text-sm font-bold text-[#18181B] tabular-nums lg:text-[15px]">
+                    <dd className="text-sm font-semibold text-[#1C1917] tabular-nums lg:text-[15px]">
                       {p.max_monthly_rfqs < 0
-                        ? ui('Unlimited', 'Bila Kikomo', 'Ilimitado')
+                        ? ui('Unlimited', 'Bila kikomo', 'Ilimitados')
                         : p.max_monthly_rfqs === 0
-                          ? ui('0 (View-Only)', '0 (Mtazamaji)', '0 (Solo Vista)')
-                          : `${p.max_monthly_rfqs} / mo`}
+                          ? ui('View only', 'Mtazamaji pekee', 'Solo vista')
+                          : ui(`${p.max_monthly_rfqs} per month`, `${p.max_monthly_rfqs} kwa mwezi`, `${p.max_monthly_rfqs} al mes`)}
                     </dd>
                   </div>
 
                   <div className="flex items-center justify-between gap-3 py-2.5">
-                    <dt className="font-mono text-xs font-semibold uppercase tracking-wider text-[#3F3F46] lg:text-[13px]">
-                      {ui('Dossier & NDA', 'Faili & NDA', 'Expediente')}
+                    <dt className="text-sm font-medium text-[#57534E] lg:text-[15px]">
+                      {ui('Dossier & NDA', 'Faili na NDA', 'Expediente y NDA')}
                     </dt>
-                    <dd className="font-mono text-sm font-bold text-[#18181B] tabular-nums lg:text-[15px]">
+                    <dd className="text-sm font-semibold text-[#1C1917] tabular-nums lg:text-[15px]">
                       {p.can_access_data_room
-                        ? ui('Full NDA Room', 'NDA Kamili', 'Sala NDA')
+                        ? ui('Full NDA room', 'Chumba kamili cha NDA', 'Sala NDA completa')
                         : planSlug === 'pro'
-                          ? ui('Dossier + Direct', 'Faili + Simu', 'Expediente')
-                          : ui('Preview Only', 'Muhtasari', 'Vista Previa')}
+                          ? ui('Dossier & direct', 'Faili na mawasiliano', 'Expediente y directo')
+                          : ui('Preview only', 'Muhtasari pekee', 'Solo vista previa')}
                     </dd>
                   </div>
 
                   <div className="flex items-center justify-between gap-3 py-2.5">
-                    <dt className="font-mono text-xs font-semibold uppercase tracking-wider text-[#3F3F46] lg:text-[13px]">
-                      {ui('Markets CSV', 'Pakua CSV', 'CSV Mercado')}
+                    <dt className="text-sm font-medium text-[#57534E] lg:text-[15px]">
+                      {ui('Market CSV export', 'Upakuaji wa CSV', 'Exportación CSV')}
                     </dt>
-                    <dd className="font-mono text-sm font-bold text-[#18181B] tabular-nums lg:text-[15px]">
+                    <dd className="text-sm font-semibold text-[#1C1917] tabular-nums lg:text-[15px]">
                       {p.can_export_markets
                         ? ui('Included', 'Imejumuishwa', 'Incluido')
-                        : ui('Locked', 'Imefungwa', 'Bloqueado')}
+                        : ui('Not included', 'Haijajumuishwa', 'No incluido')}
                     </dd>
                   </div>
                 </dl>
 
-                {/* Concise Capability Lines (Unified High-Contrast Editorial Ink) */}
-                <ul className="mt-5 flex-1 space-y-2.5 text-sm leading-relaxed text-[#18181B] lg:text-[15px]">
+                {/* Crisp, Concise Highlight Lines */}
+                <ul className="mt-5 flex-1 space-y-2.5 text-sm leading-relaxed text-[#1C1917] lg:text-[15px]">
                   {bullets.map((f) => (
                     <li key={f} className="flex items-start gap-2.5">
                       <Check
                         size={16}
-                        className="mt-1 shrink-0 text-[#18181B]"
+                        className="mt-1 shrink-0 text-[#1C1917]"
                       />
                       <span>{f}</span>
                     </li>
                   ))}
                 </ul>
 
-                {/* Uniform Bottom CTA Button (#B85D19 strictly reserved for primary CTA) */}
+                {/* Uniform Bottom CTA Button */}
                 <div className="mt-7 pt-1">
                   {planSlug === 'free' ? (
                     <Link
                       to={session ? '/dashboard' : '/signup'}
-                      className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#D8CFC0] bg-white px-4 py-2.5 text-sm font-semibold text-[#18181B] transition hover:border-[#18181B] hover:bg-[#18181B] hover:text-[#FAF8F5]"
+                      className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#DDD4C4] bg-white px-4 py-2.5 text-sm font-semibold text-[#1C1917] transition hover:border-[#1C1917] hover:bg-[#1C1917] hover:text-[#FAF8F4]"
                     >
                       {session
                         ? ui('Included Free', 'Imejumuishwa Bure', 'Incluido Gratis')
@@ -596,8 +624,8 @@ function Pricing() {
                       onClick={() => openCheckoutSheet(planSlug)}
                       className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                         isHighlighted
-                          ? 'bg-[#B85D19] text-[#FAF8F5] shadow-xs hover:bg-[#9E4D12]'
-                          : 'border border-[#18181B] bg-white text-[#18181B] hover:bg-[#18181B] hover:text-[#FAF8F5]'
+                          ? 'bg-[#B85D19] text-[#FAF8F4] shadow-xs hover:bg-[#9E4D12]'
+                          : 'border border-[#1C1917] bg-[#FAF8F4] text-[#1C1917] hover:bg-[#1C1917] hover:text-[#FAF8F4]'
                       }`}
                     >
                       <Zap size={14} />
