@@ -261,6 +261,9 @@ function Pricing() {
     if (currency === 'TZS') {
       return `TSh ${priceTzs.toLocaleString('en-US')}`
     }
+    if (currency === 'USD') {
+      return `USD ${priceUsd.toLocaleString('en-US')}`
+    }
     return formatPrice(priceUsd)
   }
 

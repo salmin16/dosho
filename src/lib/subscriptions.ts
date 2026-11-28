@@ -39,7 +39,7 @@ export const CANONICAL_SUBSCRIPTION_PLANS: readonly SubscriptionPlanRecord[] = [
   {
     id: 'free',
     name: 'Explorer',
-    tagline: 'View-only market benchmarks, 31-Mikoa GIS map & public listing previews',
+    tagline: 'Explore live mineral benchmarks, the Tanzania GIS map, and public listing previews.',
     price_tzs: 0,
     price_usd: 0,
     billing_cycle: 'monthly',
@@ -53,7 +53,7 @@ export const CANONICAL_SUBSCRIPTION_PLANS: readonly SubscriptionPlanRecord[] = [
   {
     id: 'pro',
     name: 'Operator Pro',
-    tagline: 'Up to 3 active listings, 25 RFQs/mo, full tenement dossiers & CSV valuation exports',
+    tagline: 'Publish active listings, send monthly RFQs, and unlock full tenement dossiers.',
     price_tzs: 120_000,
     price_usd: 45,
     billing_cycle: 'monthly',
@@ -67,7 +67,7 @@ export const CANONICAL_SUBSCRIPTION_PLANS: readonly SubscriptionPlanRecord[] = [
   {
     id: 'enterprise',
     name: 'Institutional / JV Desk',
-    tagline: 'Unlimited listings & RFQs, full NDA Data Room documents & valuation CSV exports',
+    tagline: 'Unlimited listings and RFQs with full NDA data room access for deal teams.',
     price_tzs: 450_000,
     price_usd: 170,
     billing_cycle: 'monthly',
