@@ -1162,6 +1162,7 @@ export type Database = {
       }
       verification_submissions: {
         Row: {
+          applicant_type: string
           company_name: string
           created_at: string
           document_mime: string | null
@@ -1182,6 +1183,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          applicant_type?: string
           company_name: string
           created_at?: string
           document_mime?: string | null
@@ -1202,6 +1204,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          applicant_type?: string
           company_name?: string
           created_at?: string
           document_mime?: string | null
@@ -1250,6 +1253,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      get_user_entitlement: { Args: { uid: string }; Returns: Json }
       get_user_entitlements: { Args: { uid: string }; Returns: Json }
       is_active_admin: { Args: never; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
