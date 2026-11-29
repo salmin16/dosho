@@ -111,13 +111,18 @@ export default function TanzaniaMap({
   className = '',
   heightClass = 'h-[360px] sm:h-[480px] lg:h-[580px]',
 }: TanzaniaMapProps) {
-  const { t, localizeProject, currency, rateForSelected, formatUsd: formatLocalizedUsd } =
+  const { t, localizeProject, formatUsd: formatLocalizedUsd } =
     useLocalization();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const geoJsonLayerRef = useRef<L.GeoJSON | null>(null);
   const labelsLayerGroupRef = useRef<L.LayerGroup | null>(null);
   const markersLayerGroupRef = useRef<L.LayerGroup | null>(null);
+  const prevSelectedRegionRef = useRef<string | null>(selectedRegion ?? null);
+  const formatLocalizedUsdRef = useRef(formatLocalizedUsd);
+  formatLocalizedUsdRef.current = formatLocalizedUsd;
+  const localizeProjectRef = useRef(localizeProject);
+  localizeProjectRef.current = localizeProject;
 
   const [isMounted, setIsMounted] = useState(false);
   const [hoveredRegionName, setHoveredRegionName] = useState<string | null>(
@@ -325,10 +330,14 @@ export default function TanzaniaMap({
     };
   }, [isMounted, getRegionStyle]);
 
-  // Sync external `selectedRegion` prop changes
+  // Sync external `selectedRegion` prop changes ONLY when the region value actually changes
   useEffect(() => {
-    setActiveRegion(selectedRegion ?? null);
-    activeRegionRef.current = selectedRegion ?? null;
+    const nextReg = selectedRegion ?? null;
+    if (prevSelectedRegionRef.current === nextReg) return;
+    prevSelectedRegionRef.current = nextReg;
+
+    setActiveRegion(nextReg);
+    activeRegionRef.current = nextReg;
 
     const map = mapInstanceRef.current;
     const geoLayer = geoJsonLayerRef.current;
@@ -345,7 +354,7 @@ export default function TanzaniaMap({
       }
     });
 
-    if (selectedRegion) {
+    if (nextReg) {
       geoLayer.eachLayer((layer) => {
         const feat = (layer as L.Layer & { feature?: Feature }).feature;
         const name = String(
@@ -353,7 +362,7 @@ export default function TanzaniaMap({
             ?.shapeName ?? ''
         );
         if (
-          name.toLowerCase() === selectedRegion.toLowerCase() &&
+          name.toLowerCase() === nextReg.toLowerCase() &&
           'getBounds' in layer &&
           typeof (layer as L.Polygon).getBounds === 'function'
         ) {
@@ -367,6 +376,8 @@ export default function TanzaniaMap({
           }
         }
       });
+    } else {
+      map.flyToBounds(TANZANIA_BOUNDS, { padding: [20, 20], duration: 0.75 });
     }
   }, [selectedRegion, getRegionStyle]);
 
@@ -429,14 +440,14 @@ export default function TanzaniaMap({
     });
   }, [isMounted, showRegionLabels, activeRegion, currentZoom]);
 
-  // Render verified project markers (`L.circleMarker`) — details open cleanly when clicked
+  // Render verified project markers (`L.circleMarker`) — isolated from background live FX ticks
   useEffect(() => {
     const markersGroup = markersLayerGroupRef.current;
     if (!markersGroup) return;
     markersGroup.clearLayers();
 
     projects.forEach((raw) => {
-      const p = localizeProject(raw);
+      const p = localizeProjectRef.current(raw);
       const isSelected = p.id === selectedId;
       const color = LEVEL_COLOR[p.verification.level] ?? '#d6a443';
 
@@ -450,7 +461,7 @@ export default function TanzaniaMap({
 
       // Compact single-line label on hover; full details appear when clicked
       marker.bindTooltip(
-        `<span style="font-family:var(--font-mono);font-size:10px;color:#fbbf24;font-weight:600;">${p.title} (${p.region}) · ${formatLocalizedUsd(p.investmentUsd)}</span>`,
+        `<span style="font-family:var(--font-mono);font-size:10px;color:#fbbf24;font-weight:600;">${p.title} (${p.district}, ${p.region}) · ${formatLocalizedUsdRef.current(p.investmentUsd)}</span>`,
         {
           direction: 'top',
           offset: [0, -8],
@@ -462,6 +473,7 @@ export default function TanzaniaMap({
         L.DomEvent.stopPropagation(e);
         onSelectProjectRef.current?.(p.id);
         activeRegionRef.current = p.region;
+        prevSelectedRegionRef.current = p.region;
         setActiveRegion(p.region);
         onSelectRegionRef.current?.(p.region);
         mapInstanceRef.current?.flyTo([p.lat, p.lng], 8, { duration: 0.75 });
@@ -469,7 +481,7 @@ export default function TanzaniaMap({
 
       marker.addTo(markersGroup);
     });
-  }, [isMounted, projects, selectedId, localizeProject, currency, rateForSelected, formatLocalizedUsd]);
+  }, [isMounted, projects, selectedId]);
 
   // Organized details card ONLY appears when a region is actively CLICKED/SELECTED
   const clickedRegionMeta = useMemo(() => {

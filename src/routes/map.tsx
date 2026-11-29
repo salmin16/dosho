@@ -1,68 +1,488 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
-import { ArrowRight, Database, Info, MapPin, UserRound } from 'lucide-react'
-import { MINERALS, OPPORTUNITY_TYPES, PROJECTS, STAGES } from '../data/fixtures'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  ArrowRight,
+  Crosshair,
+  Info,
+  MapPin,
+  RotateCcw,
+} from 'lucide-react'
+import {
+  MINERALS,
+  OPPORTUNITY_TYPES,
+  PROJECTS,
+  STAGES,
+  type Mineral,
+  type OpportunityType,
+  type Project,
+} from '../data/fixtures'
+import {
+  TANZANIA_REGION_LIST,
+  getDistrictsForRegion,
+} from '../data/tanzaniaDistricts'
+import { resolveRegionMetadata } from '../data/tanzaniaRegionsGeoJson'
 import TanzaniaMap, { MapLegend } from '../components/TanzaniaMap'
+import TenementDossierGate from '../components/TenementDossierGate'
 import VerificationBadge from '../components/VerificationBadge'
-import { TANZANIA_REGIONS_META, resolveRegionMetadata } from '../data/tanzaniaRegionsGeoJson'
+import {
+  buildLiveOpportunityDossier,
+  buildLiveProjectDossier,
+  type CounterpartyDossierData,
+} from '../lib/counterpartyDossier'
 import { img } from '../lib/img'
+import { formatOpportunityCategory } from '../lib/opportunityCategories'
+import { fetchApprovedPublicOpportunities } from '../lib/supabaseAuth'
+import {
+  matchesDistrictFilter,
+  parseAndValidateTanzaniaCoordinates,
+  resolveMapCoordinatesForItems,
+  type CoordinatePrecision,
+} from '../lib/tanzaniaCoordinates'
 import { useLocalization } from '../context/LocalizationContext'
+import type { UserListedProject, UserOpportunityRecord } from '../types/database'
 
 export const Route = createFileRoute('/map')({
   head: () => ({ meta: [{ title: 'Tanzania Regional GIS Map (Mikoa) — MineConnect' }] }),
   component: MapPage,
 })
 
+interface MappedCatalogItem {
+  project: Project
+  precision: CoordinatePrecision
+  precisionLabel: 'Exact GPS coordinates' | 'District-level location'
+  liveDossier?: CounterpartyDossierData
+  isLiveRecord?: boolean
+}
+
+function liveOpportunityToProject(opp: UserOpportunityRecord): {
+  project: Project
+  hasExactGps: boolean
+} {
+  const details =
+    opp.structured_details && typeof opp.structured_details === 'object'
+      ? (opp.structured_details as Record<string, unknown>)
+      : null
+
+  const regionFromDetails =
+    typeof details?.region === 'string' && details.region.trim()
+      ? details.region.trim()
+      : opp.location.split(',').pop()?.trim() || 'Geita'
+  const districtFromDetails =
+    typeof details?.district === 'string' && details.district.trim()
+      ? details.district.trim()
+      : opp.location.split(',')[0]?.trim() || regionFromDetails
+
+  let lat = 0
+  let lng = 0
+  let hasExactGps = false
+
+  if (
+    typeof details?.latitude === 'number' &&
+    typeof details?.longitude === 'number'
+  ) {
+    const check = parseAndValidateTanzaniaCoordinates(
+      `${details.latitude}, ${details.longitude}`,
+    )
+    if (check.ok) {
+      lat = check.lat
+      lng = check.lng
+      hasExactGps = true
+    }
+  } else if (typeof details?.coordinates === 'string' && details.coordinates.trim()) {
+    const check = parseAndValidateTanzaniaCoordinates(details.coordinates)
+    if (check.ok) {
+      lat = check.lat
+      lng = check.lng
+      hasExactGps = true
+    }
+  }
+
+  const rawCommodity =
+    typeof details?.primaryCommodity === 'string'
+      ? details.primaryCommodity
+      : typeof details?.commodity === 'string'
+        ? details.commodity
+        : 'Gold'
+  const matchedMineral =
+    MINERALS.find((m) => m.toLowerCase() === rawCommodity.toLowerCase()) ?? 'Gold'
+
+  const catLabel = formatOpportunityCategory(opp)
+  const mappedType: OpportunityType =
+    opp.category === 'Tender'
+      ? 'Tenders opportunity in mine sites'
+      : opp.category === 'Consultancy'
+        ? 'Service provision opportunities'
+        : opp.category === 'Grant'
+          ? 'Exploration opportunity'
+          : opp.category === 'Internship'
+            ? 'Technical personnel (Engineers & Technicians)'
+            : opp.category === 'Others'
+              ? 'Others'
+              : 'Joint venture'
+
+  const imageKey =
+    matchedMineral === 'Tanzanite'
+      ? 'tanzanite'
+      : matchedMineral === 'Copper' || matchedMineral === 'Nickel'
+        ? 'copper'
+        : matchedMineral === 'Graphite' || matchedMineral === 'Coal'
+          ? 'graphite'
+          : 'gold'
+
+  return {
+    hasExactGps,
+    project: {
+      id: `LIVE-OPP-${opp.id}`,
+      title: opp.title,
+      minerals: [matchedMineral as Mineral],
+      type: mappedType,
+      transactionStatus: `Live Verified · ${catLabel}`,
+      region: regionFromDetails,
+      district: districtFromDetails,
+      lat,
+      lng,
+      locationDisclosure: hasExactGps ? 'Exact on NDA' : 'Approximate',
+      licence: {
+        type:
+          typeof details?.mineralRightType === 'string' &&
+          (['PML', 'PL', 'ML', 'SML'] as const).includes(
+            details.mineralRightType as 'PML' | 'PL' | 'ML' | 'SML',
+          )
+            ? (details.mineralRightType as 'PML' | 'PL' | 'ML' | 'SML')
+            : 'PML',
+        reference:
+          typeof details?.licenceReference === 'string' && details.licenceReference
+            ? details.licenceReference
+            : opp.reference_code,
+        status: 'Active',
+        issued: opp.created_at.slice(0, 10),
+        expires: opp.deadline,
+      },
+      areaHa: 0,
+      stage: 'Early exploration',
+      summary: opp.description,
+      highlights: opp.requirements ?? [],
+      evidence: [],
+      infrastructure: { access: 'Regional road', power: 'Grid / diesel', water: 'Local' },
+      investmentUsd: opp.compensation_usd || 0,
+      dealTypes: [catLabel],
+      documents: [],
+      verification: {
+        level: opp.approved || opp.status === 'active' ? 2 : 1,
+        checkedOn: opp.created_at.slice(0, 10),
+        checkedBy: 'MineConnect Verification Desk',
+        scope: ['Verified Counterparty'],
+        notVerified: [],
+      },
+      owner: {
+        name: opp.organization,
+        kind: 'Verified Counterparty',
+        memberSince: opp.created_at.slice(0, 4),
+      },
+      image: imageKey,
+      listedOn: opp.created_at.slice(0, 10),
+      updatedOn: opp.updated_at.slice(0, 10),
+      enquiries: 0,
+    },
+  }
+}
+
+function liveProjectToProject(proj: UserListedProject): {
+  project: Project
+  hasExactGps: boolean
+} {
+  const matchedMineral =
+    MINERALS.find((m) => m.toLowerCase() === proj.mineral.toLowerCase()) ?? 'Gold'
+  const imageKey =
+    matchedMineral === 'Tanzanite'
+      ? 'tanzanite'
+      : matchedMineral === 'Copper' || matchedMineral === 'Nickel'
+        ? 'copper'
+        : matchedMineral === 'Graphite' || matchedMineral === 'Coal'
+          ? 'graphite'
+          : 'gold'
+
+  return {
+    hasExactGps: false,
+    project: {
+      id: `LIVE-PRJ-${proj.id}`,
+      title: proj.title,
+      minerals: [matchedMineral as Mineral],
+      type: 'Joint venture',
+      transactionStatus: 'Verified Member Project',
+      region: proj.region,
+      district: proj.region,
+      lat: 0,
+      lng: 0,
+      locationDisclosure: 'Approximate',
+      licence: {
+        type:
+          (['PML', 'PL', 'ML', 'SML', 'Processing Licence'] as const).includes(
+            proj.licence_type as 'PML' | 'PL' | 'ML' | 'SML' | 'Processing Licence',
+          )
+            ? (proj.licence_type as 'PML' | 'PL' | 'ML' | 'SML' | 'Processing Licence')
+            : 'PML',
+        reference: proj.licence_reference,
+        status: 'Active',
+        issued: proj.created_at.slice(0, 10),
+        expires: proj.created_at.slice(0, 10),
+      },
+      areaHa: 0,
+      stage: 'Early exploration',
+      summary: proj.summary,
+      highlights: [],
+      evidence: [],
+      infrastructure: { access: 'Regional', power: 'Grid / diesel', water: 'Local' },
+      investmentUsd: proj.investment_usd || 0,
+      dealTypes: ['Joint Venture'],
+      documents: [],
+      verification: {
+        level: proj.approved || proj.status === 'VERIFIED' ? 2 : 1,
+        checkedOn: proj.created_at.slice(0, 10),
+        checkedBy: 'MineConnect Verification Desk',
+        scope: ['Verified Counterparty'],
+        notVerified: [],
+      },
+      owner: {
+        name: `${proj.region} Licence Holder`,
+        kind: 'Verified Counterparty',
+        memberSince: proj.created_at.slice(0, 4),
+      },
+      image: imageKey,
+      listedOn: proj.created_at.slice(0, 10),
+      updatedOn: proj.updated_at.slice(0, 10),
+      enquiries: 0,
+    },
+  }
+}
+
 function MapPage() {
   const { t, tv, localizeProject, formatUsd } = useLocalization()
+  const navigate = useNavigate()
+
+  // Strictly isolated local GIS filter state — immune to live market/FX background ticks
   const [mineral, setMineral] = useState('')
   const [type, setType] = useState('')
   const [stage, setStage] = useState('')
   const [minLevel, setMinLevel] = useState(0)
   const [selectedRegion, setSelectedRegion] = useState<string | null>(null)
-  const [selected, setSelected] = useState<string | null>(PROJECTS[0].id)
+  const [selectedDistrict, setSelectedDistrict] = useState<string>('')
+  const [selectedId, setSelectedId] = useState<string | null>(PROJECTS[0].id)
+  const [liveOpps, setLiveOpps] = useState<UserOpportunityRecord[]>([])
+  const [liveProjects, setLiveProjects] = useState<UserListedProject[]>([])
+  const [activeLiveDossier, setActiveLiveDossier] =
+    useState<CounterpartyDossierData | null>(null)
 
-  const results = useMemo(
-    () =>
-      PROJECTS.filter(
-        (p) =>
-          (!mineral || p.minerals.includes(mineral as never)) &&
-          (!type || p.type === type) &&
-          (!stage || p.stage === stage) &&
-          (!selectedRegion || p.region.toLowerCase() === selectedRegion.toLowerCase()) &&
-          p.verification.level >= minLevel,
-      ),
-    [mineral, type, stage, selectedRegion, minLevel],
-  )
-  const currentRaw = results.find((p) => p.id === selected) ?? results[0]
-  const current = currentRaw ? localizeProject(currentRaw) : undefined
-
-  const byRegion = useMemo(() => {
-    const m = new Map<string, number>()
-    PROJECTS.forEach((p) => m.set(p.region, (m.get(p.region) ?? 0) + 1))
-    return [...m.entries()].sort((a, b) => b[1] - a[1])
+  useEffect(() => {
+    let active = true
+    void fetchApprovedPublicOpportunities().then((res) => {
+      if (!active) return
+      setLiveOpps(res.opportunities)
+      setLiveProjects(res.projects)
+    })
+    return () => {
+      active = false
+    }
   }, [])
+
+  // Whenever Region changes (via dropdown, polygon click, or Reset), cleanly reset District
+  const handleRegionChange = useCallback((nextRegion: string | null) => {
+    setSelectedRegion(nextRegion)
+    setSelectedDistrict('')
+  }, [])
+
+  const availableDistricts = useMemo(
+    () => (selectedRegion ? getDistrictsForRegion(selectedRegion) : []),
+    [selectedRegion],
+  )
+
+  // Combine fixture projects + live verified records & resolve exact GPS vs District-level pins
+  const mappedCatalog = useMemo<MappedCatalogItem[]>(() => {
+    const rawEntries: Array<{
+      id: string
+      region: string
+      district: string
+      lat: number
+      lng: number
+      hasExactGps: boolean
+      project: Project
+      liveDossier?: CounterpartyDossierData
+      isLiveRecord?: boolean
+    }> = [
+      ...PROJECTS.map((p) => ({
+        id: p.id,
+        region: p.region,
+        district: p.district,
+        lat: p.lat,
+        lng: p.lng,
+        hasExactGps: p.locationDisclosure === 'Exact on NDA',
+        project: p,
+      })),
+      ...liveOpps.map((opp) => {
+        const converted = liveOpportunityToProject(opp)
+        return {
+          id: converted.project.id,
+          region: converted.project.region,
+          district: converted.project.district,
+          lat: converted.project.lat,
+          lng: converted.project.lng,
+          hasExactGps: converted.hasExactGps,
+          project: converted.project,
+          liveDossier: buildLiveOpportunityDossier(opp),
+          isLiveRecord: true,
+        }
+      }),
+      ...liveProjects.map((proj) => {
+        const converted = liveProjectToProject(proj)
+        return {
+          id: converted.project.id,
+          region: converted.project.region,
+          district: converted.project.district,
+          lat: converted.project.lat,
+          lng: converted.project.lng,
+          hasExactGps: converted.hasExactGps,
+          project: converted.project,
+          liveDossier: buildLiveProjectDossier(proj),
+          isLiveRecord: true,
+        }
+      }),
+    ]
+
+    const resolvedCoords = resolveMapCoordinatesForItems(rawEntries)
+
+    return rawEntries.map((entry) => {
+      const coord = resolvedCoords.get(entry.id)
+      const lat = coord ? coord.lat : entry.lat
+      const lng = coord ? coord.lng : entry.lng
+      return {
+        project: {
+          ...entry.project,
+          lat,
+          lng,
+        },
+        precision: coord?.precision ?? 'district_level',
+        precisionLabel: coord?.precisionLabel ?? 'District-level location',
+        liveDossier: entry.liveDossier,
+        isLiveRecord: entry.isLiveRecord,
+      }
+    })
+  }, [liveOpps, liveProjects])
+
+  const filteredCatalog = useMemo(
+    () =>
+      mappedCatalog.filter(({ project: p }) => {
+        if (mineral && !p.minerals.includes(mineral as never)) return false
+        if (type && p.type !== type) return false
+        if (stage && p.stage !== stage) return false
+        if (
+          selectedRegion &&
+          p.region.toLowerCase() !== selectedRegion.toLowerCase()
+        ) {
+          return false
+        }
+        if (
+          selectedDistrict &&
+          !matchesDistrictFilter(p.district, selectedDistrict)
+        ) {
+          return false
+        }
+        if (p.verification.level < minLevel) return false
+        return true
+      }),
+    [mappedCatalog, mineral, type, stage, selectedRegion, selectedDistrict, minLevel],
+  )
+
+  const mapProjects = useMemo(
+    () => filteredCatalog.map((item) => item.project),
+    [filteredCatalog],
+  )
+
+  const currentItem =
+    filteredCatalog.find((item) => item.project.id === selectedId) ??
+    filteredCatalog[0]
+  const current = currentItem
+    ? currentItem.isLiveRecord
+      ? currentItem.project
+      : localizeProject(currentItem.project)
+    : undefined
 
   const activeRegionMeta = useMemo(
     () => (selectedRegion ? resolveRegionMetadata(selectedRegion) : null),
     [selectedRegion],
   )
 
+  const hasActiveFilters = Boolean(
+    mineral || type || stage || minLevel > 0 || selectedRegion || selectedDistrict,
+  )
+
+  const handleClearAllFilters = () => {
+    setMineral('')
+    setType('')
+    setStage('')
+    setMinLevel(0)
+    setSelectedRegion(null)
+    setSelectedDistrict('')
+  }
+
   return (
-    <div className="relative min-h-[100dvh] overflow-x-hidden bg-ink pt-[72px] pb-12 text-paper">
+    <div className="relative min-h-[100dvh] overflow-x-hidden bg-ink pb-12 pt-[72px] text-paper">
       <div className="contours absolute inset-0" aria-hidden />
       <div className="relative mx-auto w-full max-w-[1920px] px-4 py-7 sm:px-6 sm:py-10 lg:px-8 xl:px-10">
-        <div className="flex min-w-0 flex-col justify-between gap-5 lg:flex-row lg:items-end lg:gap-6">
+        {/* Header & Dependent GIS Filter Toolbar */}
+        <div className="flex min-w-0 flex-col justify-between gap-5 xl:flex-row xl:items-end xl:gap-6">
           <div className="min-w-0">
-            <p className="eyebrow mb-2 text-gold sm:mb-3">{t('mapPage.eyebrow')} · 31 MIKOA ADM1 GIS</p>
+            <p className="eyebrow mb-2 text-gold sm:mb-3">
+              {t('mapPage.eyebrow')} · 31 MIKOA ADM1 GIS
+            </p>
             <h1 className="font-display break-words text-3xl font-light leading-tight sm:text-5xl sm:leading-none md:text-6xl">
               {t('mapPage.title')}
             </h1>
           </div>
-          <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-4 lg:w-auto">
-            <DarkSelect value={mineral} onChange={setMineral} label={t('mapPage.allMinerals')} options={MINERALS} renderOption={tv} />
-            <DarkSelect value={type} onChange={setType} label={t('mapPage.allTypes')} options={OPPORTUNITY_TYPES} renderOption={tv} />
-            <DarkSelect value={stage} onChange={setStage} label={t('mapPage.allStages')} options={STAGES} renderOption={tv} />
+
+          <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 xl:w-auto xl:min-w-[780px]">
+            <DarkSelect
+              value={selectedRegion ?? ''}
+              onChange={(val) => handleRegionChange(val || null)}
+              label="All Regions (Mkoa)"
+              options={TANZANIA_REGION_LIST}
+            />
+            <select
+              value={selectedDistrict}
+              disabled={!selectedRegion}
+              onChange={(e) => setSelectedDistrict(e.target.value)}
+              aria-label="Filter by District (Wilaya)"
+              className="h-10 min-w-0 w-full truncate rounded-md border border-paper/15 bg-ink-2 px-2.5 text-xs text-paper outline-none focus:border-gold disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:px-3 sm:text-sm"
+            >
+              <option value="">
+                {selectedRegion ? `All Districts (${selectedRegion})` : 'Select region first'}
+              </option>
+              {availableDistricts.map((dist) => (
+                <option key={dist} value={dist}>
+                  {dist}
+                </option>
+              ))}
+            </select>
+            <DarkSelect
+              value={mineral}
+              onChange={setMineral}
+              label={t('mapPage.allMinerals')}
+              options={MINERALS}
+              renderOption={tv}
+            />
+            <DarkSelect
+              value={type}
+              onChange={setType}
+              label={t('mapPage.allTypes')}
+              options={OPPORTUNITY_TYPES}
+              renderOption={tv}
+            />
+            <DarkSelect
+              value={stage}
+              onChange={setStage}
+              label={t('mapPage.allStages')}
+              options={STAGES}
+              renderOption={tv}
+            />
             <select
               value={minLevel}
               onChange={(e) => setMinLevel(Number(e.target.value))}
@@ -78,181 +498,174 @@ function MapPage() {
           </div>
         </div>
 
-        <div className="mt-6 grid min-w-0 grid-cols-1 gap-5 sm:mt-8 sm:gap-6 lg:grid-cols-12">
-          {/* Region ("Mikoa") interactive directory */}
-          <aside className="order-3 min-w-0 max-w-full overflow-hidden rounded-xl border border-paper/10 bg-paper/[0.03] p-4 sm:p-5 lg:order-1 lg:col-span-3 xl:col-span-2">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="eyebrow min-w-0 text-paper/50">{t('mapPage.resultsByRegion')}</div>
-              {selectedRegion && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedRegion(null)}
-                  className="shrink-0 font-mono text-[10px] text-gold underline hover:text-paper"
-                >
-                  All 31 Mikoa
-                </button>
-              )}
-            </div>
-            {byRegion.length === 0 ? (
-              <p className="text-sm text-paper/50">{t('mapPage.noMatches')}</p>
-            ) : (
-              <ul className="space-y-2.5">
-                {byRegion.map(([r, n]) => {
-                  const isActive = selectedRegion?.toLowerCase() === r.toLowerCase()
-                  return (
-                    <li key={r} className="min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedRegion(isActive ? null : r)}
-                        className={`w-full max-w-full rounded-lg border px-3 py-2 text-left transition ${
-                          isActive
-                            ? 'border-gold/50 bg-ochre/25 text-gold'
-                            : 'border-transparent hover:border-paper/15 hover:bg-paper/5'
-                        }`}
-                      >
-                        <div className="flex min-w-0 justify-between gap-2 text-sm">
-                          <span className="truncate font-medium">{r}</span>
-                          <span className="shrink-0 font-mono text-xs text-paper/60 tabular-nums">{n}</span>
-                        </div>
-                        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-paper/10">
-                          <div className="h-full rounded-full bg-gold" style={{ width: `${(n / byRegion[0][1]) * 100}%` }} />
-                        </div>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
+        {/* Active Filter Context Strip */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-paper/65">
+          <p className="font-mono tabular-nums">
+            Showing <strong className="text-gold">{filteredCatalog.length}</strong> mapped{' '}
+            {filteredCatalog.length === 1 ? 'listing' : 'listings'}
+            {selectedRegion ? ` in ${selectedRegion}` : ' across Tanzania'}
+            {selectedDistrict ? ` · ${selectedDistrict}` : ''}
+          </p>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleClearAllFilters}
+              className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-gold hover:underline"
+            >
+              <RotateCcw size={12} /> Reset map filters
+            </button>
+          )}
+        </div>
 
-            <div className="mt-6 border-t border-paper/10 pt-4">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-gold">
-                All 31 ADM1 Regions ({Object.keys(TANZANIA_REGIONS_META).length} Mikoa)
-              </div>
-              <div className="mt-2 flex max-h-36 flex-wrap gap-1 overflow-y-auto pr-1">
-                {Object.keys(TANZANIA_REGIONS_META)
-                  .sort()
-                  .map((regionName) => {
-                    const active = selectedRegion?.toLowerCase() === regionName.toLowerCase()
-                    return (
-                      <button
-                        key={regionName}
-                        type="button"
-                        onClick={() => setSelectedRegion(active ? null : regionName)}
-                        className={`rounded border px-2 py-0.5 font-mono text-[10px] transition ${
-                          active
-                            ? 'border-gold bg-gold text-ink font-semibold'
-                            : 'border-paper/15 bg-ink-2 text-paper/70 hover:border-gold/40 hover:text-paper'
-                        }`}
-                      >
-                        {regionName}
-                      </button>
-                    )
-                  })}
-              </div>
-            </div>
-
-            <div className="mt-6 space-y-3 border-t border-paper/10 pt-5 text-xs leading-relaxed text-paper/55">
-              <p className="flex gap-2">
-                <UserRound size={14} className="shrink-0 text-gold" /> <span className="min-w-0 break-words">{t('mapPage.markerNote')}</span>
-              </p>
-              <p className="flex gap-2">
-                <Database size={14} className="shrink-0 text-gold" /> <span className="min-w-0 break-words">{t('mapPage.datasetNote')}</span>
-              </p>
-            </div>
-          </aside>
-
-          {/* Center GIS Map Canvas Container */}
-          <div className="order-1 min-w-0 max-w-full overflow-hidden rounded-xl border border-paper/10 bg-paper/[0.02] p-2.5 sm:p-4 lg:order-2 lg:col-span-5 xl:col-span-7">
+        {/* Balanced 2-Column GIS Layout (~69% Expanded Map Canvas / ~31% Inspection Panel) */}
+        <div className="mt-5 grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2.2fr)_minmax(340px,1fr)]">
+          {/* Left: Expanded Interactive Tanzania Regional GIS Map Canvas */}
+          <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-paper/10 bg-paper/[0.02] p-2.5 sm:p-4">
             <TanzaniaMap
-              projects={results}
+              projects={mapProjects}
               selectedId={current?.id}
-              onSelect={setSelected}
+              onSelect={setSelectedId}
               selectedRegion={selectedRegion}
-              onSelectRegion={setSelectedRegion}
+              onSelectRegion={handleRegionChange}
               variant="dark"
               className="w-full"
-              heightClass="h-[360px] sm:h-[490px] lg:h-[64vh] lg:min-h-[560px] lg:max-h-[780px]"
+              heightClass="h-[380px] sm:h-[520px] lg:h-[68vh] lg:min-h-[580px] lg:max-h-[820px]"
             />
             <div className="flex flex-wrap items-center justify-between gap-2.5 px-1 pt-3 sm:px-2">
               <MapLegend dark />
-              <span className="flex items-center gap-1.5 text-[11px] text-paper/40">
-                <Info size={12} className="shrink-0" /> <span>{t('mapPage.outlineNote')}</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-paper/45">
+                <Info size={12} className="shrink-0" />
+                <span>{t('mapPage.outlineNote')}</span>
               </span>
             </div>
           </div>
 
-          {/* Right Selected-Option & Project Inspection Dashboard */}
-          <aside className="order-2 min-w-0 max-w-full space-y-4 lg:order-3 lg:col-span-4 xl:col-span-3">
+          {/* Right: Active Listing Card & Clickable Mapped-Items List */}
+          <aside className="min-w-0 max-w-full space-y-4">
             {activeRegionMeta && (
-              <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-gold/35 bg-ink-2 p-3.5 sm:p-5">
+              <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-gold/35 bg-ink-2 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="min-w-0 break-words font-mono text-[10px] uppercase tracking-wider text-gold">
                     {activeRegionMeta.regionCode} · {activeRegionMeta.zone}
                   </span>
                   <button
                     type="button"
-                    onClick={() => setSelectedRegion(null)}
-                    className="shrink-0 font-mono text-[10px] text-paper/60 underline hover:text-gold"
+                    onClick={() => handleRegionChange(null)}
+                    className="shrink-0 font-mono text-[10px] text-paper/65 underline hover:text-gold"
                   >
-                    Reset Mkoa
+                    All Regions
                   </button>
                 </div>
-                <h3 className="font-display mt-1 break-words text-xl font-medium text-paper sm:text-2xl">
+                <h3 className="font-display mt-1 break-words text-xl font-medium text-paper">
                   Mkoa wa {activeRegionMeta.shapeName}
+                  {selectedDistrict ? ` · ${selectedDistrict}` : ''}
                 </h3>
-                <p className="mt-1 break-words font-mono text-[11px] text-paper/70 sm:text-xs">
-                  Regional HQ: {activeRegionMeta.capital} · Est. Active Licences: ~{activeRegionMeta.activeLicencesEstimate}
+                <p className="mt-1 break-words font-mono text-[11px] text-paper/70">
+                  Regional HQ: {activeRegionMeta.capital} · Est. Active Licences: ~
+                  {activeRegionMeta.activeLicencesEstimate}
                 </p>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {activeRegionMeta.keyMinerals.map((m) => (
-                    <span
-                      key={m}
-                      className="rounded border border-gold/30 bg-ochre/20 px-2 py-0.5 font-mono text-[10px] text-gold"
-                    >
-                      {m}
-                    </span>
-                  ))}
-                </div>
               </div>
             )}
 
-            {current ? (
-              <div key={current.id} className="min-w-0 max-w-full overflow-hidden rounded-xl border border-paper/10 bg-ink-2 animate-rise">
-                <img src={img(current.image, 720)} alt="" className="aspect-[16/9] w-full object-cover" />
-                <div className="min-w-0 p-3.5 sm:p-5 lg:p-6">
+            {current && currentItem ? (
+              <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-paper/12 bg-ink-2">
+                <img
+                  src={img(current.image, 720)}
+                  alt={current.title}
+                  className="aspect-[16/9] w-full object-cover"
+                />
+                <div className="min-w-0 p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] tracking-[0.14em] text-paper/50">{current.id}</span>
+                    <span className="font-mono text-[10px] tracking-[0.14em] text-paper/55">
+                      {current.licence.reference || current.id}
+                    </span>
                     <VerificationBadge level={current.verification.level} />
                   </div>
-                  <h2 className="font-display mt-2.5 break-words text-xl leading-snug sm:mt-3 sm:text-2xl">{current.title}</h2>
-                  <p className="mt-2 flex items-center gap-1.5 break-words text-xs text-paper/60 sm:text-sm">
-                    <MapPin size={14} className="shrink-0" /> <span className="min-w-0 break-words">{current.district}, {current.region}</span>
+
+                  <h2 className="font-display mt-2.5 break-words text-xl leading-snug text-paper sm:text-2xl">
+                    {current.title}
+                  </h2>
+
+                  <p className="mt-2 flex items-center gap-1.5 break-words text-xs text-paper/75 sm:text-sm">
+                    <MapPin size={14} className="shrink-0 text-gold" />
+                    <span className="min-w-0 break-words">
+                      {current.district}, {current.region}
+                    </span>
                   </p>
-                  <dl className="mt-4 grid grid-cols-1 gap-3 border-t border-paper/10 pt-3.5 text-sm sm:mt-5 sm:grid-cols-2 sm:gap-4 sm:pt-4">
+
+                  {/* Coordinate Precision Indicator */}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold ${
+                        currentItem.precision === 'exact_gps'
+                          ? 'border-moss/50 bg-moss/20 text-[#9de4b4]'
+                          : 'border-gold/35 bg-gold/10 text-gold'
+                      }`}
+                    >
+                      <Crosshair size={11} />
+                      {currentItem.precisionLabel}
+                    </span>
+                    <span className="font-mono text-[10.5px] text-paper/55 tabular-nums">
+                      {current.lat.toFixed(4)}, {current.lng.toFixed(4)}
+                    </span>
+                  </div>
+
+                  <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-paper/10 pt-3.5 text-sm">
                     <div className="min-w-0">
-                      <dt className="eyebrow !text-[10px] text-paper/40">{t('mapPage.mineral')}</dt>
-                      <dd className="mt-0.5 break-words sm:mt-1">{current.minerals.map(tv).join(', ')}</dd>
+                      <dt className="eyebrow !text-[10px] text-paper/45">
+                        {t('mapPage.mineral')}
+                      </dt>
+                      <dd className="mt-0.5 break-words text-paper">
+                        {current.minerals.map(tv).join(', ')}
+                      </dd>
                     </div>
                     <div className="min-w-0">
-                      <dt className="eyebrow !text-[10px] text-paper/40">{t('mapPage.seeking')}</dt>
-                      <dd className="mt-0.5 font-semibold text-gold tabular-nums sm:mt-1">{formatUsd(current.investmentUsd)}</dd>
+                      <dt className="eyebrow !text-[10px] text-paper/45">
+                        {t('mapPage.seeking')}
+                      </dt>
+                      <dd className="mt-0.5 font-semibold text-gold tabular-nums">
+                        {current.investmentUsd > 0
+                          ? formatUsd(current.investmentUsd)
+                          : 'Per Tender Schedule'}
+                      </dd>
                     </div>
                     <div className="min-w-0">
-                      <dt className="eyebrow !text-[10px] text-paper/40">{t('mapPage.licence')}</dt>
-                      <dd className="mt-0.5 break-words sm:mt-1">{tv(current.licence.type)}</dd>
+                      <dt className="eyebrow !text-[10px] text-paper/45">
+                        {t('mapPage.licence')}
+                      </dt>
+                      <dd className="mt-0.5 break-words text-paper">
+                        {tv(current.licence.type)}
+                      </dd>
                     </div>
                     <div className="min-w-0">
-                      <dt className="eyebrow !text-[10px] text-paper/40">{t('mapPage.stage')}</dt>
-                      <dd className="mt-0.5 break-words sm:mt-1">{tv(current.stage)}</dd>
+                      <dt className="eyebrow !text-[10px] text-paper/45">
+                        {t('mapPage.stage')}
+                      </dt>
+                      <dd className="mt-0.5 break-words text-paper">
+                        {tv(current.stage)}
+                      </dd>
                     </div>
                   </dl>
-                  <Link
-                    to="/opportunities/$projectId"
-                    params={{ projectId: current.id }}
-                    className="btn-primary mt-5 flex w-full max-w-full items-center justify-center gap-2 sm:mt-6"
-                  >
-                    <span className="truncate">{t('mapPage.viewProject')}</span> <ArrowRight size={16} className="shrink-0" />
-                  </Link>
+
+                  {currentItem.liveDossier ? (
+                    <button
+                      type="button"
+                      onClick={() => setActiveLiveDossier(currentItem.liveDossier!)}
+                      className="btn-primary mt-5 flex w-full items-center justify-center gap-2"
+                    >
+                      <span className="truncate">View Opportunity Details</span>
+                      <ArrowRight size={16} className="shrink-0" />
+                    </button>
+                  ) : (
+                    <Link
+                      to="/opportunities/$projectId"
+                      params={{ projectId: current.id }}
+                      className="btn-primary mt-5 flex w-full max-w-full items-center justify-center gap-2"
+                    >
+                      <span className="truncate">{t('mapPage.viewProject')}</span>
+                      <ArrowRight size={16} className="shrink-0" />
+                    </Link>
+                  )}
                 </div>
               </div>
             ) : (
@@ -260,30 +673,62 @@ function MapPage() {
                 {t('mapPage.adjustFilters')}
               </div>
             )}
-            <ul className="max-h-72 w-full max-w-full divide-y divide-paper/10 overflow-y-auto rounded-xl border border-paper/10">
-              {results.map((raw) => {
-                const p = localizeProject(raw)
-                return (
-                  <li key={p.id} className="min-w-0">
-                    <button
-                      onClick={() => {
-                        setSelected(p.id)
-                        setSelectedRegion(p.region)
-                      }}
-                      className={`flex w-full max-w-full items-center justify-between gap-3 px-3.5 py-3 text-left text-sm transition hover:bg-paper/5 sm:px-4 ${
-                        p.id === current?.id ? 'bg-paper/[0.07] text-gold' : 'text-paper/80'
-                      }`}
-                    >
-                      <span className="min-w-0 flex-1 truncate">{p.title}</span>
-                      <span className="shrink-0 font-mono text-[11px] text-paper/40">{p.region}</span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+
+            {/* Clickable Mapped-Items List */}
+            <div className="overflow-hidden rounded-xl border border-paper/10 bg-ink-2/60">
+              <div className="flex items-center justify-between border-b border-paper/10 px-4 py-2.5 font-mono text-[10.5px] uppercase tracking-wider text-paper/55 tabular-nums">
+                <span>Mapped Listings ({filteredCatalog.length})</span>
+                <span>Click to inspect</span>
+              </div>
+              <ul className="max-h-80 w-full max-w-full divide-y divide-paper/10 overflow-y-auto">
+                {filteredCatalog.map((item) => {
+                  const p = item.isLiveRecord
+                    ? item.project
+                    : localizeProject(item.project)
+                  const isActive = p.id === current?.id
+                  return (
+                    <li key={p.id} className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedId(p.id)
+                          if (selectedRegion !== p.region) {
+                            setSelectedRegion(p.region)
+                            setSelectedDistrict('')
+                          }
+                        }}
+                        className={`flex w-full max-w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm transition hover:bg-paper/5 ${
+                          isActive ? 'bg-paper/[0.08] text-gold' : 'text-paper/85'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{p.title}</span>
+                          <span className="mt-0.5 block truncate font-mono text-[10px] text-paper/50">
+                            {p.district}, {p.region} · {item.precisionLabel}
+                          </span>
+                        </div>
+                        <span className="shrink-0 font-mono text-[10.5px] text-paper/45">
+                          L{p.verification.level}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
           </aside>
         </div>
       </div>
+
+      {activeLiveDossier && (
+        <TenementDossierGate
+          variant="modal"
+          dossier={activeLiveDossier}
+          onTriggerRfq={() => navigate({ to: '/services' })}
+          rfqButtonLabel="Request Quote via Services Desk"
+          onClose={() => setActiveLiveDossier(null)}
+        />
+      )}
     </div>
   )
 }

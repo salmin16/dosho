@@ -29,6 +29,7 @@ import {
   isValidDistrictForRegion,
   TANZANIA_REGION_DISTRICTS,
 } from '../data/tanzaniaDistricts';
+import { parseAndValidateTanzaniaCoordinates } from '../lib/tanzaniaCoordinates';
 import {
   formatBytesCompact,
   validateAndCompressVerificationFile,
@@ -647,6 +648,13 @@ export function GuidedOpportunityWizard({
       setError(`Step 1 Validation: Please select a valid District (Wilaya) within ${region}.`);
       return false;
     }
+    if (coordinates.trim()) {
+      const coordCheck = parseAndValidateTanzaniaCoordinates(coordinates);
+      if (!coordCheck.ok) {
+        setError(`Step 1 Validation: ${coordCheck.error}`);
+        return false;
+      }
+    }
     if (description.trim().length < 20) {
       setError('Step 1 Validation: Detailed scope must be at least 20 characters.');
       return false;
@@ -741,6 +749,10 @@ export function GuidedOpportunityWizard({
         ? `${district.trim()}, ${region}`
         : region;
 
+      const parsedCoords = coordinates.trim()
+        ? parseAndValidateTanzaniaCoordinates(coordinates)
+        : null;
+
       const res = await createGuidedOpportunitySubmission({
         title: title.trim(),
         organization: organization.trim(),
@@ -758,6 +770,10 @@ export function GuidedOpportunityWizard({
           region,
           district: district.trim(),
           coordinates: coordinates.trim() || null,
+          latitude: parsedCoords && parsedCoords.ok ? parsedCoords.lat : null,
+          longitude: parsedCoords && parsedCoords.ok ? parsedCoords.lng : null,
+          coordinatePrecision:
+            parsedCoords && parsedCoords.ok ? 'exact_gps' : 'district_level',
           mineralRightType,
           licenceReference: licenceRef.trim() || null,
           licenceStatusExpiry: licenceStatusExpiry.trim() || null,
@@ -1107,6 +1123,29 @@ export function GuidedOpportunityWizard({
                   placeholder="e.g. -2.8712, 32.2294"
                   className="mt-1.5 min-h-[44px] w-full rounded-lg border border-paper/20 bg-ink-2 px-3.5 py-2.5 font-mono text-base text-paper placeholder-paper/40 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
                 />
+                {(() => {
+                  const trimmedCoords = coordinates.trim();
+                  if (!trimmedCoords) {
+                    return (
+                      <p className="mt-1 text-[11px] text-paper/55">
+                        Optional · Tanzania bounds: Lat -12.0 to -0.9, Lng 29.2 to 40.6. Leave blank to plot at District ({district || 'Wilaya'}) level.
+                      </p>
+                    );
+                  }
+                  const check = parseAndValidateTanzaniaCoordinates(trimmedCoords);
+                  if (!check.ok) {
+                    return (
+                      <p role="alert" className="mt-1 text-[11px] font-medium text-[#f59c8a]">
+                        {check.error}
+                      </p>
+                    );
+                  }
+                  return (
+                    <p className="mt-1 font-mono text-[11px] text-[#9de4b4] tabular-nums">
+                      ✓ Valid Tanzania GPS coordinates ({check.lat.toFixed(4)}, {check.lng.toFixed(4)})
+                    </p>
+                  );
+                })()}
               </div>
             </div>
 
