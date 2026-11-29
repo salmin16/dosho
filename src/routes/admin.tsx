@@ -54,6 +54,12 @@ import {
   VERIFICATION_LEVEL_LIST,
 } from '../lib/verificationLevels'
 import { formatServiceCategory } from '../lib/serviceCategories'
+import {
+  APPLICANT_VERIFICATION_PROFILES,
+  extractApplicantTypeFromNotes,
+  normalizeAccountVerificationStatus,
+} from '../lib/accountEntitlement'
+import { AccountVerificationStatusPill } from '../components/OneTimeVerificationGate'
 import { formatBytesCompact } from '../lib/verificationUpload'
 import AdminSubscriptionsTab, {
   type AdminBillingPaymentRow,
@@ -210,8 +216,19 @@ export function MasterAdminDashboard({
   const prevInitialSectionRef = useRef<MasterAdminSection>(initialSection)
   const currentUserId = session?.user.id ?? null
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'users' | 'services' | 'opportunities' | 'quotes_audit' | 'complaints' | 'billing' | 'minerals'
+    | 'overview'
+    | 'account_verification'
+    | 'users'
+    | 'services'
+    | 'opportunities'
+    | 'quotes_audit'
+    | 'complaints'
+    | 'billing'
+    | 'minerals'
   >(() => mapInitialTab(initialSection))
+  const [accountQueueFilter, setAccountQueueFilter] = useState<
+    'pending_review' | 'verified' | 'rejected' | 'ALL'
+  >('pending_review')
 
   const [users, setUsers] = useState<UserProfile[]>([])
   const [verificationSubmissions, setVerificationSubmissions] = useState<
@@ -898,7 +915,13 @@ export function MasterAdminDashboard({
 
   const tabs = [
     { id: 'overview' as const, label: 'Overview & Telemetry', icon: LayoutDashboard, badge: 0 },
-    { id: 'users' as const, label: 'Users & Verification', icon: Users, badge: kpis.pendingVerifications },
+    {
+      id: 'account_verification' as const,
+      label: 'Account Verification',
+      icon: UserCheck,
+      badge: kpis.pendingVerifications,
+    },
+    { id: 'users' as const, label: 'Users & Verification', icon: Users, badge: 0 },
     { id: 'services' as const, label: 'Services Moderation', icon: Wrench, badge: kpis.pendingServices },
     {
       id: 'opportunities' as const,
@@ -1110,6 +1133,329 @@ export function MasterAdminDashboard({
             </section>
           </div>
         )}
+
+        {/* TAB: ONE-TIME ACCOUNT VERIFICATION ASSESSMENT QUEUE */}
+        {activeTab === 'account_verification' && (() => {
+          const planByUserId = new Map<string, string>()
+          for (const sub of billingSubs) {
+            planByUserId.set(
+              sub.user_id,
+              sub.plan_id === 'enterprise'
+                ? 'Institutional / JV Desk'
+                : sub.plan_id === 'pro'
+                  ? 'Operator Pro'
+                  : 'Explorer',
+            )
+          }
+          for (const row of billingLedger) {
+            if (row.plan_name && !planByUserId.has(row.user_id)) {
+              planByUserId.set(row.user_id, row.plan_name)
+            }
+          }
+
+          const queueApplicants = users.filter((u) => {
+            const normStatus = normalizeAccountVerificationStatus(
+              u.verification_status,
+              u.verification_level,
+              u.role === 'admin',
+            )
+            const hasSub = latestSubmissionByUser.has(u.id)
+            if (accountQueueFilter === 'ALL') return hasSub || normStatus !== 'unverified'
+            return normStatus === accountQueueFilter
+          })
+
+          return (
+            <section className="space-y-5 rounded-2xl border border-[#E4DDD0] bg-[#FAF8F5] p-6">
+              <div className="flex flex-col justify-between gap-4 border-b border-[#EAE4DA] pb-4 md:flex-row md:items-end">
+                <div>
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#B85D19]">
+                    Verify-Once, Publish-Freely Assessment Desk
+                  </span>
+                  <h2 className="mt-1 font-display text-2xl font-medium text-[#1C1917] tabular-nums">
+                    Account Verification Queue ({queueApplicants.length})
+                  </h2>
+                  <p className="mt-1 text-xs text-[#57534E]">
+                    Review paid applicants&apos; one-time credibility submissions, inspect uploaded ID/BRELA/licence documents, and approve verified counterparty publishing.
+                  </p>
+                </div>
+
+                <div
+                  className="flex flex-wrap items-center gap-1.5"
+                  role="group"
+                  aria-label="Filter account verification queue"
+                >
+                  {(
+                    [
+                      ['pending_review', 'Pending Review'],
+                      ['verified', 'Verified'],
+                      ['rejected', 'Clarification Requested'],
+                      ['ALL', 'All Applicants'],
+                    ] as const
+                  ).map(([val, label]) => {
+                    const active = accountQueueFilter === val
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setAccountQueueFilter(val)}
+                        className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                          active
+                            ? 'border-[#B85D19] bg-[#B85D19] text-[#FAF8F5]'
+                            : 'border-[#DDD4C4] bg-white text-[#57534E] hover:border-[#B85D19] hover:text-[#1C1917]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {queueApplicants.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#D6CEC0] bg-[#F3EFE6]/60 px-6 py-14 text-center">
+                  <ShieldCheck size={28} className="mx-auto text-[#B85D19]" />
+                  <p className="mt-2 font-display text-xl text-[#1C1917]">
+                    No accounts in this verification view
+                  </p>
+                  <p className="mt-1 text-xs text-[#57534E]">
+                    Switch filters above to inspect verified counterparties or prior submissions.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {queueApplicants.map((u) => {
+                    const latestSub = latestSubmissionByUser.get(u.id)
+                    const normStatus = normalizeAccountVerificationStatus(
+                      u.verification_status,
+                      u.verification_level,
+                      u.role === 'admin',
+                    )
+                    const previewData = latestSub ? previewCache[latestSub.id] : undefined
+                    const docSlotKeys = (latestSub?.documents ?? []).map((d) => d.slotKey)
+                    const inferredApplicantType =
+                      previewData?.notes
+                        ? extractApplicantTypeFromNotes(previewData.notes).applicantType
+                        : docSlotKeys.some((k) => k.startsWith('individual_'))
+                          ? 'individual'
+                          : docSlotKeys.some((k) => k.startsWith('operator_'))
+                            ? 'mine_operator'
+                            : 'company'
+                    const cleanApplicantNotes = previewData?.notes
+                      ? extractApplicantTypeFromNotes(previewData.notes).cleanNotes
+                      : ''
+                    const applicantProfile =
+                      APPLICANT_VERIFICATION_PROFILES[inferredApplicantType]
+                    const activePlanLabel = planByUserId.get(u.id) || 'Explorer'
+                    const currentLevel = normalizeVerificationLevel(
+                      u.verification_level,
+                      u.verification_status,
+                    )
+                    const draftLevel: VerificationLevelCode =
+                      levelDraftMap[u.id] ??
+                      (latestSub?.requested_level
+                        ? latestSub.requested_level
+                        : currentLevel !== 'L0'
+                          ? currentLevel
+                          : applicantProfile.recommendedLevel)
+                    const isPreviewOpen =
+                      Boolean(latestSub) && expandedSubmissionId === latestSub?.id
+                    const docCount =
+                      Array.isArray(latestSub?.documents) && latestSub.documents.length > 0
+                        ? latestSub.documents.length
+                        : latestSub?.document_name
+                          ? 1
+                          : 0
+
+                    return (
+                      <article
+                        key={u.id}
+                        className="rounded-xl border border-[#DDD4C4] bg-white p-5 shadow-2xs"
+                      >
+                        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <AccountVerificationStatusPill status={normStatus} />
+                              <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#1C1917]">
+                                Plan: {activePlanLabel}
+                              </span>
+                              <span className="rounded-full border border-[#B85D19]/30 bg-[#FBF7F0] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#B85D19]">
+                                {applicantProfile.label}
+                              </span>
+                              <VerificationBadge level={currentLevel} />
+                            </div>
+
+                            <div>
+                              <h3 className="font-display text-xl font-medium text-[#1C1917]">
+                                {latestSub?.company_name || u.company_name || u.full_name || u.email}
+                              </h3>
+                              <p className="font-mono text-xs text-[#57534E]">
+                                {u.full_name || 'Member'} · {u.email}
+                                {(latestSub?.phone || u.phone) &&
+                                  ` · ${latestSub?.phone || u.phone}`}
+                              </p>
+                            </div>
+
+                            {latestSub?.licence_reference && (
+                              <p className="font-mono text-xs text-[#1C1917]">
+                                Registration / Licence Ref:{' '}
+                                <strong className="text-[#B85D19]">
+                                  {latestSub.licence_reference}
+                                </strong>
+                              </p>
+                            )}
+
+                            {cleanApplicantNotes && (
+                              <p className="rounded-lg border border-[#EAE4DA] bg-[#FAF8F5] px-3 py-2 text-xs text-[#3F3F46]">
+                                Applicant Note: {cleanApplicantNotes}
+                              </p>
+                            )}
+
+                            {latestSub && (
+                              <div className="pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleToggleSubmissionPreview(latestSub.id)}
+                                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-3 py-1.5 font-mono text-[11px] font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
+                                >
+                                  <FileText size={13} />
+                                  {isPreviewOpen
+                                    ? 'Hide Uploaded Documents'
+                                    : `Inspect Credibility Documents (${docCount})`}
+                                </button>
+
+                                {isPreviewOpen && (
+                                  <div className="mt-3 rounded-xl border border-[#E4DDD0] bg-[#FAF8F5] p-3.5 text-xs">
+                                    {loadingPreviewId === latestSub.id ? (
+                                      <p className="font-mono text-[#57534E]">
+                                        Generating signed document previews...
+                                      </p>
+                                    ) : previewData?.documents && previewData.documents.length > 0 ? (
+                                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                                        {previewData.documents.map((doc, idx) => (
+                                          <div
+                                            key={`${doc.slotKey}-${idx}`}
+                                            className="rounded-lg border border-[#DDD4C4] bg-white p-3"
+                                          >
+                                            <p className="font-semibold text-[#1C1917]">
+                                              {doc.label}
+                                            </p>
+                                            <p className="mt-0.5 truncate font-mono text-[10.5px] text-[#57534E]">
+                                              {doc.fileName}
+                                            </p>
+                                            {doc.signedUrl ? (
+                                              <a
+                                                href={doc.signedUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#B85D19] hover:underline"
+                                              >
+                                                <ExternalLink size={12} /> Open Document
+                                              </a>
+                                            ) : (
+                                              <span className="mt-2 block font-mono text-[10.5px] text-danger">
+                                                Signed preview unavailable
+                                              </span>
+                                            )}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    ) : previewData?.signedUrl ? (
+                                      <a
+                                        href={previewData.signedUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#B85D19] hover:underline"
+                                      >
+                                        <ExternalLink size={13} /> Open{' '}
+                                        {previewData.document_name || 'Uploaded Document'}
+                                      </a>
+                                    ) : (
+                                      <p className="text-[#57534E]">
+                                        No binary documents attached to this submission.
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Assessment Controls */}
+                          <div className="flex w-full flex-col gap-2.5 lg:w-80 lg:shrink-0">
+                            <div className="grid grid-cols-1 gap-2">
+                              <label className="block">
+                                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                                  Assigned Verification Tier
+                                </span>
+                                <select
+                                  value={draftLevel}
+                                  onChange={(e) =>
+                                    setLevelDraftMap((prev) => ({
+                                      ...prev,
+                                      [u.id]: e.target.value as VerificationLevelCode,
+                                    }))
+                                  }
+                                  className="mt-1 min-h-[38px] w-full rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-2.5 py-1.5 text-xs text-[#1C1917]"
+                                >
+                                  {VERIFICATION_LEVEL_LIST.filter((v) => v.code !== 'L0').map(
+                                    (v) => (
+                                      <option key={v.code} value={v.code}>
+                                        {v.code} · {v.title}
+                                      </option>
+                                    ),
+                                  )}
+                                </select>
+                              </label>
+
+                              <input
+                                type="text"
+                                placeholder="Reviewer note or clarification request..."
+                                value={verifNotesMap[u.id] ?? ''}
+                                onChange={(e) =>
+                                  setVerifNotesMap((prev) => ({
+                                    ...prev,
+                                    [u.id]: e.target.value,
+                                  }))
+                                }
+                                className="min-h-[38px] w-full rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-3 py-1.5 text-xs text-[#1C1917] placeholder-[#8C857B]"
+                              />
+                            </div>
+
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                disabled={busyId === u.id}
+                                onClick={() =>
+                                  void handleVerifyUser(u, 'VERIFY', draftLevel, latestSub?.id)
+                                }
+                                className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#B85D19] px-3.5 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12] disabled:opacity-50"
+                              >
+                                <CheckCircle2 size={14} />
+                                Approve Verified Account
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyId === u.id}
+                                onClick={() =>
+                                  void handleVerifyUser(u, 'REJECT', undefined, latestSub?.id)
+                                }
+                                className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-danger/35 bg-danger/10 px-3.5 py-2 text-xs font-semibold text-danger transition hover:bg-danger/20 disabled:opacity-50"
+                              >
+                                <XCircle size={14} />
+                                Request Clarification
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
+            </section>
+          )
+        })()}
 
         {/* TAB 2: USER MANAGEMENT & 5-TIER (L0–L4) VERIFICATION PIPELINE */}
         {activeTab === 'users' && (
@@ -1732,7 +2078,7 @@ export function MasterAdminDashboard({
                             }
                             className="inline-flex items-center gap-1 rounded-md border border-ink/20 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone hover:text-ink"
                           >
-                            <EyeOff size={13} /> Hide
+                            <EyeOff size={13} /> Suspend Listing
                           </button>
                           <button
                             type="button"
@@ -1995,7 +2341,7 @@ export function MasterAdminDashboard({
                             }
                             className="inline-flex items-center gap-1 rounded-md border border-ink/20 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone hover:text-ink"
                           >
-                            <EyeOff size={13} /> Hide
+                            <EyeOff size={13} /> Suspend Listing
                           </button>
                           <button
                             type="button"

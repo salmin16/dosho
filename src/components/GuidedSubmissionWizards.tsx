@@ -429,8 +429,12 @@ function AttachmentSlotGrid({
 // ============================================================================
 export function GuidedOpportunityWizard({
   onSubmitted,
+  directPublishEligible = false,
+  draftOnlyMode = false,
 }: {
   onSubmitted?: (record: UserOpportunityRecord) => void;
+  directPublishEligible?: boolean;
+  draftOnlyMode?: boolean;
 }) {
   const { currency, rateForSelected } = useCurrency();
 
@@ -677,21 +681,30 @@ export function GuidedOpportunityWizard({
 
   const handleFinalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateStep1() || !validateStep2()) return;
-
-    const missingRequired = OPPORTUNITY_ATTACHMENT_SLOTS.filter(
-      (s) => s.required && !slotFiles[s.slotKey],
-    );
-    if (missingRequired.length > 0) {
-      const nextErrs: Record<string, string> = {};
-      for (const s of missingRequired) {
-        nextErrs[s.slotKey] = `Required attachment: please upload ${s.label} (< 10 MB).`;
-      }
-      setSlotErrors((prev) => ({ ...prev, ...nextErrs }));
+    if (draftOnlyMode) {
+      handleSaveDraft();
       setError(
-        `Step 3 Validation: Please upload all required documents (${missingRequired.map((s) => s.label).join(', ')}).`,
+        'Draft saved locally. Complete your One-Time Account Verification above to publish live immediately.',
       );
       return;
+    }
+    if (!validateStep1() || !validateStep2()) return;
+
+    if (!directPublishEligible) {
+      const missingRequired = OPPORTUNITY_ATTACHMENT_SLOTS.filter(
+        (s) => s.required && !slotFiles[s.slotKey],
+      );
+      if (missingRequired.length > 0) {
+        const nextErrs: Record<string, string> = {};
+        for (const s of missingRequired) {
+          nextErrs[s.slotKey] = `Required attachment: please upload ${s.label} (< 10 MB).`;
+        }
+        setSlotErrors((prev) => ({ ...prev, ...nextErrs }));
+        setError(
+          `Step 3 Validation: Please upload all required documents (${missingRequired.map((s) => s.label).join(', ')}).`,
+        );
+        return;
+      }
     }
 
     if (!allChecksComplete) {
@@ -737,6 +750,7 @@ export function GuidedOpportunityWizard({
         compensationUsd: normalizedCompensationUsd,
         description: description.trim(),
         requirements,
+        directPublish: directPublishEligible,
         structuredDetails: {
           categoryLabel: selectedCategorySpec.label,
           customCategory: categoryLabel === 'Others' ? customCategory.trim() : null,
@@ -784,23 +798,31 @@ export function GuidedOpportunityWizard({
         <div className="relative space-y-5">
           <div className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-moss/30 px-3.5 py-1 font-mono text-xs font-semibold uppercase tracking-wider text-gold">
             <CheckCircle2 size={14} />
-            Submission Queued · Reference {submittedRecord.reference_code}
+            {submittedRecord.approved || submittedRecord.status === 'active'
+              ? `Published Live Immediately · Reference ${submittedRecord.reference_code}`
+              : `Submission Queued · Reference ${submittedRecord.reference_code}`}
           </div>
 
           <h3 className="font-display text-3xl font-light text-paper">
-            Opportunity Submitted for{' '}
-            <em className="italic text-gold">Administrative Verification</em>
+            {submittedRecord.approved || submittedRecord.status === 'active' ? (
+              <>
+                Opportunity Published Live as a{' '}
+                <em className="italic text-gold">Verified Counterparty</em>
+              </>
+            ) : (
+              <>
+                Opportunity Submitted for{' '}
+                <em className="italic text-gold">Administrative Verification</em>
+              </>
+            )}
           </h3>
 
           <p className="max-w-2xl text-sm leading-relaxed text-paper/75">
             Your opportunity{' '}
             <strong className="text-paper">&ldquo;{submittedRecord.title}&rdquo;</strong>{' '}
-            has been saved to <code className="font-mono text-gold">public.opportunities</code>{' '}
-            with structured tenement terms and{' '}
-            <strong className="text-gold">
-              {Object.keys(slotFiles).length} uploaded attachment(s)
-            </strong>{' '}
-            for Admin inspection.
+            {submittedRecord.approved || submittedRecord.status === 'active'
+              ? 'is now live in the Opportunities marketplace with your Verified Counterparty badge.'
+              : 'has been saved to public.opportunities for compliance review.'}
           </p>
 
           <div className="grid gap-3 rounded-xl border border-paper/12 bg-ink-2/90 p-5 font-mono text-xs sm:grid-cols-3">
@@ -1453,8 +1475,12 @@ export function GuidedOpportunityWizard({
                 className="btn-primary text-xs disabled:opacity-50"
               >
                 {submitting
-                  ? 'Uploading Attachments & Publishing...'
-                  : 'Submit Opportunity for Admin Verification'}
+                  ? 'Publishing...'
+                  : draftOnlyMode
+                    ? 'Save Draft Locally (Verify Account to Publish Live)'
+                    : directPublishEligible
+                      ? 'Publish Opportunity Immediately →'
+                      : 'Submit Opportunity for Admin Verification'}
               </button>
             </div>
           </div>
@@ -1469,8 +1495,12 @@ export function GuidedOpportunityWizard({
 // ============================================================================
 export function GuidedServiceWizard({
   onSubmitted,
+  directPublishEligible = false,
+  draftOnlyMode = false,
 }: {
   onSubmitted?: (record: UserServiceRecord) => void;
+  directPublishEligible?: boolean;
+  draftOnlyMode?: boolean;
 }) {
   const session = useAuthSession();
   const { currency, formatExactUsd, rateForSelected } = useCurrency();
@@ -1732,21 +1762,30 @@ export function GuidedServiceWizard({
 
   const handleFinalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateStep1() || !validateStep2()) return;
-
-    const missingRequired = SERVICE_ATTACHMENT_SLOTS.filter(
-      (s) => s.required && !slotFiles[s.slotKey],
-    );
-    if (missingRequired.length > 0) {
-      const nextErrs: Record<string, string> = {};
-      for (const s of missingRequired) {
-        nextErrs[s.slotKey] = `Required attachment: please upload ${s.label} (< 10 MB).`;
-      }
-      setSlotErrors((prev) => ({ ...prev, ...nextErrs }));
+    if (draftOnlyMode) {
+      handleSaveDraft();
       setError(
-        `Step 3 Validation: Please upload all required documents (${missingRequired.map((s) => s.label).join(', ')}).`,
+        'Draft saved locally. Complete your One-Time Account Verification above to publish live immediately.',
       );
       return;
+    }
+    if (!validateStep1() || !validateStep2()) return;
+
+    if (!directPublishEligible) {
+      const missingRequired = SERVICE_ATTACHMENT_SLOTS.filter(
+        (s) => s.required && !slotFiles[s.slotKey],
+      );
+      if (missingRequired.length > 0) {
+        const nextErrs: Record<string, string> = {};
+        for (const s of missingRequired) {
+          nextErrs[s.slotKey] = `Required attachment: please upload ${s.label} (< 10 MB).`;
+        }
+        setSlotErrors((prev) => ({ ...prev, ...nextErrs }));
+        setError(
+          `Step 3 Validation: Please upload all required documents (${missingRequired.map((s) => s.label).join(', ')}).`,
+        );
+        return;
+      }
     }
 
     if (!allChecksComplete) {
@@ -1789,6 +1828,7 @@ export function GuidedServiceWizard({
         scopeDescription: scopeDescription.trim(),
         portfolioLinks: portfolioLinks.trim(),
         certifications: combinedCertifications || 'Standard Commercial Provider',
+        directPublish: directPublishEligible,
         structuredDetails: {
           disciplineLabel: selectedDisciplineSpec.label,
           customCategory:
@@ -1830,23 +1870,31 @@ export function GuidedServiceWizard({
         <div className="relative space-y-5">
           <div className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-moss/30 px-3.5 py-1 font-mono text-xs font-semibold uppercase tracking-wider text-gold">
             <CheckCircle2 size={14} />
-            Service Listing Queued · Reference {submittedRecord.reference_code}
+            {submittedRecord.approved || submittedRecord.status === 'active'
+              ? `Published Live Immediately · Reference ${submittedRecord.reference_code}`
+              : `Service Listing Queued · Reference ${submittedRecord.reference_code}`}
           </div>
 
           <h3 className="font-display text-3xl font-light text-paper">
-            Technical Service Submitted for{' '}
-            <em className="italic text-gold">Administrative Verification</em>
+            {submittedRecord.approved || submittedRecord.status === 'active' ? (
+              <>
+                Technical Service Published Live as a{' '}
+                <em className="italic text-gold">Verified Counterparty</em>
+              </>
+            ) : (
+              <>
+                Technical Service Submitted for{' '}
+                <em className="italic text-gold">Administrative Verification</em>
+              </>
+            )}
           </h3>
 
           <p className="max-w-2xl text-sm leading-relaxed text-paper/75">
             Your service{' '}
             <strong className="text-paper">&ldquo;{submittedRecord.service_name}&rdquo;</strong>{' '}
-            has been saved to <code className="font-mono text-gold">public.services</code> with
-            accreditation details and{' '}
-            <strong className="text-gold">
-              {Object.keys(slotFiles).length} uploaded attachment(s)
-            </strong>{' '}
-            for Admin inspection.
+            {submittedRecord.approved || submittedRecord.status === 'active'
+              ? 'is now live in the Mining Services directory with your Verified Counterparty standing.'
+              : 'has been saved to public.services for compliance review.'}
           </p>
 
           <div className="grid gap-3 rounded-xl border border-paper/12 bg-ink-2/90 p-5 font-mono text-xs sm:grid-cols-3">
@@ -2471,8 +2519,12 @@ export function GuidedServiceWizard({
                 className="btn-primary text-xs disabled:opacity-50"
               >
                 {submitting
-                  ? 'Uploading Attachments & Publishing...'
-                  : 'Submit Service for Admin Verification'}
+                  ? 'Publishing...'
+                  : draftOnlyMode
+                    ? 'Save Draft Locally (Verify Account to Publish Live)'
+                    : directPublishEligible
+                      ? 'Publish Technical Service Immediately →'
+                      : 'Submit Service for Admin Verification'}
               </button>
             </div>
           </div>

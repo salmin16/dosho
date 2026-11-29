@@ -2302,6 +2302,7 @@ export async function createGuidedOpportunitySubmission(input: {
   compensationUsd: number
   description: string
   requirements: string[]
+  directPublish?: boolean
   structuredDetails?: Record<string, unknown>
   preparedAttachments?: Array<{
     slotKey: string
@@ -2345,6 +2346,47 @@ export async function createGuidedOpportunitySubmission(input: {
   const refCode = `OPP-${catPrefix}-${Math.floor(1000 + Math.random() * 9000)}`
 
   const supabase = requireSupabaseClient()
+
+  // Verify-Once, Publish-Freely: check verified account standing for direct publication
+  let isVerifiedIssuer = Boolean(input.directPublish)
+  let issuerVerificationLevel: string = 'L1'
+  try {
+    const profileTable = await resolveProfileTable()
+    const { data: prof } = await supabase
+      .from(profileTable)
+      .select('role, verification_status, verification_level')
+      .eq('id', session.user.id)
+      .maybeSingle()
+    if (prof) {
+      const pRow = prof as {
+        role?: string | null
+        verification_status?: string | null
+        verification_level?: string | null
+      }
+      const verified =
+        pRow.role === 'admin' ||
+        pRow.verification_status === 'verified' ||
+        ['L1', 'L2', 'L3', 'L4'].includes(String(pRow.verification_level || '').toUpperCase())
+      isVerifiedIssuer = isVerifiedIssuer || verified
+      if (pRow.verification_level) {
+        issuerVerificationLevel = String(pRow.verification_level).toUpperCase()
+      } else if (pRow.role === 'admin') {
+        issuerVerificationLevel = 'L4'
+      }
+    }
+  } catch {
+    // Non-blocking fallback
+  }
+
+  const publishDirectly = isVerifiedIssuer
+  const targetStatus = publishDirectly ? ('active' as const) : ('pending' as const)
+  const mergedStructuredDetails = {
+    ...(input.structuredDetails ?? {}),
+    issuerVerified: publishDirectly,
+    issuerVerificationLevel: publishDirectly ? issuerVerificationLevel : 'L0',
+    publishedDirectly: publishDirectly,
+  }
+
   const fullPayload = {
     user_id: session.user.id,
     title,
@@ -2355,11 +2397,11 @@ export async function createGuidedOpportunitySubmission(input: {
     compensation_usd: Math.max(0, Number(input.compensationUsd) || 0),
     description,
     requirements,
-    structured_details: (input.structuredDetails ?? {}) as unknown as Json,
+    structured_details: mergedStructuredDetails as unknown as Json,
     attachments: uploaded as unknown as Json,
     reference_code: refCode,
-    status: 'pending' as const,
-    approved: false,
+    status: targetStatus,
+    approved: publishDirectly,
   }
 
   let { data, error } = await supabase
@@ -2450,6 +2492,7 @@ export async function createGuidedServiceSubmission(input: {
   scopeDescription: string
   portfolioLinks: string
   certifications: string
+  directPublish?: boolean
   structuredDetails?: Record<string, unknown>
   preparedAttachments?: Array<{
     slotKey: string
@@ -2495,6 +2538,47 @@ export async function createGuidedServiceSubmission(input: {
   const refCode = `SRV-${expPrefix}-${Math.floor(1000 + Math.random() * 9000)}`
 
   const supabase = requireSupabaseClient()
+
+  // Verify-Once, Publish-Freely: check verified account standing for direct publication
+  let isVerifiedIssuer = Boolean(input.directPublish)
+  let issuerVerificationLevel: string = 'L1'
+  try {
+    const profileTable = await resolveProfileTable()
+    const { data: prof } = await supabase
+      .from(profileTable)
+      .select('role, verification_status, verification_level')
+      .eq('id', session.user.id)
+      .maybeSingle()
+    if (prof) {
+      const pRow = prof as {
+        role?: string | null
+        verification_status?: string | null
+        verification_level?: string | null
+      }
+      const verified =
+        pRow.role === 'admin' ||
+        pRow.verification_status === 'verified' ||
+        ['L1', 'L2', 'L3', 'L4'].includes(String(pRow.verification_level || '').toUpperCase())
+      isVerifiedIssuer = isVerifiedIssuer || verified
+      if (pRow.verification_level) {
+        issuerVerificationLevel = String(pRow.verification_level).toUpperCase()
+      } else if (pRow.role === 'admin') {
+        issuerVerificationLevel = 'L4'
+      }
+    }
+  } catch {
+    // Non-blocking fallback
+  }
+
+  const publishDirectly = isVerifiedIssuer
+  const targetStatus = publishDirectly ? ('active' as const) : ('pending' as const)
+  const mergedStructuredDetails = {
+    ...(input.structuredDetails ?? {}),
+    issuerVerified: publishDirectly,
+    issuerVerificationLevel: publishDirectly ? issuerVerificationLevel : 'L0',
+    publishedDirectly: publishDirectly,
+  }
+
   const fullPayload = {
     user_id: session.user.id,
     service_name: serviceName,
@@ -2506,11 +2590,11 @@ export async function createGuidedServiceSubmission(input: {
     scope_description: scopeDescription,
     portfolio_links: sanitizeString(portfolioLinks, 500),
     certifications: sanitizeString(certifications, 500),
-    structured_details: (input.structuredDetails ?? {}) as unknown as Json,
+    structured_details: mergedStructuredDetails as unknown as Json,
     attachments: uploaded as unknown as Json,
     reference_code: refCode,
-    status: 'pending' as const,
-    approved: false,
+    status: targetStatus,
+    approved: publishDirectly,
   }
 
   let { data, error } = await supabase

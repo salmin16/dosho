@@ -679,9 +679,44 @@ export async function fetchUserSubscriptionFromSupabase(
             ? 'dormant'
             : 'free';
 
+    const resolvedRpcPlanId = normalizePlanId(String(raw.plan_id ?? 'free'));
+    const resolvedSubTier: 'explorer' | 'operator_pro' | 'institutional' =
+      raw.subscription_tier === 'institutional' ||
+      raw.subscription_tier === 'operator_pro' ||
+      raw.subscription_tier === 'explorer'
+        ? raw.subscription_tier
+        : isPaidActive && resolvedRpcPlanId === 'enterprise'
+          ? 'institutional'
+          : isPaidActive && resolvedRpcPlanId === 'pro'
+            ? 'operator_pro'
+            : 'explorer';
+    const resolvedVerifStatus:
+      | 'unverified'
+      | 'pending_review'
+      | 'verified'
+      | 'rejected' =
+      raw.verification_status === 'verified' ||
+      raw.verification_status === 'pending_review' ||
+      raw.verification_status === 'rejected' ||
+      raw.verification_status === 'unverified'
+        ? raw.verification_status
+        : raw.verification_status === 'pending'
+          ? 'pending_review'
+          : 'unverified';
+
     entitlements = {
-      plan_id: normalizePlanId(String(raw.plan_id ?? 'free')),
+      plan_id: resolvedRpcPlanId,
       plan_name: String(raw.plan_name ?? 'Explorer'),
+      subscription_tier: resolvedSubTier,
+      verification_status: resolvedVerifStatus,
+      verification_level:
+        typeof raw.verification_level === 'string'
+          ? (raw.verification_level as UserEntitlements['verification_level'])
+          : 'L0',
+      can_publish_directly:
+        typeof raw.can_publish_directly === 'boolean'
+          ? raw.can_publish_directly
+          : isPaidActive && resolvedVerifStatus === 'verified',
       status: (raw.status as UserEntitlements['status']) ?? 'active',
       account_state: derivedAccountState,
       is_paid_active: isPaidActive,
@@ -1669,12 +1704,21 @@ export function useSubscription() {
   );
 
   const headerTierLabel = getPlanHeaderLabel(entitlements.plan_id);
+  const subscriptionTier: 'explorer' | 'operator_pro' | 'institutional' =
+    entitlements.subscription_tier ??
+    (entitlements.is_paid_active && entitlements.plan_id === 'enterprise'
+      ? 'institutional'
+      : entitlements.is_paid_active && entitlements.plan_id === 'pro'
+        ? 'operator_pro'
+        : 'explorer');
 
   return {
     loading,
     plans,
     plan: activePlan,
     planId: entitlements.plan_id,
+    subscriptionTier,
+    verificationStatus: entitlements.verification_status ?? 'unverified',
     entitlements,
     subscription,
     pendingPayment,

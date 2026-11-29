@@ -473,6 +473,10 @@ export type AccountBillingState = 'active' | 'dormant' | 'free';
 export interface UserEntitlements {
   plan_id: SubscriptionPlanId;
   plan_name: string;
+  subscription_tier?: 'explorer' | 'operator_pro' | 'institutional';
+  verification_status?: 'unverified' | 'pending_review' | 'verified' | 'rejected';
+  verification_level?: VerificationLevelCode;
+  can_publish_directly?: boolean;
   status: SubscriptionStatus;
   account_state: AccountBillingState;
   is_paid_active: boolean;

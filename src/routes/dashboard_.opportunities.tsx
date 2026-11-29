@@ -22,11 +22,20 @@ import LanguageSwitcher from '../components/LanguageSwitcher'
 import PriceDisplay from '../components/PriceDisplay'
 import SubscriptionQuotaBar from '../components/SubscriptionQuotaBar'
 import UpgradeRequiredGate from '../components/UpgradeRequiredGate'
+import {
+  AccountVerificationStatusPill,
+  OneTimeAccountVerificationCard,
+  PaidPublishingUpgradeCard,
+} from '../components/OneTimeVerificationGate'
 import { GuidedOpportunityWizard } from '../components/GuidedSubmissionWizards'
 import { useSubscription } from '../lib/subscriptions'
+import {
+  getSubscriptionTierLabel,
+  resolveAccountPublishingGate,
+} from '../lib/accountEntitlement'
 import { formatOpportunityCategory } from '../lib/opportunityCategories'
-import { mergeRecordsById } from '../lib/mergeRecords'
-import type { UserOpportunityRecord } from '../types/database'
+import { mergeRecordsById, mergeSingleRecord } from '../lib/mergeRecords'
+import type { UserOpportunityRecord, UserProfile } from '../types/database'
 
 export const Route = createFileRoute('/dashboard_/opportunities')({
   component: DashboardOpportunitiesRouteComponent,
@@ -37,10 +46,11 @@ function DashboardOpportunitiesRouteComponent() {
   const { session, isAdmin, loading: authLoading } = useAuthState()
   const {
     plan,
+    planId,
     accountState,
     entitlements,
     isPaidActive,
-    canCreateListing,
+    refreshSubscription,
   } = useSubscription()
   const {
     currency,
@@ -51,9 +61,11 @@ function DashboardOpportunitiesRouteComponent() {
     ui,
   } = useLocalization()
 
+  const [profile, setProfile] = useState<UserProfile | null>(null)
   const [opportunities, setOpportunities] = useState<UserOpportunityRecord[]>([])
   const [listedProjectsCount, setListedProjectsCount] = useState(0)
   const [monthlyRfqsCount, setMonthlyRfqsCount] = useState(0)
+  const [showDraftWorkspace, setShowDraftWorkspace] = useState(false)
 
   const currentUserId = session?.user.id ?? null
   const loadedUserIdRef = useRef<string | null>(null)
@@ -61,6 +73,7 @@ function DashboardOpportunitiesRouteComponent() {
 
   const loadData = useCallback(async () => {
     const data = await fetchGroundedUserData()
+    setProfile((prev) => mergeSingleRecord(prev, data.profile))
     setOpportunities((prev) => mergeRecordsById(prev, data.userOpportunities))
     setListedProjectsCount(data.listedProjects.length)
     const now = new Date()
@@ -95,11 +108,20 @@ function DashboardOpportunitiesRouteComponent() {
     return null
   }
 
+  const gate = resolveAccountPublishingGate({
+    planId,
+    isPaidActive,
+    isAdmin,
+    profile,
+    activeListingsCount: Math.max(listedProjectsCount, entitlements.active_listings_count),
+    maxActiveListings: entitlements.max_active_listings,
+  })
+
   return (
     <div
       data-currency={currency}
       data-language={language}
-      className="min-h-screen bg-paper pb-24 pt-28 text-ink"
+      className="min-h-screen bg-[#F3EFE6] pb-24 pt-28 text-[#1C1917]"
     >
       <div className="mx-auto w-full max-w-[1920px] px-4 sm:px-6 lg:px-8 xl:px-10">
         {/* Top Engineering Header & Guided Publishing Switcher */}
@@ -193,7 +215,27 @@ function DashboardOpportunitiesRouteComponent() {
         </div>
 
         {/* Live Plan & Quota Telemetry Strip */}
-        <div className="mt-5">
+        <div className="mt-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4DDD0] bg-[#FAF8F5] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <AccountVerificationStatusPill status={gate.verification_status} />
+              <span className="font-mono text-xs text-[#57534E] tabular-nums">
+                Plan:{' '}
+                <strong className="text-[#1C1917]">
+                  {getSubscriptionTierLabel(gate.subscription_tier)}
+                </strong>{' '}
+                ·{' '}
+                {gate.maxActiveListings < 0
+                  ? `${gate.activeListingsCount} / Unlimited listings`
+                  : `${gate.activeListingsCount} / ${gate.maxActiveListings} active listings`}
+              </span>
+            </div>
+            {gate.canPublishDirectly && (
+              <span className="font-mono text-[11px] font-semibold text-moss">
+                Direct publication active · Zero per-listing review steps
+              </span>
+            )}
+          </div>
           <SubscriptionQuotaBar
             contextLabel={ui('Opportunity Studio', 'Studio ya Fursa', 'Estudio de Oportunidades')}
             projectsUsed={listedProjectsCount}
@@ -201,38 +243,51 @@ function DashboardOpportunitiesRouteComponent() {
           />
         </div>
 
-        {/* Guided 3-Step Opportunity Wizard (Locked for Free/Dormant View-Only Accounts) */}
-        <div className="mt-6">
-          {!isPaidActive ? (
-            <UpgradeRequiredGate
-              variant="banner"
-              requiredPlan="pro"
-              currentPlanLabel={plan.name}
-              accountStateOverride={accountState}
-              quotaSummary="0 / 0 Active Listings (View-Only)"
-              featureTitle={
-                accountState === 'dormant'
-                  ? 'Dormant Account (View-Only) · Renew to Publish & Submit Quotes'
-                  : 'Viewer-Only Account · Upgrade to Publish & Submit Quotes'
-              }
-              reason={
-                accountState === 'dormant'
-                  ? 'Your previous paid subscription has expired. Renew Operator Pro or Institutional / JV Desk in 2 steps to unlock the 3-step Guided Opportunity Studio, project publishing, tenement dossiers, and quote requests.'
-                  : 'Explorer (Free) accounts are strictly view-only (0 listings, 0 quote or information requests). Upgrade to Operator Pro to unlock the 3-step Guided Opportunity Studio, publish up to 3 active listings, and submit 25 monthly RFQs.'
-              }
+        {/* Verify-Once, Publish-Freely Gate & Opportunity Wizard */}
+        <div className="mt-6 space-y-6">
+          {gate.requiresPaidUpgrade ? (
+            <PaidPublishingUpgradeCard
+              contextLabel="Mining Opportunities"
+              accountState={accountState}
             />
-          ) : !canCreateListing ? (
+          ) : gate.requiresOneTimeVerification ? (
+            <>
+              <OneTimeAccountVerificationCard
+                profile={profile}
+                subscriptionTier={gate.subscription_tier}
+                verificationStatus={gate.verification_status}
+                activeListingsCount={gate.activeListingsCount}
+                maxActiveListings={gate.maxActiveListings}
+                contextLabel="Opportunities"
+                onSubmitted={() => {
+                  void loadData()
+                  void refreshSubscription()
+                }}
+                draftWorkspaceOpen={showDraftWorkspace}
+                onToggleDraftWorkspace={() => setShowDraftWorkspace((v) => !v)}
+              />
+              {showDraftWorkspace && (
+                <GuidedOpportunityWizard draftOnlyMode onSubmitted={loadData} />
+              )}
+            </>
+          ) : gate.reachedListingQuota ? (
             <UpgradeRequiredGate
               variant="banner"
               requiredPlan="enterprise"
               currentPlanLabel={plan.name}
               accountStateOverride={accountState}
-              quotaSummary={`${Math.max(listedProjectsCount, entitlements.active_listings_count)} / ${entitlements.max_active_listings} Active Listings`}
+              quotaSummary={`${gate.activeListingsCount} / ${gate.maxActiveListings} Active Listings`}
               featureTitle="Active Listing Limit Reached — Upgrade to Institutional / JV Desk"
-              reason="You have reached your Operator Pro active listing allowance. Upgrade to Institutional / JV Desk for unlimited project, opportunity, and service listings."
+              reason="You have reached your Operator Pro active listing allowance (3 active listings). Upgrade to Institutional / JV Desk for unlimited project, opportunity, and service listings."
             />
           ) : (
-            <GuidedOpportunityWizard onSubmitted={loadData} />
+            <GuidedOpportunityWizard
+              directPublishEligible
+              onSubmitted={() => {
+                void loadData()
+                void refreshSubscription()
+              }}
+            />
           )}
         </div>
 
@@ -257,8 +312,10 @@ function DashboardOpportunitiesRouteComponent() {
                 </p>
               </div>
             </div>
-            <span className="rounded-full border border-ink/15 bg-paper px-3 py-1 font-mono text-[11px] text-stone">
-              Default Status: status = &apos;pending&apos;
+            <span className="rounded-full border border-[#DDD4C4] bg-[#FAF8F5] px-3 py-1 font-mono text-[11px] text-[#57534E]">
+              {gate.canPublishDirectly
+                ? 'Verified Counterparty · Direct Live Publication'
+                : 'Drafts Supported · Verify Account to Publish Live'}
             </span>
           </div>
 
