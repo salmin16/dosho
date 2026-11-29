@@ -27,7 +27,10 @@ import {
   type CanonicalVerificationStatus,
 } from '../lib/accountEntitlement'
 import { formatTanzaniaPhoneDisplay } from '../lib/phoneFormat'
-import { submitUserVerificationRequest } from '../lib/supabaseAuth'
+import {
+  submitUserVerificationRequest,
+  type MyLatestVerificationSubmission,
+} from '../lib/supabaseAuth'
 import {
   formatBytesCompact,
   validateAndCompressVerificationFile,
@@ -63,7 +66,10 @@ export function PaidPublishingUpgradeCard({
   contextLabel,
   accountState,
 }: {
-  contextLabel: 'Mining Opportunities' | 'Technical Services'
+  contextLabel:
+    | 'Mining Opportunities'
+    | 'Technical Services'
+    | 'Opportunities & Technical Services'
   accountState: 'free' | 'active' | 'dormant'
 }) {
   const isDormant = accountState === 'dormant'
@@ -140,7 +146,11 @@ export interface OneTimeAccountVerificationCardProps {
   verificationStatus: CanonicalVerificationStatus
   activeListingsCount: number
   maxActiveListings: number
-  contextLabel: 'Opportunities' | 'Technical Services'
+  contextLabel:
+    | 'Opportunities'
+    | 'Technical Services'
+    | 'Opportunities & Technical Services'
+  latestSubmission?: MyLatestVerificationSubmission | null
   onSubmitted?: () => void
   onToggleDraftWorkspace?: () => void
   draftWorkspaceOpen?: boolean
@@ -153,11 +163,14 @@ export function OneTimeAccountVerificationCard({
   activeListingsCount,
   maxActiveListings,
   contextLabel,
+  latestSubmission = null,
   onSubmitted,
   onToggleDraftWorkspace,
   draftWorkspaceOpen = false,
 }: OneTimeAccountVerificationCardProps) {
-  const [applicantType, setApplicantType] = useState<ApplicantCategory>('company')
+  const [applicantType, setApplicantType] = useState<ApplicantCategory>(
+    latestSubmission?.applicant_type ?? 'company',
+  )
   const [entityName, setEntityName] = useState('')
   const [phone, setPhone] = useState('')
   const [referenceNo, setReferenceNo] = useState('')
@@ -172,6 +185,7 @@ export function OneTimeAccountVerificationCard({
     verificationStatus !== 'pending_review',
   )
   const initializedRef = useRef(false)
+  const submissionSeededRef = useRef(false)
 
   useEffect(() => {
     if (!initializedRef.current && profile) {
@@ -186,6 +200,24 @@ export function OneTimeAccountVerificationCard({
       }
     }
   }, [profile])
+
+  useEffect(() => {
+    if (!submissionSeededRef.current && latestSubmission) {
+      submissionSeededRef.current = true
+      setApplicantType(latestSubmission.applicant_type)
+      if (latestSubmission.company_name) {
+        setEntityName((prev) => prev || latestSubmission.company_name || '')
+      }
+      if (latestSubmission.phone) {
+        setPhone((prev) =>
+          prev || formatTanzaniaPhoneDisplay(latestSubmission.phone || ''),
+        )
+      }
+      if (latestSubmission.licence_reference) {
+        setReferenceNo((prev) => prev || latestSubmission.licence_reference || '')
+      }
+    }
+  }, [latestSubmission])
 
   const activeSpec = APPLICANT_VERIFICATION_PROFILES[applicantType]
   const requiredDocs = activeSpec.documents.filter((d) => d.required)
@@ -286,6 +318,7 @@ export function OneTimeAccountVerificationCard({
         companyName: entityName.trim(),
         phone: phone.trim(),
         licenceReference: referenceNo.trim(),
+        applicantType,
         requestedLevel: activeSpec.recommendedLevel,
         notes: encodeApplicantTypeInNotes(applicantType, notes),
         preparedDocuments,
@@ -360,21 +393,85 @@ export function OneTimeAccountVerificationCard({
         </div>
       </div>
 
-      {/* Reviewer clarification callout if rejected */}
-      {verificationStatus === 'rejected' && profile?.verification_notes && (
-        <div
-          role="alert"
-          className="mt-5 flex items-start gap-2.5 rounded-xl border border-danger/35 bg-danger/10 p-4 text-sm text-danger"
-        >
-          <AlertCircle size={17} className="mt-0.5 shrink-0" />
+      {/* Submitted Verification Details Summary (Pending Review / Clarification Requested) */}
+      {(verificationStatus === 'pending_review' ||
+        verificationStatus === 'rejected') && (
+        <div className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-[#E4DDD0] bg-[#F3EFE6]/70 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <p className="font-semibold">Administrator Clarification Note</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-[#1C1917]">
-              {profile.verification_notes}
+            <span className="block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
+              Applicant Type
+            </span>
+            <p className="mt-1 text-sm font-semibold text-[#1C1917]">
+              {
+                APPLICANT_VERIFICATION_PROFILES[
+                  latestSubmission?.applicant_type ?? applicantType
+                ].label
+              }
+            </p>
+          </div>
+          <div>
+            <span className="block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
+              Active Plan
+            </span>
+            <p className="mt-1 text-sm font-semibold text-[#1C1917]">
+              {tierLabel}
+            </p>
+          </div>
+          <div>
+            <span className="block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
+              Submitted Entity / Reference
+            </span>
+            <p className="mt-1 truncate text-sm font-medium text-[#1C1917]">
+              {latestSubmission?.company_name ||
+                profile?.company_name ||
+                profile?.full_name ||
+                'Account Holder'}
+              {latestSubmission?.licence_reference
+                ? ` · ${latestSubmission.licence_reference}`
+                : ''}
+            </p>
+          </div>
+          <div>
+            <span className="block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
+              Credibility Packet
+            </span>
+            <p className="mt-1 font-mono text-xs font-semibold text-[#1C1917] tabular-nums">
+              {latestSubmission
+                ? `${latestSubmission.document_count} document${latestSubmission.document_count === 1 ? '' : 's'} attached`
+                : 'In Admin Review Queue'}
             </p>
           </div>
         </div>
       )}
+
+      {/* Reviewer clarification callout if rejected or reviewer note exists */}
+      {(() => {
+        const clarificationNote =
+          latestSubmission?.reviewer_notes ||
+          (verificationStatus === 'rejected'
+            ? profile?.verification_notes
+            : null)
+        if (!clarificationNote) return null
+        const isRejected = verificationStatus === 'rejected'
+        return (
+          <div
+            role="alert"
+            className={`mt-4 flex items-start gap-2.5 rounded-xl border p-4 text-sm ${
+              isRejected
+                ? 'border-danger/35 bg-danger/10 text-danger'
+                : 'border-[#B85D19]/35 bg-[#FBF7F0] text-[#B85D19]'
+            }`}
+          >
+            <AlertCircle size={17} className="mt-0.5 shrink-0" />
+            <div>
+              <p className="font-semibold">Administrator Clarification Note</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-[#1C1917]">
+                {clarificationNote}
+              </p>
+            </div>
+          </div>
+        )
+      })()}
 
       {successMsg && (
         <div

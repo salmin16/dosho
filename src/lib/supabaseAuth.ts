@@ -2754,6 +2754,7 @@ export async function submitUserVerificationRequest(input: {
   phone: string
   notes?: string
   licenceReference?: string
+  applicantType?: 'individual' | 'company' | 'mine_operator'
   requestedLevel?: Exclude<VerificationLevelCode, 'L0'>
   preparedFile?: PreparedVerificationFile | null
   preparedDocuments?: Array<{
@@ -2859,12 +2860,21 @@ export async function submitUserVerificationRequest(input: {
   const primaryDoc = uploadedDocs[0] ?? null
   const plainNotes = input.notes?.trim() || null
 
-  // Insert verification queue record with structured `documents` JSONB array
-  // (gracefully falls back to manifest-in-notes if migration 20261126000002 is still deploying)
+  const applicantType = input.applicantType ?? 'company'
+  const applicantTypeLabel =
+    applicantType === 'individual'
+      ? 'Individual / Specialist'
+      : applicantType === 'mine_operator'
+        ? 'Mine Operator / Licence Holder'
+        : 'Company / Service Provider / Association'
+
+  // Insert verification queue record with structured `documents` JSONB array + `applicant_type`
+  // (gracefully falls back if a newer column is still propagating in schema cache)
   let submissionId: string | undefined
   const baseInsertPayload = {
     user_id: session.user.id,
     requested_level: requestedLevel,
+    applicant_type: applicantType,
     status: 'pending' as const,
     company_name: companyName,
     phone: phone || null,
@@ -2886,7 +2896,7 @@ export async function submitUserVerificationRequest(input: {
   if (
     subErr &&
     !isMissingRelationError(subErr) &&
-    /documents|column|schema cache/i.test(subErr.message ?? '')
+    /applicant_type|documents|column|schema cache/i.test(subErr.message ?? '')
   ) {
     const fallbackInsertPayload = {
       user_id: session.user.id,
@@ -2916,10 +2926,16 @@ export async function submitUserVerificationRequest(input: {
     console.warn('[MineConnect Verification] Queue insert warning:', subErr.message)
   }
 
+  const strippedPlainNotes = plainNotes
+    ? plainNotes.replace(/^\[APPLICANT_TYPE:(individual|company|mine_operator)\]\s*/i, '').trim()
+    : ''
+
   const combinedNotes = [
-    `Requested ${requestedLevel} (${VERIFICATION_LEVELS[requestedLevel].title})`,
+    input.applicantType
+      ? `Applicant Type: ${applicantTypeLabel}`
+      : `Requested ${requestedLevel} (${VERIFICATION_LEVELS[requestedLevel].title})`,
     input.licenceReference?.trim() ? `Ref: ${input.licenceReference.trim()}` : '',
-    plainNotes || '',
+    strippedPlainNotes,
     uploadedDocs.length > 0
       ? `Docs (${uploadedDocs.length}): ${uploadedDocs.map((d) => d.label).join(', ')}`
       : '',
@@ -2968,6 +2984,117 @@ export async function submitUserVerificationRequest(input: {
   })
 
   return { profile: normalized, submissionId, warning: uploadWarning }
+}
+
+export interface MyLatestVerificationSubmission {
+  id: string
+  applicant_type: 'individual' | 'company' | 'mine_operator'
+  company_name: string | null
+  phone: string | null
+  licence_reference: string | null
+  status: 'pending' | 'approved' | 'rejected'
+  notes: string | null
+  reviewer_notes: string | null
+  document_count: number
+  created_at: string
+  reviewed_at: string | null
+}
+
+/**
+ * Fetches the signed-in user's most recent one-time account verification submission
+ * so `/verification` and `/dashboard` can show submitted applicant type, document count,
+ * and any administrator clarification note without leaking legacy L0–L4 codes.
+ */
+export async function fetchMyLatestVerificationSubmission(): Promise<MyLatestVerificationSubmission | null> {
+  const session = await waitForAuthReady()
+  if (!session || !isSupabaseConfigured()) return null
+
+  const supabase = getSupabaseClient()
+  if (!supabase) return null
+
+  const { data, error } = await supabase
+    .from('verification_submissions')
+    .select('*')
+    .eq('user_id', session.user.id)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (error || !data) {
+    return null
+  }
+
+  const row = data as unknown as Record<string, unknown>
+  const { cleanNotes, manifestDocs } = parseNotesAndManifest(row.notes)
+  const columnDocs = normalizeVerificationDocArray(row.documents)
+
+  const rawApplicant =
+    typeof row.applicant_type === 'string'
+      ? row.applicant_type.trim().toLowerCase()
+      : ''
+  let applicantType: 'individual' | 'company' | 'mine_operator' = 'company'
+  if (
+    rawApplicant === 'individual' ||
+    rawApplicant === 'company' ||
+    rawApplicant === 'mine_operator'
+  ) {
+    applicantType = rawApplicant
+  } else if (cleanNotes) {
+    const match = cleanNotes.match(
+      /^\[APPLICANT_TYPE:(individual|company|mine_operator)\]\s*/i,
+    )
+    if (match) {
+      applicantType = match[1].toLowerCase() as
+        | 'individual'
+        | 'company'
+        | 'mine_operator'
+    }
+  }
+
+  const strippedNotes = cleanNotes
+    ? cleanNotes
+        .replace(/^\[APPLICANT_TYPE:(individual|company|mine_operator)\]\s*/i, '')
+        .trim() || null
+    : null
+
+  const documentCount =
+    columnDocs.length > 0
+      ? columnDocs.length
+      : manifestDocs.length > 0
+        ? manifestDocs.length
+        : row.document_storage_path || row.document_name
+          ? 1
+          : 0
+
+  const rawStatus = String(row.status ?? 'pending').toLowerCase()
+  const normalizedStatus: 'pending' | 'approved' | 'rejected' =
+    rawStatus === 'approved'
+      ? 'approved'
+      : rawStatus === 'rejected'
+        ? 'rejected'
+        : 'pending'
+
+  return {
+    id: String(row.id),
+    applicant_type: applicantType,
+    company_name: typeof row.company_name === 'string' ? row.company_name : null,
+    phone: typeof row.phone === 'string' ? row.phone : null,
+    licence_reference:
+      typeof row.licence_reference === 'string' ? row.licence_reference : null,
+    status: normalizedStatus,
+    notes: strippedNotes,
+    reviewer_notes:
+      typeof row.reviewer_notes === 'string' && row.reviewer_notes.trim()
+        ? row.reviewer_notes.trim()
+        : null,
+    document_count: documentCount,
+    created_at:
+      typeof row.created_at === 'string'
+        ? row.created_at
+        : new Date().toISOString(),
+    reviewed_at:
+      typeof row.reviewed_at === 'string' ? row.reviewed_at : null,
+  }
 }
 
 /**

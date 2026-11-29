@@ -1,6 +1,8 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AlertCircle,
+  ArrowRight,
   Briefcase,
   Compass,
   FileText,
@@ -19,8 +21,10 @@ import {
   createGroundedDocument,
   deleteGroundedDocument,
   fetchGroundedUserData,
+  fetchMyLatestVerificationSubmission,
   signOutUser,
   useAuthState,
+  type MyLatestVerificationSubmission,
 } from '../lib/supabaseAuth'
 import { useSavedProjects } from '../lib/saved'
 import { PROJECTS } from '../data/fixtures'
@@ -31,8 +35,14 @@ import ProjectCard, {
   resolveOpportunityCoverUrl,
 } from '../components/ProjectCard'
 import SubscriptionQuotaBar from '../components/SubscriptionQuotaBar'
+import { AccountVerificationStatusPill } from '../components/OneTimeVerificationGate'
 import { DashboardWorkspaceSkeleton } from '../components/Skeletons'
-import { normalizeVerificationLevel } from '../lib/verificationLevels'
+import {
+  APPLICANT_VERIFICATION_PROFILES,
+  getSubscriptionTierLabel,
+  resolveAccountPublishingGate,
+} from '../lib/accountEntitlement'
+import { useSubscription } from '../lib/subscriptions'
 import { formatOpportunityCategory } from '../lib/opportunityCategories'
 import {
   DEFAULT_OPPORTUNITIES_FILTER,
@@ -80,6 +90,7 @@ export const Route = createFileRoute('/dashboard')({
 export function DashboardRouteComponent() {
   const navigate = useNavigate()
   const { session, isAdmin, loading: authLoading } = useAuthState()
+  const { planId, isPaidActive, entitlements } = useSubscription()
   const { saved: savedProjectIds } = useSavedProjects()
   const {
     currency,
@@ -90,6 +101,8 @@ export function DashboardRouteComponent() {
   } = useLocalization()
 
   const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [latestVerificationSubmission, setLatestVerificationSubmission] =
+    useState<MyLatestVerificationSubmission | null>(null)
   const [documents, setDocuments] = useState<UserDocument[]>([])
   const [listedProjects, setListedProjects] = useState<UserListedProject[]>([])
   const [quoteRequests, setQuoteRequests] = useState<QuoteRequestRecord[]>([])
@@ -225,8 +238,12 @@ export function DashboardRouteComponent() {
 
   const loadData = useCallback(async () => {
     try {
-      const data = await fetchGroundedUserData()
+      const [data, latestVerif] = await Promise.all([
+        fetchGroundedUserData(),
+        fetchMyLatestVerificationSubmission(),
+      ])
       setProfile((prev) => mergeSingleRecord(prev, data.profile))
+      setLatestVerificationSubmission(latestVerif)
       setDocuments((prev) => mergeRecordsById(prev, data.documents))
       setListedProjects((prev) => mergeRecordsById(prev, data.listedProjects))
       setQuoteRequests((prev) => mergeRecordsById(prev, data.quoteRequests))
@@ -298,10 +315,33 @@ export function DashboardRouteComponent() {
     navigate({ to: '/login' })
   }
 
-  const currentVerifLevel = normalizeVerificationLevel(
-    profile?.verification_level,
-    profile?.verification_status,
+  const verificationGate = resolveAccountPublishingGate({
+    planId,
+    isPaidActive,
+    isAdmin,
+    profile,
+    activeListingsCount: entitlements.active_listings_count,
+    maxActiveListings: entitlements.max_active_listings,
+  })
+  const activeTierLabel = getSubscriptionTierLabel(
+    verificationGate.subscription_tier,
   )
+  const activeQuotaLabel =
+    verificationGate.subscription_tier === 'explorer'
+      ? '0 active listings · View-Only'
+      : verificationGate.maxActiveListings < 0
+        ? `${verificationGate.activeListingsCount} / Unlimited listings`
+        : `${verificationGate.activeListingsCount} / ${verificationGate.maxActiveListings} active listings`
+  const submittedApplicantLabel = latestVerificationSubmission
+    ? APPLICANT_VERIFICATION_PROFILES[
+        latestVerificationSubmission.applicant_type
+      ].label
+    : null
+  const verificationClarificationNote =
+    latestVerificationSubmission?.reviewer_notes ||
+    (verificationGate.verification_status === 'rejected'
+      ? profile?.verification_notes || null
+      : null)
 
   return (
     <div
@@ -366,43 +406,152 @@ export function DashboardRouteComponent() {
             />
           </div>
 
-          {/* Concise Verification Status Card (Full L0–L4 framework & submission live on /verification) */}
-          <section className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-ink/12 bg-[#FCFBF8] p-4 sm:flex-row sm:items-center sm:p-5 lg:col-span-7 xl:col-span-8">
-            <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-base font-semibold text-ink sm:text-lg">
-                  {ui('Verification Status', 'Hali ya Uthibitisho', 'Estado de Verificación')}
-                </h2>
-                <span className="inline-flex items-center rounded-full border border-ink/15 bg-paper px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-ink tabular-nums">
-                  {currentVerifLevel}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                    profile?.verification_status === 'verified'
-                      ? 'border-moss/40 bg-moss-light text-moss'
-                      : profile?.verification_status === 'pending'
-                        ? 'border-gold/50 bg-gold/20 text-ochre'
-                        : profile?.verification_status === 'rejected'
-                          ? 'border-danger/40 bg-danger/15 text-danger'
-                          : 'border-ink/15 bg-paper text-stone'
-                  }`}
-                >
-                  <ShieldCheck size={11} className="shrink-0" />
-                  {profile?.verification_status || 'unverified'}
-                </span>
+          {/* Verify-Once, Publish-Freely Account Standing Dashboard Card */}
+          <section className="flex min-w-0 flex-col justify-between gap-4 rounded-xl border border-[#E4DDD0] bg-[#FAF8F5] p-5 text-[#1C1917] shadow-2xs sm:p-6 lg:col-span-7 xl:col-span-8">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+              <div className="min-w-0 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display text-lg font-semibold text-[#1C1917] sm:text-xl">
+                    {ui(
+                      'Account Verification Standing',
+                      'Hali ya Uthibitisho wa Akaunti',
+                      'Estado de Verificación de Cuenta',
+                    )}
+                  </h2>
+                  <AccountVerificationStatusPill
+                    status={verificationGate.verification_status}
+                  />
+                  <span className="inline-flex items-center rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#1C1917] tabular-nums">
+                    {activeTierLabel} · {activeQuotaLabel}
+                  </span>
+                </div>
+
+                {verificationGate.verification_status === 'verified' ? (
+                  <p className="text-xs leading-relaxed text-[#44403C] sm:text-sm">
+                    One-time account credibility approved.{' '}
+                    {verificationGate.isPaidActive ? (
+                      <>
+                        Direct publishing is active on{' '}
+                        <strong className="font-semibold text-[#1C1917]">
+                          {activeTierLabel}
+                        </strong>{' '}
+                        (
+                        {verificationGate.maxActiveListings < 0
+                          ? 'unlimited active listings'
+                          : `up to ${verificationGate.maxActiveListings} active listings`}
+                        ) with zero per-listing delays.
+                      </>
+                    ) : (
+                      <>
+                        Activate <strong className="text-[#1C1917]">Operator Pro</strong> (3
+                        active listings) or{' '}
+                        <strong className="text-[#1C1917]">
+                          Institutional / JV Desk
+                        </strong>{' '}
+                        (unlimited) to resume direct publishing.
+                      </>
+                    )}
+                  </p>
+                ) : verificationGate.verification_status === 'pending_review' ? (
+                  <div className="space-y-1.5">
+                    <p className="text-xs leading-relaxed text-[#44403C] sm:text-sm">
+                      Your one-time verification packet is in the Admin Assessment Queue.
+                      {submittedApplicantLabel ? (
+                        <>
+                          {' '}
+                          Applicant profile:{' '}
+                          <strong className="font-semibold text-[#1C1917]">
+                            {submittedApplicantLabel}
+                          </strong>
+                          .
+                        </>
+                      ) : null}{' '}
+                      Active plan:{' '}
+                      <strong className="font-semibold text-[#1C1917]">
+                        {activeTierLabel}
+                      </strong>
+                      .
+                    </p>
+                  </div>
+                ) : verificationGate.verification_status === 'rejected' ? (
+                  <p className="text-xs leading-relaxed text-[#44403C] sm:text-sm">
+                    Clarification was requested on your one-time verification submission
+                    {submittedApplicantLabel ? ` (${submittedApplicantLabel})` : ''}. Review
+                    the administrator note below and update your supporting documents.
+                  </p>
+                ) : verificationGate.requiresPaidUpgrade ? (
+                  <p className="text-xs leading-relaxed text-[#44403C] sm:text-sm">
+                    <strong className="font-semibold text-[#1C1917]">Explorer</strong>{' '}
+                    accounts are view-only. Upgrade to{' '}
+                    <strong className="font-semibold text-[#1C1917]">
+                      Operator Pro
+                    </strong>{' '}
+                    (up to 3 active listings) or{' '}
+                    <strong className="font-semibold text-[#1C1917]">
+                      Institutional / JV Desk
+                    </strong>{' '}
+                    (unlimited listings), verify your account once, and publish freely.
+                  </p>
+                ) : (
+                  <p className="text-xs leading-relaxed text-[#44403C] sm:text-sm">
+                    Your <strong className="font-semibold text-[#1C1917]">{activeTierLabel}</strong>{' '}
+                    plan is active. Complete one-time credibility verification once to unlock
+                    immediate direct publishing across Opportunities and Technical Services.
+                  </p>
+                )}
+
+                {verificationClarificationNote && (
+                  <div
+                    role="alert"
+                    className="mt-2 flex items-start gap-2 rounded-lg border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger"
+                  >
+                    <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                    <div className="min-w-0">
+                      <span className="font-semibold">Admin Clarification Note: </span>
+                      <span className="text-[#1C1917]">
+                        {verificationClarificationNote}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
-              {profile?.verification_notes && (
-                <p className="text-xs italic text-ink/75">
-                  Reviewer Note: {profile.verification_notes}
-                </p>
-              )}
+
+              <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end">
+                {verificationGate.requiresPaidUpgrade ? (
+                  <>
+                    <Link
+                      to="/pricing"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
+                    >
+                      <span>{ui('Upgrade to Publish', 'Pandisha Mpango', 'Actualizar Plan')}</span>
+                      <ArrowRight size={14} />
+                    </Link>
+                    <Link
+                      to="/verification"
+                      className="inline-flex min-h-[36px] items-center rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] px-3.5 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
+                    >
+                      {ui('Verification Details →', 'Maelezo ya Uthibitisho →', 'Detalles de Verificación →')}
+                    </Link>
+                  </>
+                ) : (
+                  <Link
+                    to="/verification"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
+                  >
+                    <span>
+                      {verificationGate.verification_status === 'verified'
+                        ? ui('Verification Standing', 'Hali ya Uthibitisho', 'Estado Verificado')
+                        : verificationGate.verification_status === 'pending_review'
+                          ? ui('Review Submission Status', 'Fuatilia Uhakiki', 'Ver Estado de Revisión')
+                          : verificationGate.verification_status === 'rejected'
+                            ? ui('Update Verification', 'Sasisha Uthibitisho', 'Actualizar Verificación')
+                            : ui('Complete Verification', 'Kamilisha Uthibitisho', 'Completar Verificación')}
+                    </span>
+                    <ArrowRight size={14} />
+                  </Link>
+                )}
+              </div>
             </div>
-            <Link
-              to="/verification"
-              className="inline-flex min-h-[40px] shrink-0 items-center self-start rounded-lg border border-ochre/30 bg-ochre/10 px-3.5 py-2 font-mono text-xs font-semibold text-ochre transition hover:border-ochre hover:bg-ochre hover:text-paper sm:min-h-[36px] sm:self-center"
-            >
-              {ui('View L0–L4 Framework →', 'Tazama Ngazi L0–L4 →', 'Ver Marco L0–L4 →')}
-            </Link>
           </section>
         </div>
 
