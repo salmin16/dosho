@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
-  AlertCircle,
   ArrowRight,
   BadgeCheck,
   Building2,
@@ -127,170 +126,29 @@ function VerificationPage() {
     ? APPLICANT_VERIFICATION_PROFILES[latestSubmission.applicant_type].label
     : null
 
-  const clarificationNote =
-    latestSubmission?.reviewer_notes ||
-    (gate.verification_status === 'rejected'
-      ? activeProfile?.verification_notes || null
-      : null)
-
   return (
     <div className="min-h-[100dvh] bg-[#F3EFE6] pt-[72px] text-[#1C1917]">
-      {/* Header & Account Standing Overview */}
+      {/* Header */}
       <section className="border-b border-[#E4DDD0] bg-[#F3EFE6]">
-        <div className="mx-auto w-full max-w-[1920px] px-4 py-12 sm:px-6 lg:px-8 lg:py-16 xl:px-10">
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end">
-            <div className="lg:col-span-7">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B85D19]">
-                Account Credibility · Verify-Once, Publish-Freely
-              </p>
-              <h1 className="mt-3 font-display text-4xl font-light leading-[1.06] tracking-tight text-[#1C1917] sm:text-5xl lg:text-6xl">
-                Verify your account once,{' '}
-                <em className="italic text-[#B85D19]">publish freely</em>
-              </h1>
-              <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#44403C] sm:text-base">
-                Every publisher on MineConnect completes a single credibility check matched to
-                their role. Once approved alongside an active{' '}
-                <strong className="font-semibold text-[#1C1917]">Operator Pro</strong> or{' '}
-                <strong className="font-semibold text-[#1C1917]">
-                  Institutional / JV Desk
-                </strong>{' '}
-                subscription, your opportunities and technical services publish immediately
-                within your plan quota—without repetitive per-listing queues.
-              </p>
-            </div>
-
-            {/* Signed-In Live Account Standing Snapshot */}
-            <div className="lg:col-span-5">
-              {session ? (
-                <div className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 shadow-2xs sm:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                      Current Account Standing
-                    </span>
-                    <AccountVerificationStatusPill status={gate.verification_status} />
-                  </div>
-
-                  <dl className="mt-4 grid grid-cols-1 gap-3 border-t border-[#EAE4DA] pt-4 sm:grid-cols-2">
-                    <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-wider text-[#57534E]">
-                        Subscription Plan
-                      </dt>
-                      <dd className="mt-1 text-sm font-semibold text-[#1C1917]">
-                        {tierLabel}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-wider text-[#57534E]">
-                        Active Listing Allowance
-                      </dt>
-                      <dd className="mt-1 font-mono text-xs font-semibold text-[#1C1917] tabular-nums">
-                        {quotaLabel}
-                      </dd>
-                    </div>
-                    {submittedApplicantLabel && (
-                      <div className="sm:col-span-2">
-                        <dt className="font-mono text-[10px] uppercase tracking-wider text-[#57534E]">
-                          Registered Applicant Profile
-                        </dt>
-                        <dd className="mt-1 text-xs font-semibold text-[#1C1917]">
-                          {submittedApplicantLabel}
-                          {latestSubmission?.company_name
-                            ? ` · ${latestSubmission.company_name}`
-                            : ''}
-                        </dd>
-                      </div>
-                    )}
-                  </dl>
-
-                  {clarificationNote && (
-                    <div className="mt-4 flex items-start gap-2 rounded-xl border border-danger/35 bg-danger/10 p-3 text-xs text-danger">
-                      <AlertCircle size={14} className="mt-0.5 shrink-0" />
-                      <div className="min-w-0">
-                        <span className="font-semibold">Admin Clarification Note: </span>
-                        <span className="text-[#1C1917]">{clarificationNote}</span>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t border-[#EAE4DA] pt-4">
-                    {gate.requiresPaidUpgrade ? (
-                      <Link
-                        to="/pricing"
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
-                      >
-                        <span>Upgrade Plan to Publish</span>
-                        <ArrowRight size={14} />
-                      </Link>
-                    ) : gate.isVerifiedAccount ? (
-                      <>
-                        <Link
-                          to="/dashboard/opportunities"
-                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
-                        >
-                          <span>Publish Opportunity</span>
-                          <ArrowRight size={14} />
-                        </Link>
-                        <Link
-                          to="/dashboard/services"
-                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#1C1917] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] transition hover:bg-[#1C1917] hover:text-[#FAF8F5]"
-                        >
-                          <span>Publish Service</span>
-                        </Link>
-                      </>
-                    ) : (
-                      <a
-                        href="#account-verification-panel"
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
-                      >
-                        <span>
-                          {gate.verification_status === 'pending_review'
-                            ? 'Review Submission Status'
-                            : 'Complete One-Time Verification'}
-                        </span>
-                        <ArrowRight size={14} />
-                      </a>
-                    )}
-                    <Link
-                      to="/dashboard"
-                      className="inline-flex min-h-[40px] items-center rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] px-3.5 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
-                    >
-                      Dashboard
-                    </Link>
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 shadow-2xs sm:p-6">
-                  <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#B85D19]">
-                    Start Your Credibility Check
-                  </span>
-                  <h2 className="mt-2 font-display text-2xl font-medium text-[#1C1917]">
-                    Sign in to verify your account
-                  </h2>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#44403C]">
-                    Verify once on <strong className="text-[#1C1917]">Operator Pro</strong> (up
-                    to 3 active listings) or{' '}
-                    <strong className="text-[#1C1917]">Institutional / JV Desk</strong>{' '}
-                    (unlimited listings) to publish directly across Tanzania&apos;s mineral
-                    marketplace.
-                  </p>
-                  <div className="mt-4 flex flex-wrap gap-2.5">
-                    <Link
-                      to="/login"
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
-                    >
-                      <span>Sign In to Verify</span>
-                      <ArrowRight size={14} />
-                    </Link>
-                    <Link
-                      to="/pricing"
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#1C1917] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] transition hover:bg-[#1C1917] hover:text-[#FAF8F5]"
-                    >
-                      <span>Compare Plans</span>
-                    </Link>
-                  </div>
-                </div>
-              )}
-            </div>
+        <div className="mx-auto w-full max-w-[1920px] px-4 py-10 sm:px-6 lg:px-8 lg:py-14 xl:px-10">
+          <div className="max-w-3xl">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B85D19]">
+              Account Credibility · Verify-Once, Publish-Freely
+            </p>
+            <h1 className="mt-3 font-display text-4xl font-light leading-[1.06] tracking-tight text-[#1C1917] sm:text-5xl lg:text-6xl">
+              Verify your account once,{' '}
+              <em className="italic text-[#B85D19]">publish freely</em>
+            </h1>
+            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#44403C] sm:text-base">
+              Every publisher on MineConnect completes a single credibility check matched to
+              their role. Once approved alongside an active{' '}
+              <strong className="font-semibold text-[#1C1917]">Operator Pro</strong> or{' '}
+              <strong className="font-semibold text-[#1C1917]">
+                Institutional / JV Desk
+              </strong>{' '}
+              subscription, your opportunities and services publish immediately within your
+              plan quota—without repetitive per-listing queues.
+            </p>
           </div>
         </div>
       </section>
@@ -361,7 +219,7 @@ function VerificationPage() {
           />
         ) : (
           /* Verified Counterparty Confirmation Panel */
-          <section className="rounded-2xl border border-moss/35 bg-[#FAF8F5] p-6 shadow-2xs sm:p-8">
+          <section className="rounded-2xl border border-[#86EFAC] bg-[#FAF8F5] p-6 shadow-2xs sm:p-8">
             <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
               <div className="max-w-3xl">
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -381,8 +239,8 @@ function VerificationPage() {
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-[#44403C] lg:text-[15px]">
                   Your one-time credibility review is complete. You can publish mining
-                  opportunities and technical services directly—no per-listing approval queue
-                  required. Your active{' '}
+                  opportunities and services directly—no per-listing approval queue required.
+                  Your active{' '}
                   <strong className="font-semibold text-[#1C1917]">{tierLabel}</strong> plan
                   includes{' '}
                   <strong className="font-semibold text-[#1C1917]">
@@ -394,13 +252,13 @@ function VerificationPage() {
                 </p>
 
                 {gate.reachedListingQuota && (
-                  <p className="mt-3 rounded-xl border border-[#B85D19]/35 bg-[#FBF7F0] px-4 py-2.5 text-xs font-medium text-[#1C1917]">
+                  <p className="mt-3 rounded-xl border border-[#F59E0B] bg-[#FEF3C7] px-4 py-2.5 text-xs font-medium text-[#78350F]">
                     You are currently using all {gate.maxActiveListings} active listing slots
                     on Operator Pro. Archive an existing listing or upgrade to{' '}
                     <Link
                       to="/pricing"
                       search={{ plan: 'enterprise' }}
-                      className="font-semibold text-[#B85D19] underline"
+                      className="font-semibold text-[#78350F] underline"
                     >
                       Institutional / JV Desk
                     </Link>{' '}
@@ -415,14 +273,14 @@ function VerificationPage() {
                   className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12]"
                 >
                   <Compass size={15} />
-                  <span>Publish Mining Opportunity</span>
+                  <span>Publish Opportunity</span>
                 </Link>
                 <Link
                   to="/dashboard/services"
                   className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#1C1917] bg-white px-5 py-2.5 text-sm font-semibold text-[#1C1917] transition hover:bg-[#1C1917] hover:text-[#FAF8F5]"
                 >
                   <Wrench size={15} />
-                  <span>Publish Technical Service</span>
+                  <span>Publish Service</span>
                 </Link>
               </div>
             </div>
@@ -451,11 +309,11 @@ function VerificationPage() {
 
           <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-3">
             {/* State 1: Unverified Account */}
-            <article className="flex flex-col justify-between rounded-2xl border border-[#E4DDD0] bg-[#FAF8F5] p-6">
+            <article className="flex flex-col justify-between rounded-2xl border border-[#EF4444]/40 bg-[#FAF8F5] p-6">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <AccountVerificationStatusPill status="unverified" />
-                  <span className="font-mono text-[11px] font-semibold text-[#57534E]">
+                  <span className="font-mono text-[11px] font-semibold text-[#7F1D1D]">
                     Step 01
                   </span>
                 </div>
@@ -469,11 +327,11 @@ function VerificationPage() {
               </div>
               <ul className="mt-5 space-y-2 border-t border-[#EAE4DA] pt-4 text-xs text-[#44403C]">
                 <li className="flex items-start gap-2">
-                  <Check size={14} className="mt-0.5 shrink-0 text-[#B85D19]" />
+                  <Check size={14} className="mt-0.5 shrink-0 text-[#7F1D1D]" />
                   <span>Explorer accounts remain view-only (0 active listings).</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <Check size={14} className="mt-0.5 shrink-0 text-[#B85D19]" />
+                  <Check size={14} className="mt-0.5 shrink-0 text-[#7F1D1D]" />
                   <span>
                     Upgrade to Operator Pro or Institutional / JV Desk to unlock one-time
                     verification.
@@ -483,11 +341,11 @@ function VerificationPage() {
             </article>
 
             {/* State 2: Verification Under Review */}
-            <article className="flex flex-col justify-between rounded-2xl border border-[#B85D19]/35 bg-[#FBF7F0] p-6">
+            <article className="flex flex-col justify-between rounded-2xl border border-[#F59E0B]/55 bg-[#FAF8F5] p-6">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <AccountVerificationStatusPill status="pending_review" />
-                  <span className="font-mono text-[11px] font-semibold text-[#B85D19]">
+                  <span className="font-mono text-[11px] font-semibold text-[#78350F]">
                     Step 02
                   </span>
                 </div>
@@ -499,15 +357,15 @@ function VerificationPage() {
                   Assessment Queue verifies identity, registration, or mineral licence records.
                 </p>
               </div>
-              <ul className="mt-5 space-y-2 border-t border-[#E4DDD0] pt-4 text-xs text-[#44403C]">
+              <ul className="mt-5 space-y-2 border-t border-[#EAE4DA] pt-4 text-xs text-[#44403C]">
                 <li className="flex items-start gap-2">
-                  <Clock size={14} className="mt-0.5 shrink-0 text-[#B85D19]" />
+                  <Clock size={14} className="mt-0.5 shrink-0 text-[#78350F]" />
                   <span>Prepare and save draft listings while verification is in review.</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <FileCheck2 size={14} className="mt-0.5 shrink-0 text-[#B85D19]" />
+                  <FileCheck2 size={14} className="mt-0.5 shrink-0 text-[#78350F]" />
                   <span>
-                    If clarification is requested, admin notes appear directly on your
+                    If clarification is needed, admin notes appear directly on your
                     verification card.
                   </span>
                 </li>
@@ -515,11 +373,11 @@ function VerificationPage() {
             </article>
 
             {/* State 3: Verified Counterparty */}
-            <article className="flex flex-col justify-between rounded-2xl border border-moss/35 bg-[#FAF8F5] p-6">
+            <article className="flex flex-col justify-between rounded-2xl border border-[#86EFAC] bg-[#FAF8F5] p-6">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <AccountVerificationStatusPill status="verified" />
-                  <span className="font-mono text-[11px] font-semibold text-moss">
+                  <span className="font-mono text-[11px] font-semibold text-[#14532D]">
                     Step 03
                   </span>
                 </div>
@@ -527,20 +385,20 @@ function VerificationPage() {
                   Verified Counterparty
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
-                  One-time credibility approved. Publish mining opportunities and technical
-                  services directly with a Verified Counterparty badge—zero per-listing wait.
+                  One-time credibility approved. Publish mining opportunities and services
+                  directly with a Verified Counterparty badge—zero per-listing wait.
                 </p>
               </div>
               <ul className="mt-5 space-y-2 border-t border-[#EAE4DA] pt-4 text-xs text-[#44403C]">
                 <li className="flex items-start gap-2">
-                  <BadgeCheck size={14} className="mt-0.5 shrink-0 text-moss" />
+                  <BadgeCheck size={14} className="mt-0.5 shrink-0 text-[#166534]" />
                   <span>
                     <strong className="text-[#1C1917]">Operator Pro:</strong> up to 3 active
                     listings &amp; 25 monthly RFQs.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <BadgeCheck size={14} className="mt-0.5 shrink-0 text-moss" />
+                  <BadgeCheck size={14} className="mt-0.5 shrink-0 text-[#166534]" />
                   <span>
                     <strong className="text-[#1C1917]">Institutional / JV Desk:</strong>{' '}
                     unlimited active listings, unlimited RFQs &amp; NDA data rooms.

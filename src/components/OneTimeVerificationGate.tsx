@@ -78,6 +78,7 @@ export function PaidPublishingUpgradeCard({
       <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
         <div className="max-w-2xl">
           <div className="flex flex-wrap items-center gap-2">
+            <AccountVerificationStatusPill status="unverified" />
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6CEC0] bg-[#F3EFE6] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">
               {isDormant ? 'Subscription Dormant' : 'Explorer · View-Only'}
             </span>
