@@ -13,8 +13,10 @@ import {
   XCircle,
 } from 'lucide-react'
 import {
+  adminOverrideUserPlan,
   adminReviewSubscriptionPayment,
   adminUpdateSubscriptionPlan,
+  getPlanDisplayName,
 } from '../lib/subscriptions'
 import type {
   AccountBillingState,
@@ -57,6 +59,36 @@ export default function AdminSubscriptionsTab({
   const [ledgerSearch, setLedgerSearch] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
   const [notesMap, setNotesMap] = useState<Record<string, string>>({})
+  const [planOverrideMap, setPlanOverrideMap] = useState<
+    Record<string, SubscriptionPlanId>
+  >({})
+
+  const handleManualPlanOverride = async (row: AdminAccountLedgerRow) => {
+    const nextPlanId: SubscriptionPlanId =
+      planOverrideMap[row.user_id] ?? (row.plan_id as SubscriptionPlanId) ?? 'free'
+    setBusyId(`plan:${row.user_id}`)
+    try {
+      const res = await adminOverrideUserPlan({
+        targetUserId: row.user_id,
+        planId: nextPlanId,
+        durationDays: 30,
+      })
+      if (!res.ok) {
+        onFeedback({
+          type: 'error',
+          message: res.error || 'Failed to update member subscription plan.',
+        })
+        return
+      }
+      onFeedback({
+        type: 'success',
+        message: `Updated ${row.email} to ${getPlanDisplayName(nextPlanId)}${nextPlanId === 'free' ? '' : ' (30 days)'}.`,
+      })
+      await onRefresh()
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   // Plan pricing & limits inline editor state
   const [editingPlan, setEditingPlan] = useState<SubscriptionPlanRecord | null>(
@@ -185,21 +217,21 @@ export default function AdminSubscriptionsTab({
         </div>
       )}
 
-      {/* 1. ACCOUNTS LEDGER (Active / Dormant / Free Classification) */}
-      <section className="rounded-2xl border border-ink/12 bg-white/95 p-5 shadow-xs sm:p-6">
-        <div className="flex flex-col justify-between gap-4 border-b border-ink/10 pb-4 lg:flex-row lg:items-center">
+      {/* 1. ACCOUNTS LEDGER (Active / Dormant / Free Classification & Manual Plan Override) */}
+      <section className="rounded-2xl border border-[#E4DDD0] bg-[#FAF8F5] p-5 shadow-2xs sm:p-6">
+        <div className="flex flex-col justify-between gap-4 border-b border-[#EAE4DA] pb-4 lg:flex-row lg:items-center">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <Users size={18} className="text-ochre" />
-              <h2 className="font-display text-2xl font-semibold text-ink">
+              <Users size={18} className="text-[#B85D19]" />
+              <h2 className="font-display text-2xl font-medium text-[#1C1917]">
                 Accounts Billing Ledger
               </h2>
             </div>
-            <p className="mt-0.5 text-xs text-stone">
-              Authoritative classification of every MineConnect member into{' '}
+            <p className="mt-0.5 text-xs text-[#57534E]">
+              Live subscription classification across{' '}
               <strong className="text-moss">Active</strong> (paid &amp; unexpired),{' '}
-              <strong className="text-danger">Dormant</strong> (expired paid plan, reverted to free quotas), and{' '}
-              <strong className="text-ink">Free</strong> (Explorer).
+              <strong className="text-danger">Dormant</strong> (expired paid plan), and{' '}
+              <strong className="text-[#1C1917]">Explorer</strong> (free view-only), with direct plan overrides.
             </p>
           </div>
 
@@ -207,20 +239,20 @@ export default function AdminSubscriptionsTab({
             <div className="relative min-w-0 sm:w-56">
               <Search
                 size={13}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#57534E]"
               />
               <input
                 type="search"
                 value={ledgerSearch}
                 onChange={(e) => setLedgerSearch(e.target.value)}
                 placeholder="Search email or plan..."
-                className="h-9 w-full rounded-lg border border-ink/15 bg-paper pl-8 pr-3 text-xs text-ink outline-none focus:border-ochre"
+                className="h-9 w-full rounded-lg border border-[#DDD4C4] bg-white pl-8 pr-3 text-xs text-[#1C1917] outline-none focus:border-[#B85D19]"
               />
             </div>
             <button
               type="button"
               onClick={() => void onRefresh()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink/15 bg-white px-3 font-mono text-[11px] font-semibold text-ink hover:border-ochre"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#DDD4C4] bg-white px-3 font-mono text-[11px] font-semibold text-[#1C1917] hover:border-[#B85D19] hover:text-[#B85D19]"
             >
               <RefreshCw size={12} /> Refresh
             </button>
@@ -280,12 +312,13 @@ export default function AdminSubscriptionsTab({
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[700px] text-left text-xs">
               <thead>
-                <tr className="border-b border-ink/10 font-mono text-[10px] uppercase tracking-wider text-stone">
+                <tr className="border-b border-[#EAE4DA] font-mono text-[10px] uppercase tracking-wider text-[#57534E]">
                   <th className="py-2.5 pr-4">User Email</th>
                   <th className="py-2.5 pr-4">Status</th>
                   <th className="py-2.5 pr-4">Active / Last Plan</th>
                   <th className="py-2.5 pr-4">Payment Method</th>
-                  <th className="py-2.5">Expiry Timestamp</th>
+                  <th className="py-2.5 pr-4">Expiry</th>
+                  <th className="py-2.5">Plan Override</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink/8">
@@ -322,22 +355,52 @@ export default function AdminSubscriptionsTab({
                       </span>
                     </td>
                     <td className="py-3 pr-4 font-mono">
-                      <div className="font-semibold text-ink">
-                        {row.plan_name}
+                      <div className="font-semibold text-[#1C1917]">
+                        {getPlanDisplayName(row.plan_id as SubscriptionPlanId)}
                       </div>
                       {row.payment_reference && (
-                        <div className="text-[10px] text-stone">
+                        <div className="text-[10px] text-[#57534E]">
                           Ref: {row.payment_reference}
                         </div>
                       )}
                     </td>
-                    <td className="py-3 pr-4 font-mono text-[11px] text-ink-3">
-                      {row.payment_method || 'Free Tier'}
+                    <td className="py-3 pr-4 font-mono text-[11px] text-[#57534E]">
+                      {row.payment_method || 'Explorer'}
                     </td>
-                    <td className="py-3 font-mono text-[11px] text-ink tabular-nums">
+                    <td className="py-3 pr-4 font-mono text-[11px] text-[#1C1917] tabular-nums">
                       {row.expires_at && row.account_state !== 'free'
-                        ? new Date(row.expires_at).toLocaleString()
+                        ? new Date(row.expires_at).toLocaleDateString()
                         : '—'}
+                    </td>
+                    <td className="py-3">
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          aria-label={`Override plan for ${row.email}`}
+                          value={
+                            planOverrideMap[row.user_id] ??
+                            ((row.plan_id as SubscriptionPlanId) || 'free')
+                          }
+                          onChange={(e) =>
+                            setPlanOverrideMap((prev) => ({
+                              ...prev,
+                              [row.user_id]: e.target.value as SubscriptionPlanId,
+                            }))
+                          }
+                          className="h-8 rounded-lg border border-[#DDD4C4] bg-white px-2 text-[11px] text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
+                        >
+                          <option value="free">Explorer</option>
+                          <option value="pro">Operator Pro</option>
+                          <option value="enterprise">Institutional / JV Desk</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={busyId === `plan:${row.user_id}`}
+                          onClick={() => void handleManualPlanOverride(row)}
+                          className="h-8 rounded-lg bg-[#B85D19] px-2.5 font-mono text-[10.5px] font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12] disabled:opacity-50"
+                        >
+                          {busyId === `plan:${row.user_id}` ? '...' : 'Apply'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -420,10 +483,10 @@ export default function AdminSubscriptionsTab({
       )}
 
       {/* 3. Plan Pricing & Entitlement Limits Governance */}
-      <section className="rounded-2xl border border-ink/12 bg-white/90 p-5 sm:p-6">
-        <div className="flex items-center gap-2 border-b border-ink/10 pb-3">
-          <SlidersHorizontal size={17} className="text-ochre" />
-          <h2 className="font-display text-xl font-semibold text-ink">
+      <section className="rounded-2xl border border-[#E4DDD0] bg-[#FAF8F5] p-5 sm:p-6">
+        <div className="flex items-center gap-2 border-b border-[#EAE4DA] pb-3">
+          <SlidersHorizontal size={17} className="text-[#B85D19]" />
+          <h2 className="font-display text-xl font-medium text-[#1C1917]">
             Subscription Plans &amp; Limits
           </h2>
         </div>
@@ -518,18 +581,15 @@ export default function AdminSubscriptionsTab({
               className="rounded-xl border border-ink/12 bg-paper/60 p-4"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-display text-lg font-semibold text-ink">
-                  {p.name}
-                </span>
-                <span className="rounded bg-ink px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-gold">
-                  {p.id}
+                <span className="font-display text-lg font-medium text-[#1C1917]">
+                  {getPlanDisplayName(p.id as SubscriptionPlanId)}
                 </span>
               </div>
-              <div className="mt-2 space-y-1 font-mono text-xs text-stone tabular-nums">
+              <div className="mt-2 space-y-1 font-mono text-xs text-[#57534E] tabular-nums">
                 <div>
                   Price:{' '}
-                  <strong className="text-ink">
-                    TSh {Number(p.price_tzs).toLocaleString('en-US')} / US$
+                  <strong className="text-[#1C1917]">
+                    TSh {Number(p.price_tzs).toLocaleString('en-US')} / USD{' '}
                     {Number(p.price_usd).toLocaleString('en-US')}
                   </strong>
                 </div>

@@ -9,8 +9,8 @@ import {
   ChevronUp,
   Clock,
   Coins,
-  Compass,
   CreditCard,
+  Crosshair,
   ExternalLink,
   Eye,
   EyeOff,
@@ -25,7 +25,6 @@ import {
   Trash2,
   UserCheck,
   Users,
-  Wrench,
   XCircle,
 } from 'lucide-react'
 import {
@@ -42,7 +41,8 @@ import {
   fetchVerificationSubmissionPreview,
   useAuthState,
 } from '../lib/supabaseAuth'
-import { useLocalization } from '../context/LocalizationContext'
+import { useI18n } from '../i18n'
+import { useCurrency } from '../lib/currency'
 import CurrencySwitcher from '../components/CurrencySwitcher'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import PriceDisplay from '../components/PriceDisplay'
@@ -68,6 +68,7 @@ import AdminSubscriptionsTab, {
 import { fetchAdminBillingData } from '../lib/subscriptions'
 import { useMarketPrices } from '../context/MarketDataContext'
 import { formatOpportunityCategory } from '../lib/opportunityCategories'
+import { parseAndValidateTanzaniaCoordinates } from '../lib/tanzaniaCoordinates'
 import { mergeRecordsById } from '../lib/mergeRecords'
 import {
   adminSyncLiveMarketBenchmarks,
@@ -192,6 +193,23 @@ function auditBadgeClasses(action: string): string {
   return 'border-gold/50 bg-gold/20 text-ochre'
 }
 
+/**
+ * Isolated memoized FX telemetry pill so live FX ticks never re-render
+ * the Admin Dashboard tabs, filters, drawers, or reviewer text inputs.
+ */
+const AdminLiveFxPill = memo(function AdminLiveFxPill({
+  dbLatencyMs,
+}: {
+  dbLatencyMs: number
+}) {
+  const { currency, rateForSelected } = useCurrency()
+  return (
+    <span className="inline-flex min-h-[26px] shrink-0 items-center gap-1.5 rounded-full bg-paper/10 px-3 py-1 font-mono text-[11px] text-paper/80 tabular-nums">
+      DB Latency: {dbLatencyMs}ms · {currency} ({rateForSelected.toFixed(2)})
+    </span>
+  )
+})
+
 export function MasterAdminDashboard({
   initialSection = 'overview',
 }: {
@@ -205,7 +223,12 @@ export function MasterAdminDashboard({
     profileLoading,
     profileError,
   } = useAuthState()
-  const { currency, language, currencyMeta, rateForSelected, ui } = useLocalization()
+  const { lang: language } = useI18n()
+  const ui = useCallback(
+    (en: string, sw: string, es: string) =>
+      language === 'sw' ? sw : language === 'es' ? es : en,
+    [language],
+  )
 
   const [authorized, setAuthorized] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
@@ -218,6 +241,7 @@ export function MasterAdminDashboard({
   const [activeTab, setActiveTab] = useState<
     | 'overview'
     | 'account_verification'
+    | 'listings_reports'
     | 'users'
     | 'services'
     | 'opportunities'
@@ -227,8 +251,11 @@ export function MasterAdminDashboard({
     | 'minerals'
   >(() => mapInitialTab(initialSection))
   const [accountQueueFilter, setAccountQueueFilter] = useState<
-    'pending_review' | 'verified' | 'rejected' | 'ALL'
-  >('pending_review')
+    'paid_pending' | 'pending_review' | 'verified' | 'rejected' | 'ALL'
+  >('paid_pending')
+  const [oversightSearch, setOversightSearch] = useState('')
+  const [oversightKind, setOversightKind] = useState<'ALL' | 'OPPORTUNITY' | 'SERVICE'>('ALL')
+  const [oversightState, setOversightState] = useState<'ALL' | 'active' | 'suspended'>('ALL')
 
   const [users, setUsers] = useState<UserProfile[]>([])
   const [verificationSubmissions, setVerificationSubmissions] = useState<
@@ -921,30 +948,27 @@ export function MasterAdminDashboard({
       icon: UserCheck,
       badge: kpis.pendingVerifications,
     },
-    { id: 'users' as const, label: 'Users & Verification', icon: Users, badge: 0 },
-    { id: 'services' as const, label: 'Services Moderation', icon: Wrench, badge: kpis.pendingServices },
     {
-      id: 'opportunities' as const,
-      label: 'Opportunities & Projects',
-      icon: Compass,
-      badge: kpis.pendingOpportunities + kpis.pendingProjects,
+      id: 'listings_reports' as const,
+      label: 'Listings & Reports',
+      icon: ShieldAlert,
+      badge: openComplaintsCount,
     },
-    { id: 'quotes_audit' as const, label: 'Quotes & Audit Trail', icon: Activity, badge: kpis.pendingQuotes },
+    { id: 'users' as const, label: 'Users & Directory', icon: Users, badge: 0 },
     {
       id: 'billing' as const,
       label: 'Subscriptions & Billing',
       icon: CreditCard,
       badge: billingPayments.filter((p) => p.status === 'pending_verification').length,
     },
-    { id: 'complaints' as const, label: 'Complaints & Compliance', icon: ShieldAlert, badge: openComplaintsCount },
+    { id: 'quotes_audit' as const, label: 'Quotes & Audit Trail', icon: Activity, badge: kpis.pendingQuotes },
     { id: 'minerals' as const, label: 'Mineral Prices', icon: Coins, badge: 0 },
   ]
 
   return (
     <div
-      data-currency={currency}
       data-language={language}
-      className="min-h-[100dvh] overflow-x-hidden bg-paper pb-24 pt-28 text-ink"
+      className="min-h-[100dvh] overflow-x-hidden bg-[#F3EFE6] pb-24 pt-28 text-[#1C1917]"
     >
       <div className="mx-auto w-full max-w-[1920px] space-y-6 px-4 sm:px-6 lg:px-8 xl:px-10">
         {/* Executive Command Header (Fixed Min-Heights & Tabular-Nums for Zero CLS) */}
@@ -954,21 +978,19 @@ export function MasterAdminDashboard({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex min-h-[26px] shrink-0 items-center gap-1.5 rounded-full bg-moss/30 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-gold">
                   <ShieldCheck size={14} className="shrink-0" />
-                  Zero-Trust Admin Command Center
+                  Verify-Once Governance Console
                 </span>
-                <span className="inline-flex min-h-[26px] shrink-0 items-center gap-1.5 rounded-full bg-paper/10 px-3 py-1 font-mono text-[11px] text-paper/80 tabular-nums">
-                  DB Latency: {dbLatencyMs}ms · {currencyMeta.flag} {currency} ({rateForSelected.toFixed(2)})
-                </span>
+                <AdminLiveFxPill dbLatencyMs={dbLatencyMs} />
               </div>
               <h1 className="mt-3 font-display text-3xl font-semibold">
                 {ui(
-                  'MineConnect Platform Governance & Moderation',
+                  'MineConnect Platform Governance & Oversight',
                   'Kituo cha Udhibiti na Uhakiki cha MineConnect',
-                  'Centro de Gobernanza y Moderación MineConnect'
+                  'Centro de Gobernanza y Supervisión MineConnect'
                 )}
               </h1>
               <p className="mt-1 text-sm text-paper/75">
-                Signed in as <span className="font-mono text-gold">{session.user.email}</span> · Full real-time oversight over L0–L4 verification, marketplace approvals, quotes, and immutable audit logs.
+                Signed in as <span className="font-mono text-gold">{session.user.email}</span> · One-time account verification, post-publication listing safety, subscription plans, and audit logs.
               </p>
             </div>
 
@@ -1136,20 +1158,35 @@ export function MasterAdminDashboard({
 
         {/* TAB: ONE-TIME ACCOUNT VERIFICATION ASSESSMENT QUEUE */}
         {activeTab === 'account_verification' && (() => {
-          const planByUserId = new Map<string, string>()
+          const planByUserId = new Map<string, { label: string; isPaid: boolean }>()
           for (const sub of billingSubs) {
-            planByUserId.set(
-              sub.user_id,
-              sub.plan_id === 'enterprise'
-                ? 'Institutional / JV Desk'
-                : sub.plan_id === 'pro'
-                  ? 'Operator Pro'
-                  : 'Explorer',
-            )
+            const isPaid =
+              sub.status === 'active' &&
+              (sub.plan_id === 'pro' || sub.plan_id === 'enterprise')
+            planByUserId.set(sub.user_id, {
+              label:
+                sub.plan_id === 'enterprise'
+                  ? 'Institutional / JV Desk'
+                  : sub.plan_id === 'pro'
+                    ? 'Operator Pro'
+                    : 'Explorer',
+              isPaid,
+            })
           }
           for (const row of billingLedger) {
-            if (row.plan_name && !planByUserId.has(row.user_id)) {
-              planByUserId.set(row.user_id, row.plan_name)
+            if (!planByUserId.has(row.user_id)) {
+              const isPaid =
+                row.account_state === 'active' &&
+                (row.plan_id === 'pro' || row.plan_id === 'enterprise')
+              planByUserId.set(row.user_id, {
+                label:
+                  row.plan_id === 'enterprise'
+                    ? 'Institutional / JV Desk'
+                    : row.plan_id === 'pro'
+                      ? 'Operator Pro'
+                      : 'Explorer',
+                isPaid,
+              })
             }
           }
 
@@ -1159,7 +1196,11 @@ export function MasterAdminDashboard({
               u.verification_level,
               u.role === 'admin',
             )
+            const planInfo = planByUserId.get(u.id) ?? { label: 'Explorer', isPaid: false }
             const hasSub = latestSubmissionByUser.has(u.id)
+            if (accountQueueFilter === 'paid_pending') {
+              return normStatus === 'pending_review' && planInfo.isPaid
+            }
             if (accountQueueFilter === 'ALL') return hasSub || normStatus !== 'unverified'
             return normStatus === accountQueueFilter
           })
@@ -1175,7 +1216,7 @@ export function MasterAdminDashboard({
                     Account Verification Queue ({queueApplicants.length})
                   </h2>
                   <p className="mt-1 text-xs text-[#57534E]">
-                    Review paid applicants&apos; one-time credibility submissions, inspect uploaded ID/BRELA/licence documents, and approve verified counterparty publishing.
+                    Prioritizes paid subscribers (Operator Pro &amp; Institutional / JV Desk) awaiting one-time credibility verification to unlock immediate publishing.
                   </p>
                 </div>
 
@@ -1186,8 +1227,9 @@ export function MasterAdminDashboard({
                 >
                   {(
                     [
-                      ['pending_review', 'Pending Review'],
-                      ['verified', 'Verified'],
+                      ['paid_pending', 'Paid Pending Review'],
+                      ['pending_review', 'All Pending'],
+                      ['verified', 'Verified Counterparties'],
                       ['rejected', 'Clarification Requested'],
                       ['ALL', 'All Applicants'],
                     ] as const
@@ -1219,7 +1261,7 @@ export function MasterAdminDashboard({
                     No accounts in this verification view
                   </p>
                   <p className="mt-1 text-xs text-[#57534E]">
-                    Switch filters above to inspect verified counterparties or prior submissions.
+                    Switch filters above to inspect all pending requests, verified counterparties, or prior submissions.
                   </p>
                 </div>
               ) : (
@@ -1246,7 +1288,7 @@ export function MasterAdminDashboard({
                       : ''
                     const applicantProfile =
                       APPLICANT_VERIFICATION_PROFILES[inferredApplicantType]
-                    const activePlanLabel = planByUserId.get(u.id) || 'Explorer'
+                    const activePlanLabel = planByUserId.get(u.id)?.label || 'Explorer'
                     const currentLevel = normalizeVerificationLevel(
                       u.verification_level,
                       u.verification_status,
@@ -1386,7 +1428,7 @@ export function MasterAdminDashboard({
                             <div className="grid grid-cols-1 gap-2">
                               <label className="block">
                                 <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
-                                  Assigned Verification Tier
+                                  Verification Level (L1–L4)
                                 </span>
                                 <select
                                   value={draftLevel}
@@ -1454,6 +1496,417 @@ export function MasterAdminDashboard({
                 </div>
               )}
             </section>
+          )
+        })()}
+
+        {/* TAB: POST-PUBLICATION LISTINGS & REPORTS OVERSIGHT */}
+        {activeTab === 'listings_reports' && (() => {
+          const planMetaByUser = new Map<
+            string,
+            { planName: string; maxListings: number }
+          >()
+          for (const sub of billingSubs) {
+            const isPaid =
+              sub.status === 'active' &&
+              (sub.plan_id === 'pro' || sub.plan_id === 'enterprise')
+            planMetaByUser.set(sub.user_id, {
+              planName:
+                isPaid && sub.plan_id === 'enterprise'
+                  ? 'Institutional / JV Desk'
+                  : isPaid && sub.plan_id === 'pro'
+                    ? 'Operator Pro'
+                    : 'Explorer',
+              maxListings:
+                isPaid && sub.plan_id === 'enterprise'
+                  ? -1
+                  : isPaid && sub.plan_id === 'pro'
+                    ? 3
+                    : 0,
+            })
+          }
+          for (const row of billingLedger) {
+            if (!planMetaByUser.has(row.user_id)) {
+              const isPaid =
+                row.account_state === 'active' &&
+                (row.plan_id === 'pro' || row.plan_id === 'enterprise')
+              planMetaByUser.set(row.user_id, {
+                planName:
+                  isPaid && row.plan_id === 'enterprise'
+                    ? 'Institutional / JV Desk'
+                    : isPaid && row.plan_id === 'pro'
+                      ? 'Operator Pro'
+                      : 'Explorer',
+                maxListings:
+                  isPaid && row.plan_id === 'enterprise'
+                    ? -1
+                    : isPaid && row.plan_id === 'pro'
+                      ? 3
+                      : 0,
+              })
+            }
+          }
+
+          const activeCountByUser = new Map<string, number>()
+          for (const o of opportunities) {
+            if (normalizeDisplayStatus(o.status, o.approved) === 'approved') {
+              activeCountByUser.set(o.user_id, (activeCountByUser.get(o.user_id) ?? 0) + 1)
+            }
+          }
+          for (const s of services) {
+            if (normalizeDisplayStatus(s.status, s.approved) === 'approved') {
+              activeCountByUser.set(s.user_id, (activeCountByUser.get(s.user_id) ?? 0) + 1)
+            }
+          }
+
+          type OversightItem = {
+            id: string
+            kind: 'OPPORTUNITY' | 'SERVICE'
+            userId: string
+            title: string
+            issuer: string
+            categoryLabel: string
+            referenceCode: string
+            locationLabel: string
+            gisPrecision: 'Exact GPS' | 'District-level'
+            isSuspended: boolean
+            createdAt: string
+          }
+
+          const allItems: OversightItem[] = [
+            ...opportunities.map((o) => {
+              const details =
+                o.structured_details && typeof o.structured_details === 'object'
+                  ? (o.structured_details as Record<string, unknown>)
+                  : null
+              const hasNumericGps =
+                typeof details?.latitude === 'number' &&
+                typeof details?.longitude === 'number'
+              const hasParsedGps =
+                typeof details?.coordinates === 'string' &&
+                parseAndValidateTanzaniaCoordinates(details.coordinates).ok
+              const norm = normalizeDisplayStatus(o.status, o.approved)
+              return {
+                id: o.id,
+                kind: 'OPPORTUNITY' as const,
+                userId: o.user_id,
+                title: o.title,
+                issuer: o.organization,
+                categoryLabel: formatOpportunityCategory(o),
+                referenceCode: o.reference_code,
+                locationLabel: o.location,
+                gisPrecision:
+                  hasNumericGps || hasParsedGps
+                    ? ('Exact GPS' as const)
+                    : ('District-level' as const),
+                isSuspended: norm === 'hidden' || norm === 'rejected',
+                createdAt: o.created_at,
+              }
+            }),
+            ...services.map((s) => {
+              const norm = normalizeDisplayStatus(s.status, s.approved)
+              return {
+                id: s.id,
+                kind: 'SERVICE' as const,
+                userId: s.user_id,
+                title: s.service_name,
+                issuer: s.provider_organization,
+                categoryLabel: formatServiceCategory(s),
+                referenceCode: s.reference_code,
+                locationLabel: s.regional_coverage,
+                gisPrecision: 'District-level' as const,
+                isSuspended: norm === 'hidden' || norm === 'rejected',
+                createdAt: s.created_at,
+              }
+            }),
+          ].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+
+          const q = oversightSearch.trim().toLowerCase()
+          const filteredOversight = allItems.filter((item) => {
+            if (oversightKind !== 'ALL' && item.kind !== oversightKind) return false
+            if (oversightState === 'active' && item.isSuspended) return false
+            if (oversightState === 'suspended' && !item.isSuspended) return false
+            if (!q) return true
+            const owner = profileMap.get(item.userId)
+            return (
+              item.title.toLowerCase().includes(q) ||
+              item.issuer.toLowerCase().includes(q) ||
+              item.categoryLabel.toLowerCase().includes(q) ||
+              item.locationLabel.toLowerCase().includes(q) ||
+              item.referenceCode.toLowerCase().includes(q) ||
+              (owner?.email || '').toLowerCase().includes(q)
+            )
+          })
+
+          return (
+            <div className="space-y-6">
+              {/* Post-Publication Live Listings Oversight */}
+              <section className="space-y-5 rounded-2xl border border-[#E4DDD0] bg-[#FAF8F5] p-6">
+                <div className="flex flex-col justify-between gap-4 border-b border-[#EAE4DA] pb-4 lg:flex-row lg:items-end">
+                  <div>
+                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#B85D19]">
+                      Post-Publication Governance &amp; Safety
+                    </span>
+                    <h2 className="mt-1 font-display text-2xl font-medium text-[#1C1917] tabular-nums">
+                      Live Listings Oversight ({filteredOversight.length})
+                    </h2>
+                    <p className="mt-1 text-xs text-[#57534E]">
+                      Verified paid members publish directly without per-listing gates. Monitor active quotas, GIS placement accuracy, and suspend listings or revoke verification immediately when needed.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative w-full sm:w-56">
+                      <Search
+                        size={14}
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#57534E]"
+                      />
+                      <input
+                        type="search"
+                        value={oversightSearch}
+                        onChange={(e) => setOversightSearch(e.target.value)}
+                        placeholder="Search title, issuer, ref, region..."
+                        className="h-9 w-full rounded-lg border border-[#DDD4C4] bg-white pl-8 pr-3 text-xs text-[#1C1917] outline-none focus:border-[#B85D19]"
+                      />
+                    </div>
+                    <select
+                      aria-label="Filter oversight by listing type"
+                      value={oversightKind}
+                      onChange={(e) =>
+                        setOversightKind(e.target.value as 'ALL' | 'OPPORTUNITY' | 'SERVICE')
+                      }
+                      className="h-9 rounded-lg border border-[#DDD4C4] bg-white px-2.5 text-xs text-[#1C1917]"
+                    >
+                      <option value="ALL">Opportunities &amp; Services</option>
+                      <option value="OPPORTUNITY">Opportunities Only</option>
+                      <option value="SERVICE">Services Only</option>
+                    </select>
+                    <select
+                      aria-label="Filter oversight by listing state"
+                      value={oversightState}
+                      onChange={(e) =>
+                        setOversightState(e.target.value as 'ALL' | 'active' | 'suspended')
+                      }
+                      className="h-9 rounded-lg border border-[#DDD4C4] bg-white px-2.5 text-xs text-[#1C1917]"
+                    >
+                      <option value="ALL">All States</option>
+                      <option value="active">Live / Active</option>
+                      <option value="suspended">Suspended</option>
+                    </select>
+                  </div>
+                </div>
+
+                {filteredOversight.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-[#57534E]">
+                    No published opportunities or services match this filter.
+                  </p>
+                ) : (
+                  <div className="space-y-3.5">
+                    {filteredOversight.map((item) => {
+                      const owner = profileMap.get(item.userId)
+                      const issuerStatus = normalizeAccountVerificationStatus(
+                        owner?.verification_status,
+                        owner?.verification_level,
+                        owner?.role === 'admin',
+                      )
+                      const planMeta = planMetaByUser.get(item.userId) ?? {
+                        planName: 'Explorer',
+                        maxListings: 0,
+                      }
+                      const usedCount = activeCountByUser.get(item.userId) ?? 0
+                      const quotaLabel =
+                        planMeta.maxListings < 0
+                          ? `${planMeta.planName} · ${usedCount} / Unlimited`
+                          : `${planMeta.planName} · ${usedCount} / ${planMeta.maxListings} active`
+
+                      return (
+                        <article
+                          key={`${item.kind}-${item.id}`}
+                          className="rounded-xl border border-[#DDD4C4] bg-white p-5 shadow-2xs"
+                        >
+                          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+                            <div className="min-w-0 flex-1 space-y-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                                    item.isSuspended
+                                      ? 'border-danger/35 bg-danger/10 text-danger'
+                                      : 'border-moss/35 bg-moss-light text-moss'
+                                  }`}
+                                >
+                                  {item.isSuspended ? 'Suspended' : 'Live'}
+                                </span>
+                                <span className="rounded bg-[#1C1917] px-2 py-0.5 font-mono text-[10px] font-semibold text-gold">
+                                  {item.kind} · {item.referenceCode}
+                                </span>
+                                <span className="font-mono text-[11px] font-semibold text-[#B85D19]">
+                                  {item.categoryLabel}
+                                </span>
+                                <AccountVerificationStatusPill status={issuerStatus} />
+                              </div>
+
+                              <h3 className="font-display text-lg font-medium text-[#1C1917]">
+                                {item.title}
+                              </h3>
+
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#57534E] tabular-nums">
+                                <span>
+                                  Issuer: <strong className="text-[#1C1917]">{item.issuer}</strong>
+                                  {owner?.email ? ` (${owner.email})` : ''}
+                                </span>
+                                <span>· {quotaLabel}</span>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                <span className="inline-flex items-center gap-1 rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10.5px] text-[#1C1917]">
+                                  {item.locationLabel}
+                                </span>
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold ${
+                                    item.gisPrecision === 'Exact GPS'
+                                      ? 'border-moss/35 bg-moss-light text-moss'
+                                      : 'border-[#B85D19]/30 bg-[#FBF7F0] text-[#B85D19]'
+                                  }`}
+                                >
+                                  <Crosshair size={11} />
+                                  {item.gisPrecision}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+                              <button
+                                type="button"
+                                disabled={busyId === item.id}
+                                onClick={() =>
+                                  void handleModerate({
+                                    id: item.id,
+                                    type: item.kind,
+                                    action: item.isSuspended ? 'APPROVE' : 'HIDE',
+                                    title: item.title,
+                                  })
+                                }
+                                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
+                                  item.isSuspended
+                                    ? 'border-moss/40 bg-moss text-[#FAF8F5] hover:opacity-90'
+                                    : 'border-[#1C1917]/25 bg-[#FAF8F5] text-[#1C1917] hover:border-[#B85D19] hover:text-[#B85D19]'
+                                }`}
+                              >
+                                {item.isSuspended ? (
+                                  <>
+                                    <Eye size={13} /> Unsuspend Listing
+                                  </>
+                                ) : (
+                                  <>
+                                    <EyeOff size={13} /> Suspend Listing
+                                  </>
+                                )}
+                              </button>
+
+                              {owner && issuerStatus === 'verified' && owner.role !== 'admin' && (
+                                <button
+                                  type="button"
+                                  disabled={busyId === owner.id}
+                                  onClick={() => void handleVerifyUser(owner, 'REVOKE')}
+                                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-danger/35 bg-danger/10 px-3.5 py-1.5 text-xs font-semibold text-danger transition hover:bg-danger/20 disabled:opacity-50"
+                                >
+                                  <ShieldOff size={13} /> Revoke Verification
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
+
+              {/* User-Submitted Reports & Flagged Listings */}
+              <section className="space-y-4 rounded-2xl border border-[#E4DDD0] bg-[#FAF8F5] p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAE4DA] pb-4">
+                  <div>
+                    <h2 className="font-display text-2xl font-medium text-[#1C1917] tabular-nums">
+                      User-Submitted Reports ({filteredComplaints.length})
+                    </h2>
+                    <p className="mt-0.5 text-xs text-[#57534E]">
+                      Flagged listings, misrepresented credentials, and compliance escalations.
+                    </p>
+                  </div>
+                  <select
+                    aria-label="Filter compliance reports by status"
+                    value={complaintStatusFilter}
+                    onChange={(e) =>
+                      setComplaintStatusFilter(
+                        e.target.value as 'ALL' | ComplianceComplaintStatus,
+                      )
+                    }
+                    className="h-9 rounded-lg border border-[#DDD4C4] bg-white px-2.5 text-xs text-[#1C1917]"
+                  >
+                    <option value="ALL">All Reports</option>
+                    <option value="open">Open</option>
+                    <option value="investigating">Investigating</option>
+                    <option value="resolved">Resolved</option>
+                    <option value="dismissed">Dismissed</option>
+                  </select>
+                </div>
+
+                {filteredComplaints.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-[#57534E]">
+                    No user-submitted reports match this filter.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {filteredComplaints.map((c) => (
+                      <article
+                        key={c.id}
+                        className="rounded-xl border border-[#DDD4C4] bg-white p-4"
+                      >
+                        <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-start">
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {c.reference_code && (
+                                <span className="rounded bg-[#1C1917] px-2 py-0.5 font-mono text-[10px] font-semibold text-gold">
+                                  {c.reference_code}
+                                </span>
+                              )}
+                              <span className="rounded-full border border-[#B85D19]/30 bg-[#FBF7F0] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#B85D19]">
+                                {c.status}
+                              </span>
+                            </div>
+                            <h3 className="font-display text-base font-medium text-[#1C1917]">
+                              {c.category}
+                            </h3>
+                            <p className="text-xs leading-relaxed text-[#44403C]">
+                              {c.description}
+                            </p>
+                            <p className="font-mono text-[10.5px] text-[#57534E]">
+                              Reporter: {c.reporter_email} ·{' '}
+                              {new Date(c.created_at).toLocaleDateString()}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 lg:shrink-0">
+                            {(['investigating', 'resolved', 'dismissed'] as const).map(
+                              (nextSt) => (
+                                <button
+                                  key={nextSt}
+                                  type="button"
+                                  disabled={busyId === c.id || c.status === nextSt}
+                                  onClick={() => void handleUpdateComplaint(c, nextSt)}
+                                  className="rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-2.5 py-1.5 font-mono text-[10.5px] font-semibold capitalize text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] disabled:opacity-45"
+                                >
+                                  {nextSt}
+                                </button>
+                              ),
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
           )
         })()}
 

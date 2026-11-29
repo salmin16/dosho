@@ -123,6 +123,13 @@ export function normalizePlanId(input?: string | null): SubscriptionPlanId {
   return 'free';
 }
 
+export function getPlanDisplayName(planId: SubscriptionPlanId | string | null | undefined): string {
+  const norm = normalizePlanId(planId);
+  if (norm === 'enterprise') return 'Institutional / JV Desk';
+  if (norm === 'pro') return 'Operator Pro';
+  return 'Explorer';
+}
+
 export function getPlanHeaderLabel(planId: SubscriptionPlanId): string {
   if (planId === 'enterprise') return 'Institutional';
   if (planId === 'pro') return 'Operator Pro';
@@ -1465,6 +1472,45 @@ export async function adminReviewSubscriptionPayment(params: {
 /**
  * Admin Action: Edit Subscription Plan Pricing & Entitlement Limits
  */
+export async function adminOverrideUserPlan(params: {
+  targetUserId: string;
+  planId: SubscriptionPlanId;
+  durationDays?: number;
+}): Promise<{ ok: boolean; error?: string }> {
+  const session = await waitForAuthReady();
+  if (!session) return { ok: false, error: 'Authentication required.' };
+  const supabase = getSupabaseClient();
+  if (!supabase) return { ok: false, error: 'Supabase not configured.' };
+
+  const now = new Date();
+  const days = Math.max(1, params.durationDays ?? 30);
+  const expiresAt =
+    params.planId === 'free'
+      ? now.toISOString()
+      : new Date(now.getTime() + days * 86_400_000).toISOString();
+  const tierName = getPlanDisplayName(params.planId);
+
+  const { error } = await supabase.from('user_subscriptions').upsert(
+    {
+      user_id: params.targetUserId,
+      plan_id: params.planId,
+      tier_name: tierName,
+      status: 'active',
+      billing_cycle: 'monthly',
+      starts_at: now.toISOString(),
+      expires_at: expiresAt,
+      updated_at: now.toISOString(),
+    } as never,
+    { onConflict: 'user_id' },
+  );
+
+  if (error) return { ok: false, error: error.message };
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(SUBSCRIPTION_UPDATED_EVENT));
+  }
+  return { ok: true };
+}
+
 export async function adminUpdateSubscriptionPlan(
   planId: SubscriptionPlanId,
   updates: Partial<

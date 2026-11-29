@@ -67,8 +67,8 @@ export const APPLICANT_VERIFICATION_PROFILES: Record<
   },
   company: {
     id: 'company',
-    label: 'Company / Organization',
-    shortLabel: 'Company',
+    label: 'Company / Service Provider / Association',
+    shortLabel: 'Company / Provider',
     subtitle:
       'Registered drilling contractors, assay laboratories, equipment suppliers, advisory firms, or procurement entities.',
     entityFieldLabel: 'Registered Company / Organization Name *',
