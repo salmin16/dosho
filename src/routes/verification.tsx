@@ -125,6 +125,7 @@ function VerificationPage() {
   const submittedApplicantLabel = latestSubmission
     ? APPLICANT_VERIFICATION_PROFILES[latestSubmission.applicant_type].label
     : null
+  const isVerifiedUser = Boolean(session && gate.verification_status === 'verified')
 
   return (
     <div className="min-h-[100dvh] bg-[#F3EFE6] pt-[72px] text-[#1C1917]">
@@ -288,130 +289,132 @@ function VerificationPage() {
         )}
       </section>
 
-      {/* 3-Column Custom Account Standing Model */}
-      <section className="border-t border-[#E4DDD0] bg-[#F3EFE6]">
-        <div className="mx-auto w-full max-w-[1920px] px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
-          <div className="max-w-2xl">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
-              Account Standing Lifecycle
-            </p>
-            <h2 className="mt-2 font-display text-3xl font-light text-[#1C1917] sm:text-4xl">
-              Three clear standing states—no tiered bureaucracy
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
-              Standing is governed by two transparent signals: your active subscription tier (
-              <strong className="text-[#1C1917]">Explorer</strong>,{' '}
-              <strong className="text-[#1C1917]">Operator Pro</strong>, or{' '}
-              <strong className="text-[#1C1917]">Institutional / JV Desk</strong>) and your
-              one-time account verification status.
-            </p>
+      {/* 3-Column Custom Account Standing Model (hidden for verified accounts) */}
+      {!isVerifiedUser && (
+        <section className="border-t border-[#E4DDD0] bg-[#F3EFE6]">
+          <div className="mx-auto w-full max-w-[1920px] px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
+            <div className="max-w-2xl">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
+                Account Standing Lifecycle
+              </p>
+              <h2 className="mt-2 font-display text-3xl font-light text-[#1C1917] sm:text-4xl">
+                Three clear standing states—no tiered bureaucracy
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
+                Standing is governed by two transparent signals: your active subscription tier (
+                <strong className="text-[#1C1917]">Explorer</strong>,{' '}
+                <strong className="text-[#1C1917]">Operator Pro</strong>, or{' '}
+                <strong className="text-[#1C1917]">Institutional / JV Desk</strong>) and your
+                one-time account verification status.
+              </p>
+            </div>
+
+            <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-3">
+              {/* State 1: Unverified Account */}
+              <article className="flex flex-col justify-between rounded-2xl border border-[#EF4444]/40 bg-[#FAF8F5] p-6">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <AccountVerificationStatusPill status="unverified" />
+                    <span className="font-mono text-[11px] font-semibold text-[#7F1D1D]">
+                      Step 01
+                    </span>
+                  </div>
+                  <h3 className="mt-4 font-display text-2xl font-medium text-[#1C1917]">
+                    Unverified Account
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
+                    Default standing for new or view-only Explorer accounts. Browse live mineral
+                    benchmarks, inspect the regional GIS map, and review public listings.
+                  </p>
+                </div>
+                <ul className="mt-5 space-y-2 border-t border-[#EAE4DA] pt-4 text-xs text-[#44403C]">
+                  <li className="flex items-start gap-2">
+                    <Check size={14} className="mt-0.5 shrink-0 text-[#7F1D1D]" />
+                    <span>Explorer accounts remain view-only (0 active listings).</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check size={14} className="mt-0.5 shrink-0 text-[#7F1D1D]" />
+                    <span>
+                      Upgrade to Operator Pro or Institutional / JV Desk to unlock one-time
+                      verification.
+                    </span>
+                  </li>
+                </ul>
+              </article>
+
+              {/* State 2: Verification Under Review */}
+              <article className="flex flex-col justify-between rounded-2xl border border-[#F59E0B]/55 bg-[#FAF8F5] p-6">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <AccountVerificationStatusPill status="pending_review" />
+                    <span className="font-mono text-[11px] font-semibold text-[#78350F]">
+                      Step 02
+                    </span>
+                  </div>
+                  <h3 className="mt-4 font-display text-2xl font-medium text-[#1C1917]">
+                    Verification Under Review
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
+                    Paid subscribers submit role-specific credibility documents once. Our Admin
+                    Assessment Queue verifies identity, registration, or mineral licence records.
+                  </p>
+                </div>
+                <ul className="mt-5 space-y-2 border-t border-[#EAE4DA] pt-4 text-xs text-[#44403C]">
+                  <li className="flex items-start gap-2">
+                    <Clock size={14} className="mt-0.5 shrink-0 text-[#78350F]" />
+                    <span>Prepare and save draft listings while verification is in review.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <FileCheck2 size={14} className="mt-0.5 shrink-0 text-[#78350F]" />
+                    <span>
+                      If clarification is needed, admin notes appear directly on your
+                      verification card.
+                    </span>
+                  </li>
+                </ul>
+              </article>
+
+              {/* State 3: Verified Counterparty */}
+              <article className="flex flex-col justify-between rounded-2xl border border-[#86EFAC] bg-[#FAF8F5] p-6">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <AccountVerificationStatusPill status="verified" />
+                    <span className="font-mono text-[11px] font-semibold text-[#14532D]">
+                      Step 03
+                    </span>
+                  </div>
+                  <h3 className="mt-4 font-display text-2xl font-medium text-[#1C1917]">
+                    Verified Counterparty
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
+                    One-time credibility approved. Publish mining opportunities and services
+                    directly with a Verified Counterparty badge—zero per-listing wait.
+                  </p>
+                </div>
+                <ul className="mt-5 space-y-2 border-t border-[#EAE4DA] pt-4 text-xs text-[#44403C]">
+                  <li className="flex items-start gap-2">
+                    <BadgeCheck size={14} className="mt-0.5 shrink-0 text-[#166534]" />
+                    <span>
+                      <strong className="text-[#1C1917]">Operator Pro:</strong> up to 3 active
+                      listings &amp; 25 monthly RFQs.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <BadgeCheck size={14} className="mt-0.5 shrink-0 text-[#166534]" />
+                    <span>
+                      <strong className="text-[#1C1917]">Institutional / JV Desk:</strong>{' '}
+                      unlimited active listings, unlimited RFQs &amp; NDA data rooms.
+                    </span>
+                  </li>
+                </ul>
+              </article>
+            </div>
           </div>
-
-          <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-3">
-            {/* State 1: Unverified Account */}
-            <article className="flex flex-col justify-between rounded-2xl border border-[#EF4444]/40 bg-[#FAF8F5] p-6">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <AccountVerificationStatusPill status="unverified" />
-                  <span className="font-mono text-[11px] font-semibold text-[#7F1D1D]">
-                    Step 01
-                  </span>
-                </div>
-                <h3 className="mt-4 font-display text-2xl font-medium text-[#1C1917]">
-                  Unverified Account
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
-                  Default standing for new or view-only Explorer accounts. Browse live mineral
-                  benchmarks, inspect the regional GIS map, and review public listings.
-                </p>
-              </div>
-              <ul className="mt-5 space-y-2 border-t border-[#EAE4DA] pt-4 text-xs text-[#44403C]">
-                <li className="flex items-start gap-2">
-                  <Check size={14} className="mt-0.5 shrink-0 text-[#7F1D1D]" />
-                  <span>Explorer accounts remain view-only (0 active listings).</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check size={14} className="mt-0.5 shrink-0 text-[#7F1D1D]" />
-                  <span>
-                    Upgrade to Operator Pro or Institutional / JV Desk to unlock one-time
-                    verification.
-                  </span>
-                </li>
-              </ul>
-            </article>
-
-            {/* State 2: Verification Under Review */}
-            <article className="flex flex-col justify-between rounded-2xl border border-[#F59E0B]/55 bg-[#FAF8F5] p-6">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <AccountVerificationStatusPill status="pending_review" />
-                  <span className="font-mono text-[11px] font-semibold text-[#78350F]">
-                    Step 02
-                  </span>
-                </div>
-                <h3 className="mt-4 font-display text-2xl font-medium text-[#1C1917]">
-                  Verification Under Review
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
-                  Paid subscribers submit role-specific credibility documents once. Our Admin
-                  Assessment Queue verifies identity, registration, or mineral licence records.
-                </p>
-              </div>
-              <ul className="mt-5 space-y-2 border-t border-[#EAE4DA] pt-4 text-xs text-[#44403C]">
-                <li className="flex items-start gap-2">
-                  <Clock size={14} className="mt-0.5 shrink-0 text-[#78350F]" />
-                  <span>Prepare and save draft listings while verification is in review.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <FileCheck2 size={14} className="mt-0.5 shrink-0 text-[#78350F]" />
-                  <span>
-                    If clarification is needed, admin notes appear directly on your
-                    verification card.
-                  </span>
-                </li>
-              </ul>
-            </article>
-
-            {/* State 3: Verified Counterparty */}
-            <article className="flex flex-col justify-between rounded-2xl border border-[#86EFAC] bg-[#FAF8F5] p-6">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <AccountVerificationStatusPill status="verified" />
-                  <span className="font-mono text-[11px] font-semibold text-[#14532D]">
-                    Step 03
-                  </span>
-                </div>
-                <h3 className="mt-4 font-display text-2xl font-medium text-[#1C1917]">
-                  Verified Counterparty
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
-                  One-time credibility approved. Publish mining opportunities and services
-                  directly with a Verified Counterparty badge—zero per-listing wait.
-                </p>
-              </div>
-              <ul className="mt-5 space-y-2 border-t border-[#EAE4DA] pt-4 text-xs text-[#44403C]">
-                <li className="flex items-start gap-2">
-                  <BadgeCheck size={14} className="mt-0.5 shrink-0 text-[#166534]" />
-                  <span>
-                    <strong className="text-[#1C1917]">Operator Pro:</strong> up to 3 active
-                    listings &amp; 25 monthly RFQs.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <BadgeCheck size={14} className="mt-0.5 shrink-0 text-[#166534]" />
-                  <span>
-                    <strong className="text-[#1C1917]">Institutional / JV Desk:</strong>{' '}
-                    unlimited active listings, unlimited RFQs &amp; NDA data rooms.
-                  </span>
-                </li>
-              </ul>
-            </article>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Role-Specific Verification Requirements (hidden for already-verified accounts) */}
-      {!(session && gate.verification_status === 'verified') && (
+      {!isVerifiedUser && (
         <section className="border-t border-[#E4DDD0] bg-[#FAF8F5]">
           <div className="mx-auto w-full max-w-[1920px] px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
             <div className="max-w-2xl">
@@ -489,7 +492,11 @@ function VerificationPage() {
 
       {/* Regulatory Boundaries & Post-Publication Oversight */}
       <section className="border-t border-[#E4DDD0] bg-[#F3EFE6]">
-        <div className="mx-auto grid w-full max-w-[1920px] gap-8 px-4 py-14 sm:px-6 lg:grid-cols-2 lg:px-8 xl:px-10">
+        <div
+          className={`mx-auto grid w-full max-w-[1920px] gap-8 px-4 py-14 sm:px-6 lg:px-8 xl:px-10 ${
+            isVerifiedUser ? 'grid-cols-1' : 'lg:grid-cols-2'
+          }`}
+        >
           <div className="rounded-2xl border border-[#E4DDD0] bg-[#FAF8F5] p-6 sm:p-8">
             <div className="flex items-center gap-2 text-[#B85D19]">
               <ShieldCheck size={18} />
@@ -514,37 +521,39 @@ function VerificationPage() {
             </ul>
           </div>
 
-          <div className="flex flex-col justify-between rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 sm:p-8">
-            <div>
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#B85D19]">
-                Transparent Publishing Entitlements
-              </p>
-              <h3 className="mt-3 font-display text-3xl font-light text-[#1C1917]">
-                Activate a plan and verify once
-              </h3>
-              <p className="mt-3 text-sm leading-relaxed text-[#44403C]">
-                Choose <strong className="text-[#1C1917]">Operator Pro</strong> for up to 3
-                active listings and 25 monthly RFQs, or{' '}
-                <strong className="text-[#1C1917]">Institutional / JV Desk</strong> for
-                unlimited active listings, unlimited RFQs, and full NDA data rooms.
-              </p>
+          {!isVerifiedUser && (
+            <div className="flex flex-col justify-between rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 sm:p-8">
+              <div>
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#B85D19]">
+                  Transparent Publishing Entitlements
+                </p>
+                <h3 className="mt-3 font-display text-3xl font-light text-[#1C1917]">
+                  Activate a plan and verify once
+                </h3>
+                <p className="mt-3 text-sm leading-relaxed text-[#44403C]">
+                  Choose <strong className="text-[#1C1917]">Operator Pro</strong> for up to 3
+                  active listings and 25 monthly RFQs, or{' '}
+                  <strong className="text-[#1C1917]">Institutional / JV Desk</strong> for
+                  unlimited active listings, unlimited RFQs, and full NDA data rooms.
+                </p>
+              </div>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link
+                  to="/pricing"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
+                >
+                  <span>View Subscription Plans</span>
+                  <ArrowRight size={15} />
+                </Link>
+                <Link
+                  to="/dashboard"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#1C1917] bg-white px-5 py-2.5 text-sm font-semibold text-[#1C1917] transition hover:bg-[#1C1917] hover:text-[#FAF8F5]"
+                >
+                  <span>Open Workspace Dashboard</span>
+                </Link>
+              </div>
             </div>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link
-                to="/pricing"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
-              >
-                <span>View Subscription Plans</span>
-                <ArrowRight size={15} />
-              </Link>
-              <Link
-                to="/dashboard"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#1C1917] bg-white px-5 py-2.5 text-sm font-semibold text-[#1C1917] transition hover:bg-[#1C1917] hover:text-[#FAF8F5]"
-              >
-                <span>Open Workspace Dashboard</span>
-              </Link>
-            </div>
-          </div>
+          )}
         </div>
       </section>
     </div>
