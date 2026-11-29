@@ -112,7 +112,7 @@ export function buildProjectDossier(project: Project): CounterpartyDossierData {
     licenceDates: `Issued ${project.licence.issued} · Expires ${project.licence.expires}`,
     areaLabel: `${project.areaHa.toLocaleString('en-US')} ha · ${project.stage}`,
     verificationLevel: normalizeVerificationLevel(project.verification.level),
-    verificationStatus: `Level ${project.verification.level} Verified`,
+    verificationStatus: 'Verified Counterparty',
     verificationAuthority: `${project.verification.checkedBy} (${project.verification.checkedOn})`,
     complianceNotes: [
       ...project.evidence.map((e) => ({ label: e.label, detail: e.detail })),
@@ -150,9 +150,7 @@ export function buildServiceProviderDossier(
     licenceDates: 'Valid 2026–2027 Mining Commission Cycle',
     areaLabel: `Operating Base: ${provider.location} · Nationwide Deployment`,
     verificationLevel: provider.verified ? 'L1' : 'L0',
-    verificationStatus: provider.verified
-      ? `MineConnect Verified (${provider.rating.toFixed(1)}★ · ${provider.reviews} reviews)`
-      : `Standard Profile (${provider.rating.toFixed(1)}★ · ${provider.reviews} reviews)`,
+    verificationStatus: `Verified Counterparty (${provider.rating.toFixed(1)}★ · ${provider.reviews} reviews)`,
     verificationAuthority: 'MineConnect Technical Provider Compliance Desk',
     complianceNotes: [
       {
@@ -199,7 +197,7 @@ export function buildLiveServiceDossier(
     licenceStatus: service.status === 'active' ? 'Admin Approved · Active' : service.status,
     areaLabel: `Coverage: ${service.regional_coverage}`,
     verificationLevel: service.approved || service.status === 'active' ? 'L1' : 'L0',
-    verificationStatus: 'Admin Approved & Compliance Checked',
+    verificationStatus: 'Verified Counterparty',
     verificationAuthority: 'MineConnect Admin Governance Queue',
     complianceNotes: [
       {
@@ -245,7 +243,7 @@ export function buildLiveOpportunityDossier(
     licenceStatus: opp.status === 'active' ? 'Active Tender / Opportunity' : opp.status,
     licenceDates: `Submission Deadline: ${opp.deadline}`,
     verificationLevel: opp.approved || opp.status === 'active' ? 'L1' : 'L0',
-    verificationStatus: 'Admin Verified Member Listing',
+    verificationStatus: 'Verified Counterparty',
     verificationAuthority: 'MineConnect Moderation & Governance Desk',
     complianceNotes:
       opp.requirements.length > 0
@@ -297,7 +295,7 @@ export function buildLiveProjectDossier(
       proj.verification_level,
       proj.approved || proj.status === 'VERIFIED' ? 'verified' : 'unverified',
     ),
-    verificationStatus: 'MineConnect Admin Verified Listing',
+    verificationStatus: 'Verified Counterparty',
     verificationAuthority: 'MineConnect Cadastre & Compliance Queue',
     complianceNotes: [
       {

@@ -36,6 +36,7 @@ import ProjectCard, {
 } from '../components/ProjectCard'
 import SubscriptionQuotaBar from '../components/SubscriptionQuotaBar'
 import { AccountVerificationStatusPill } from '../components/OneTimeVerificationGate'
+import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
 import { DashboardWorkspaceSkeleton } from '../components/Skeletons'
 import {
   APPLICANT_VERIFICATION_PROFILES,
@@ -53,7 +54,6 @@ import {
   OPPORTUNITY_SORT_OPTIONS,
   OPPORTUNITY_STATUS_OPTIONS,
   OPPORTUNITY_TENEMENT_TYPES,
-  OPPORTUNITY_VERIFICATION_TIERS,
   countSecondaryOpportunityFilters,
   filterAndSortLiveOpportunities,
   type OpportunitiesFilterState,
@@ -63,7 +63,6 @@ import {
   type OpportunitySortSelection,
   type OpportunityStatusSelection,
   type OpportunityTenementSelection,
-  type OpportunityVerificationSelection,
 } from '../lib/opportunityFilters'
 import {
   DEFAULT_SERVICES_FILTER,
@@ -170,16 +169,6 @@ export function DashboardRouteComponent() {
         key: 'dealStructure',
         label: oppFilters.dealStructure,
         clear: () => setOppFilters((prev) => ({ ...prev, dealStructure: 'ALL' })),
-      })
-    }
-    if (oppFilters.verification !== 'ALL') {
-      const label =
-        OPPORTUNITY_VERIFICATION_TIERS.find((v) => v.value === oppFilters.verification)?.label ??
-        oppFilters.verification
-      chips.push({
-        key: 'verification',
-        label,
-        clear: () => setOppFilters((prev) => ({ ...prev, verification: 'ALL' })),
       })
     }
     if (oppFilters.status !== DEFAULT_OPPORTUNITIES_FILTER.status) {
@@ -983,8 +972,8 @@ export function DashboardRouteComponent() {
                           </div>
                         </div>
 
-                        {/* Desktop Row 2: Tenement Type, Deal Structure, Verification, Status, Sort */}
-                        <div className="hidden grid-cols-5 gap-2 md:grid">
+                        {/* Desktop Row 2: Tenement Type, Deal Structure, Status, Sort */}
+                        <div className="hidden grid-cols-4 gap-2 md:grid">
                           <select
                             aria-label="Mineral Right or Tenement Type"
                             value={oppFilters.tenementType}
@@ -1019,24 +1008,6 @@ export function DashboardRouteComponent() {
                             {OPPORTUNITY_DEAL_STRUCTURES.map((ds) => (
                               <option key={ds} value={ds}>
                                 {ds}
-                              </option>
-                            ))}
-                          </select>
-
-                          <select
-                            aria-label="Verification Tier"
-                            value={oppFilters.verification}
-                            onChange={(e) =>
-                              setOppFilters((prev) => ({
-                                ...prev,
-                                verification: e.target.value as OpportunityVerificationSelection,
-                              }))
-                            }
-                            className="min-h-[38px] w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1 text-xs text-ink focus:border-ochre focus:outline-none"
-                          >
-                            {OPPORTUNITY_VERIFICATION_TIERS.map((tier) => (
-                              <option key={tier.value} value={tier.value}>
-                                {tier.label}
                               </option>
                             ))}
                           </select>
@@ -1154,24 +1125,6 @@ export function DashboardRouteComponent() {
                               {OPPORTUNITY_DEAL_STRUCTURES.map((ds) => (
                                 <option key={ds} value={ds}>
                                   {ds}
-                                </option>
-                              ))}
-                            </select>
-
-                            <select
-                              aria-label="Verification Tier"
-                              value={oppFilters.verification}
-                              onChange={(e) =>
-                                setOppFilters((prev) => ({
-                                  ...prev,
-                                  verification: e.target.value as OpportunityVerificationSelection,
-                                }))
-                              }
-                              className="min-h-[42px] w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-base text-ink"
-                            >
-                              {OPPORTUNITY_VERIFICATION_TIERS.map((tier) => (
-                                <option key={tier.value} value={tier.value}>
-                                  {tier.label}
                                 </option>
                               ))}
                             </select>
@@ -1607,6 +1560,7 @@ export function DashboardRouteComponent() {
                     <span className="rounded bg-ink px-2 py-0.5 font-mono text-[10px] font-semibold text-gold">
                       {selectedOpportunityDetail.reference_code}
                     </span>
+                    <VerifiedCounterpartyBadge size="sm" />
                     <span className="rounded bg-ochre/15 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-ochre">
                       {formatOpportunityCategory(selectedOpportunityDetail)}
                     </span>

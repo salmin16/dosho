@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import type { Project } from '../data/fixtures'
 import { img } from '../lib/img'
 import { useI18n } from '../i18n'
+import { VerifiedCounterpartyBadge } from './VerificationBadge'
 
 /**
  * Resolves a cover photo URL for an opportunity or listed project:
@@ -85,6 +86,9 @@ export function EditorialOpportunityCard({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex flex-1 flex-col px-5 pb-4 pt-4">
+          <div className="mb-2 flex items-center">
+            <VerifiedCounterpartyBadge size="xs" />
+          </div>
           <h3 className="line-clamp-2 text-[17px] font-bold leading-snug text-[#18181B]">
             {title}
           </h3>

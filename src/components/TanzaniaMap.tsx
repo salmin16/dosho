@@ -18,7 +18,6 @@ import {
 } from '../data/tanzaniaRegionsGeoJson';
 import { useLocalization } from '../context/LocalizationContext';
 
-const LEVEL_COLOR = ['#9a8f82', '#c9a35c', '#d6a443', '#c0612b', '#3e5c49'];
 
 const TANZANIA_BOUNDS: L.LatLngBoundsExpression = [
   [-11.75, 29.3],
@@ -449,13 +448,13 @@ export default function TanzaniaMap({
     projects.forEach((raw) => {
       const p = localizeProjectRef.current(raw);
       const isSelected = p.id === selectedId;
-      const color = LEVEL_COLOR[p.verification.level] ?? '#d6a443';
+      const color = isSelected ? '#d97706' : '#B85D19';
 
       const marker = L.circleMarker([p.lat, p.lng], {
         radius: isSelected ? 10 : 7,
         fillColor: color,
         fillOpacity: 0.95,
-        color: isSelected ? '#ffffff' : '#15120f',
+        color: isSelected ? '#FAF8F5' : '#1C1917',
         weight: isSelected ? 3 : 2,
       });
 
@@ -752,14 +751,6 @@ export default function TanzaniaMap({
 }
 
 export function MapLegend({ dark = false }: { dark?: boolean }) {
-  const { t } = useLocalization();
-  const labels = [
-    t('map.legend.l0'),
-    t('map.legend.l1'),
-    t('map.legend.l2'),
-    t('map.legend.l3'),
-    t('map.legend.l4'),
-  ];
   return (
     <ul
       className={`flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[10px] uppercase tracking-wider ${
@@ -773,15 +764,13 @@ export function MapLegend({ dark = false }: { dark?: boolean }) {
         />
         <span>ADM1 Mkoa Boundary (#d97706)</span>
       </li>
-      {labels.map((l, i) => (
-        <li key={l} className="flex items-center gap-1.5">
-          <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full"
-            style={{ background: LEVEL_COLOR[i] }}
-          />
-          {l}
-        </li>
-      ))}
+      <li className="flex items-center gap-1.5">
+        <span
+          className="h-2.5 w-2.5 shrink-0 rounded-full border border-[#FAF8F5]/60 bg-[#B85D19]"
+          aria-hidden="true"
+        />
+        <span>Verified Counterparty Listing</span>
+      </li>
     </ul>
   );
 }

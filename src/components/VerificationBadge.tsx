@@ -1,4 +1,4 @@
-import { CircleSlash, Shield, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { BadgeCheck, CircleSlash, Shield, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { type VerificationLevel } from '../data/fixtures'
 import { useI18n } from '../i18n'
 import {
@@ -21,30 +21,58 @@ export function levelTone(level: VerificationLevel | VerificationLevelCode) {
   return TONE[spec.level]
 }
 
-export function VerificationLimitsNotice({
-  level,
-  compact = false,
+/**
+ * Standardized Verify-Once, Publish-Freely counterparty credibility badge
+ * styled in the warm parchment (#F3EFE6 / #FAF8F5) and burnished copper (#B85D19) palette.
+ */
+export function VerifiedCounterpartyBadge({
+  size = 'sm',
+  label = 'Verified Counterparty',
+  className = '',
 }: {
-  level: VerificationLevel | VerificationLevelCode
-  compact?: boolean
+  size?: 'xs' | 'sm' | 'md'
+  label?: string
+  className?: string
 }) {
-  const { fixtures } = useI18n()
-  const spec = getVerificationSpec(level)
-  const localized = fixtures.verificationLevels[spec.level]
-  const limitText = localized?.notCovered || spec.limitsOfLevel
+  const sizeClasses =
+    size === 'xs'
+      ? 'px-2 py-0.5 text-[9.5px]'
+      : size === 'md'
+        ? 'px-3 py-1 text-[11px]'
+        : 'px-2.5 py-0.5 text-[10px]'
+  const iconSize = size === 'xs' ? 11 : size === 'md' ? 14 : 12
 
   return (
+    <span
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#B85D19]/35 bg-[#F3EFE6] font-mono font-semibold uppercase tracking-[0.07em] text-[#B85D19] ${sizeClasses} ${className}`}
+      title="Verified Counterparty — One-time Admin credibility review completed under MineConnect's Verify-Once, Publish-Freely model"
+    >
+      <BadgeCheck size={iconSize} strokeWidth={2} className="shrink-0 text-[#B85D19]" />
+      <span className="truncate">{label}</span>
+    </span>
+  )
+}
+
+export function VerificationLimitsNotice({
+  compact = false,
+}: {
+  level?: VerificationLevel | VerificationLevelCode
+  compact?: boolean
+}) {
+  return (
     <div
-      className={`flex items-start gap-1.5 rounded-lg border border-ink/10 bg-paper-2/75 text-stone ${
-        compact ? 'px-2.5 py-1.5 text-[11px] leading-snug' : 'px-3 py-2 text-xs leading-relaxed'
+      className={`flex items-start gap-2 rounded-lg border border-[#E4DDD0] bg-[#FAF8F5] text-[#44403C] ${
+        compact ? 'px-2.5 py-1.5 text-[11px] leading-snug' : 'px-3.5 py-2.5 text-xs leading-relaxed'
       }`}
     >
-      <CircleSlash size={compact ? 12 : 14} className="mt-0.5 shrink-0 text-ochre" />
+      <CircleSlash size={compact ? 12 : 14} className="mt-0.5 shrink-0 text-[#B85D19]" />
       <p className="min-w-0">
-        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink">
-          Limits of This Level ({spec.code}):
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#1C1917]">
+          Counterparty Verification Scope:
         </span>{' '}
-        {limitText}
+        MineConnect verifies counterparty identity, registration, or submitted mineral right
+        records once at account level. Independent technical, geological, and Mining Commission
+        cadastre due diligence remains the responsibility of transacting parties.
       </p>
     </div>
   )

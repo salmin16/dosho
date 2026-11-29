@@ -24,7 +24,7 @@ import { PROJECTS, formatUsd, getProject, type Project } from '../data/fixtures'
 import { img } from '../lib/img'
 import { useSavedProjects } from '../lib/saved'
 import { useI18n } from '../i18n'
-import VerificationBadge, { levelTone } from '../components/VerificationBadge'
+import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
 import ProjectCard from '../components/ProjectCard'
 import TanzaniaMap from '../components/TanzaniaMap'
 import TenementDossierGate from '../components/TenementDossierGate'
@@ -65,7 +65,7 @@ type Modal = null | 'enquiry' | 'diligence' | 'report'
 
 function ProjectDetail() {
   const { project: rawProject } = Route.useLoaderData()
-  const { t, tv, localizeProject, formatDate, fixtures } = useI18n()
+  const { t, tv, localizeProject, formatDate } = useI18n()
   const p = localizeProject(rawProject)
   const { isSaved, toggle } = useSavedProjects()
   const {
@@ -145,7 +145,6 @@ function ProjectDetail() {
     }
     setModal('diligence')
   }
-  const levelMeta = fixtures.verificationLevels[p.verification.level]
   const related = PROJECTS.filter(
     (x) => x.id !== p.id && (x.minerals.some((m) => p.minerals.includes(m)) || x.region === p.region),
   ).slice(0, 3)
@@ -168,7 +167,7 @@ function ProjectDetail() {
                 {tv(m)}
               </span>
             ))}
-            <VerificationBadge level={p.verification.level} size="md" />
+            <VerifiedCounterpartyBadge size="md" />
           </div>
           <h1 className="font-display mt-5 max-w-4xl text-4xl font-light leading-[1.02] md:text-6xl">{p.title}</h1>
           <div className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-sm text-paper/75">
@@ -336,17 +335,20 @@ function ProjectDetail() {
 
           {/* Verification scope */}
           <Section title={t('detail.verificationScope')}>
-            <div className="overflow-hidden rounded-xl border border-ink/10">
-              <div className={`flex flex-wrap items-center justify-between gap-3 border-b p-5 ${levelTone(p.verification.level)}`}>
+            <div className="overflow-hidden rounded-xl border border-[#E4DDD0]">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4DDD0] bg-[#FAF8F5] p-5 text-[#1C1917]">
                 <div>
-                  <div className="font-display text-2xl">
-                    {t('detail.levelTitle', { level: p.verification.level, name: levelMeta.name })}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="font-display text-2xl font-medium">
+                      Verified Counterparty Standing
+                    </div>
+                    <VerifiedCounterpartyBadge size="sm" />
                   </div>
-                  <div className="mt-1 text-sm opacity-80">
+                  <div className="mt-1 text-sm text-[#57534E]">
                     {t('detail.checkedByOn', { date: formatDate(p.verification.checkedOn), by: p.verification.checkedBy })}
                   </div>
                 </div>
-                <ShieldCheck size={28} />
+                <ShieldCheck size={28} className="text-[#B85D19]" />
               </div>
               <div className="grid bg-white/60 sm:grid-cols-2">
                 <div className="border-b border-ink/10 p-5 sm:border-b-0 sm:border-r">

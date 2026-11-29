@@ -36,7 +36,6 @@ import {
   OPPORTUNITY_SORT_OPTIONS,
   OPPORTUNITY_STATUS_OPTIONS,
   OPPORTUNITY_TENEMENT_TYPES,
-  OPPORTUNITY_VERIFICATION_TIERS,
   countSecondaryOpportunityFilters,
   filterAndSortLiveOpportunities,
   filterAndSortLiveProjects,
@@ -45,7 +44,6 @@ import {
   normalizeOpportunityCategoryParam,
   normalizeSortParam,
   normalizeTenementTypeParam,
-  normalizeVerificationLevelParam,
   type OpportunitiesFilterState,
   type OpportunityCategorySelection,
   type OpportunityCommoditySelection,
@@ -53,7 +51,6 @@ import {
   type OpportunitySortSelection,
   type OpportunityStatusSelection,
   type OpportunityTenementSelection,
-  type OpportunityVerificationSelection,
 } from '../lib/opportunityFilters'
 import type { UserListedProject, UserOpportunityRecord } from '../types/database'
 
@@ -64,7 +61,6 @@ type SearchParams = {
   type?: string
   stage?: string
   licence?: string
-  level?: number
   band?: string
   sort?: string
   view?: 'grid' | 'list' | 'map'
@@ -81,7 +77,6 @@ export const Route = createFileRoute('/opportunities')({
     type: str(s.type),
     stage: str(s.stage),
     licence: str(s.licence),
-    level: s.level !== undefined && !Number.isNaN(Number(s.level)) ? Number(s.level) : undefined,
     band: str(s.band),
     sort: str(s.sort),
     view: str(s.view) as SearchParams['view'],
@@ -104,7 +99,6 @@ function buildInitialFiltersFromSearch(search: SearchParams): OpportunitiesFilte
     commodity: normalizeCommodityParam(search.mineral),
     region: validRegion ?? 'ALL',
     tenementType: normalizeTenementTypeParam(search.licence),
-    verification: normalizeVerificationLevelParam(search.level),
     sort: normalizeSortParam(search.sort),
     savedOnly: Boolean(search.saved),
   }
@@ -135,7 +129,6 @@ function Opportunities() {
     region: search.region ?? '',
     type: search.type ?? '',
     licence: search.licence ?? '',
-    level: search.level ?? '',
     saved: Boolean(search.saved),
   })
   const prevSearchKeyRef = useRef(searchKey)
@@ -227,16 +220,6 @@ function Opportunities() {
         key: 'dealStructure',
         label: filters.dealStructure,
         clear: () => setFilters((prev) => ({ ...prev, dealStructure: 'ALL' })),
-      })
-    }
-    if (filters.verification !== 'ALL') {
-      const label =
-        OPPORTUNITY_VERIFICATION_TIERS.find((v) => v.value === filters.verification)?.label ??
-        filters.verification
-      chips.push({
-        key: 'verification',
-        label,
-        clear: () => setFilters((prev) => ({ ...prev, verification: 'ALL' })),
       })
     }
     if (filters.status !== DEFAULT_OPPORTUNITIES_FILTER.status) {
@@ -439,9 +422,9 @@ function Opportunities() {
               </div>
             </div>
 
-            {/* Row 2 (Desktop md+): Deal Structure, Verification Tier, Status, Sort, Saved & View Mode */}
+            {/* Row 2 (Desktop md+): Deal Structure, Status, Sort, Saved & View Mode */}
             <div className="mt-2.5 hidden grid-cols-12 items-center gap-2.5 border-t border-ink/8 pt-2.5 md:grid">
-              <div className="col-span-3 lg:col-span-3">
+              <div className="col-span-3">
                 <label htmlFor="opp-filter-structure" className="sr-only">
                   Deal Structure
                 </label>
@@ -465,30 +448,7 @@ function Opportunities() {
                 </select>
               </div>
 
-              <div className="col-span-3 lg:col-span-2">
-                <label htmlFor="opp-filter-tier" className="sr-only">
-                  Verification Tier
-                </label>
-                <select
-                  id="opp-filter-tier"
-                  value={filters.verification}
-                  onChange={(e) =>
-                    setFilters((prev) => ({
-                      ...prev,
-                      verification: e.target.value as OpportunityVerificationSelection,
-                    }))
-                  }
-                  className="min-h-[40px] w-full rounded-xl border border-ink/15 bg-paper px-3 py-1.5 text-sm text-ink focus:border-ochre focus:bg-white focus:outline-none focus:ring-2 focus:ring-ochre/20"
-                >
-                  {OPPORTUNITY_VERIFICATION_TIERS.map((tier) => (
-                    <option key={tier.value} value={tier.value}>
-                      {tier.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="col-span-2 lg:col-span-2">
+              <div className="col-span-3">
                 <label htmlFor="opp-filter-status" className="sr-only">
                   Opportunity Timeline Status
                 </label>
@@ -511,7 +471,7 @@ function Opportunities() {
                 </select>
               </div>
 
-              <div className="col-span-2 lg:col-span-2">
+              <div className="col-span-3">
                 <label htmlFor="opp-filter-sort" className="sr-only">
                   Sort Opportunities
                 </label>
@@ -534,7 +494,7 @@ function Opportunities() {
                 </select>
               </div>
 
-              <div className="col-span-2 flex items-center justify-end gap-2 lg:col-span-3">
+              <div className="col-span-3 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   aria-pressed={filters.savedOnly}
@@ -686,32 +646,6 @@ function Opportunities() {
                     {OPPORTUNITY_DEAL_STRUCTURES.map((ds) => (
                       <option key={ds} value={ds}>
                         {ds}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="opp-filter-tier-mobile"
-                    className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-stone"
-                  >
-                    Verification Tier
-                  </label>
-                  <select
-                    id="opp-filter-tier-mobile"
-                    value={filters.verification}
-                    onChange={(e) =>
-                      setFilters((prev) => ({
-                        ...prev,
-                        verification: e.target.value as OpportunityVerificationSelection,
-                      }))
-                    }
-                    className="min-h-[44px] w-full rounded-xl border border-ink/15 bg-paper px-3 py-2 text-base text-ink focus:border-ochre focus:bg-white focus:outline-none"
-                  >
-                    {OPPORTUNITY_VERIFICATION_TIERS.map((tier) => (
-                      <option key={tier.value} value={tier.value}>
-                        {tier.label}
                       </option>
                     ))}
                   </select>

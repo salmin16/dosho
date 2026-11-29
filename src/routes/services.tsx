@@ -1,14 +1,12 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  BadgeCheck,
   Clock,
   FileCheck2,
   Globe,
   Lock,
   MapPin,
   Search,
-  ShieldCheck,
   SlidersHorizontal,
   Star,
   CheckCircle2,
@@ -25,6 +23,7 @@ import TurnstileWidget, {
   type TurnstileWidgetHandle,
 } from '../components/TurnstileWidget'
 import UpgradeRequiredGate from '../components/UpgradeRequiredGate'
+import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
 import {
   buildLiveServiceDossier,
   buildServiceProviderDossier,
@@ -34,12 +33,9 @@ import {
   DEFAULT_SERVICES_FILTER,
   SERVICE_FILTER_CATEGORIES,
   SERVICE_RATE_MODELS,
-  SERVICE_VERIFICATION_TIERS,
   formatServiceCategory,
   getLiveServiceRateModel,
-  getLiveServiceVerificationTier,
   getProviderRateModel,
-  getProviderVerificationTier,
   getRateModelLabel,
   isLiveServiceNationwide,
   isProviderNationwide,
@@ -48,7 +44,6 @@ import {
   normalizeServiceCategoryParam,
   type ServiceCategorySelection,
   type ServiceRateModelFilter,
-  type ServiceVerificationFilter,
   type ServicesFilterState,
 } from '../lib/serviceCategories'
 import { useSubscription } from '../lib/subscriptions'
@@ -143,7 +138,6 @@ function Services() {
 
   const secondaryFilterCount =
     (filters.region !== 'ALL' ? 1 : 0) +
-    (filters.verification !== 'ALL' ? 1 : 0) +
     (filters.rateModel !== 'ALL' ? 1 : 0)
 
   const activeChips = useMemo(() => {
@@ -167,16 +161,6 @@ function Services() {
         key: 'region',
         label: filters.region === 'NATIONWIDE' ? 'Nationwide' : filters.region,
         clear: () => setFilters((prev) => ({ ...prev, region: 'ALL' })),
-      })
-    }
-    if (filters.verification !== 'ALL') {
-      const tierLabel =
-        SERVICE_VERIFICATION_TIERS.find((tier) => tier.value === filters.verification)?.label ??
-        filters.verification
-      chips.push({
-        key: 'verification',
-        label: tierLabel,
-        clear: () => setFilters((prev) => ({ ...prev, verification: 'ALL' })),
       })
     }
     if (filters.rateModel !== 'ALL') {
@@ -226,7 +210,7 @@ function Services() {
             {/* Primary Row: Always visible on Mobile & Desktop */}
             <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-center">
               {/* Search input */}
-              <div className="relative md:col-span-4 lg:col-span-4">
+              <div className="relative md:col-span-5 lg:col-span-5">
                 <Search
                   size={16}
                   className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone"
@@ -254,8 +238,8 @@ function Services() {
                 )}
               </div>
 
-              {/* Mobile row: Category + Filters(N) toggle */}
-              <div className="flex items-center gap-2 md:col-span-8 md:grid md:grid-cols-4 md:gap-2.5 lg:col-span-8">
+              {/* Mobile row: Category + Filters(N) toggle | Desktop: 3 balanced selects */}
+              <div className="flex items-center gap-2 md:col-span-7 md:grid md:grid-cols-3 md:gap-2.5 lg:col-span-7">
                 <div className="min-w-0 flex-1">
                   <label htmlFor="services-filter-category" className="sr-only">
                     Service Category
@@ -322,29 +306,6 @@ function Services() {
                 </div>
 
                 <div className="hidden md:block">
-                  <label htmlFor="services-filter-tier" className="sr-only">
-                    Verification Tier
-                  </label>
-                  <select
-                    id="services-filter-tier"
-                    value={filters.verification}
-                    onChange={(e) =>
-                      setFilters((prev) => ({
-                        ...prev,
-                        verification: e.target.value as ServiceVerificationFilter,
-                      }))
-                    }
-                    className="min-h-[44px] w-full rounded-xl border border-ink/15 bg-paper px-3 py-2 text-sm text-ink focus:border-ochre focus:bg-white focus:outline-none focus:ring-2 focus:ring-ochre/20"
-                  >
-                    {SERVICE_VERIFICATION_TIERS.map((tier) => (
-                      <option key={tier.value} value={tier.value}>
-                        {tier.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="hidden md:block">
                   <label htmlFor="services-filter-rate" className="sr-only">
                     Engagement or Rate Model
                   </label>
@@ -395,32 +356,6 @@ function Services() {
                     {TANZANIA_REGION_LIST.map((reg) => (
                       <option key={reg} value={reg}>
                         {reg}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="services-filter-tier-mobile"
-                    className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-stone"
-                  >
-                    Verification Tier
-                  </label>
-                  <select
-                    id="services-filter-tier-mobile"
-                    value={filters.verification}
-                    onChange={(e) =>
-                      setFilters((prev) => ({
-                        ...prev,
-                        verification: e.target.value as ServiceVerificationFilter,
-                      }))
-                    }
-                    className="min-h-[44px] w-full rounded-xl border border-ink/15 bg-paper px-3 py-2 text-base text-ink focus:border-ochre focus:bg-white focus:outline-none"
-                  >
-                    {SERVICE_VERIFICATION_TIERS.map((tier) => (
-                      <option key={tier.value} value={tier.value}>
-                        {tier.label}
                       </option>
                     ))}
                   </select>
@@ -501,21 +436,18 @@ function Services() {
             </div>
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filteredLiveServices.map((srv) => {
-                const tierNum = getLiveServiceVerificationTier(srv)
                 const rateLabel = getRateModelLabel(getLiveServiceRateModel(srv))
                 const nationwide = isLiveServiceNationwide(srv)
                 const displayCat = formatServiceCategory(srv)
                 return (
                   <article
                     key={srv.id}
-                    className="flex flex-col rounded-2xl border border-moss/30 bg-white p-6 shadow-xs"
+                    className="flex flex-col rounded-2xl border border-[#E4DDD0] bg-[#FAF8F5] p-6 shadow-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-moss-light px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-moss">
-                          <BadgeCheck size={12} /> L{tierNum} Verified
-                        </span>
-                        <span className="rounded-full border border-ink/12 bg-paper px-2 py-0.5 font-mono text-[10px] text-stone">
+                        <VerifiedCounterpartyBadge size="sm" />
+                        <span className="rounded-full border border-[#DDD4C4] bg-white px-2 py-0.5 font-mono text-[10px] text-[#57534E]">
                           {rateLabel}
                         </span>
                       </div>
@@ -620,13 +552,12 @@ function Services() {
         ) : filteredProviders.length > 0 && (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {filteredProviders.map((s) => {
-              const tierNum = getProviderVerificationTier(s)
               const rateLabel = getRateModelLabel(getProviderRateModel(s))
               const nationwide = isProviderNationwide(s)
               return (
                 <article
                   key={s.id}
-                  className="flex flex-col rounded-2xl border border-ink/10 bg-white/75 p-6 transition hover:border-ink/25 hover:bg-white"
+                  className="flex flex-col rounded-2xl border border-[#E4DDD0] bg-[#FAF8F5] p-6 transition hover:border-[#B85D19]/45 hover:bg-white"
                 >
                   <div className="flex items-start gap-4">
                     <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-ink font-display text-lg text-gold">
@@ -636,14 +567,10 @@ function Services() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <h2 className="font-display text-2xl leading-tight">{s.name}</h2>
                       </div>
-                      <p className="mt-1 text-sm text-ochre">{tv(s.category)}</p>
+                      <p className="mt-1 text-sm text-[#B85D19]">{tv(s.category)}</p>
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        {tierNum > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-moss-light px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-moss tabular-nums">
-                            <ShieldCheck size={11} /> L{tierNum} {s.verified ? t('services.verifiedBadge') : 'Registered'}
-                          </span>
-                        )}
-                        <span className="rounded-full border border-ink/12 bg-paper px-2 py-0.5 font-mono text-[10px] text-stone">
+                        <VerifiedCounterpartyBadge size="sm" />
+                        <span className="rounded-full border border-[#DDD4C4] bg-white px-2 py-0.5 font-mono text-[10px] text-[#57534E]">
                           {rateLabel}
                         </span>
                       </div>

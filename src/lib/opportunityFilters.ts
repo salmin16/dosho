@@ -4,7 +4,6 @@ import {
   formatOpportunityCategory,
   isOthersOpportunity,
 } from './opportunityCategories'
-import { normalizeVerificationLevel } from './verificationLevels'
 import type { UserListedProject, UserOpportunityRecord } from '../types/database'
 
 export const OPPORTUNITY_FILTER_CATEGORIES = [
@@ -58,17 +57,6 @@ export const OPPORTUNITY_DEAL_STRUCTURES = [
 export type OpportunityDealStructure = (typeof OPPORTUNITY_DEAL_STRUCTURES)[number]
 export type OpportunityDealStructureSelection = 'ALL' | OpportunityDealStructure
 
-export const OPPORTUNITY_VERIFICATION_TIERS = [
-  { value: 'ALL', label: 'Any Level', minLevel: 0 },
-  { value: 'L1', label: 'L1+ Verified ID', minLevel: 1 },
-  { value: 'L2', label: 'L2+ Licence Checked', minLevel: 2 },
-  { value: 'L3', label: 'L3+ Technical', minLevel: 3 },
-  { value: 'L4', label: 'L4 Site Vetted', minLevel: 4 },
-] as const
-
-export type OpportunityVerificationSelection =
-  (typeof OPPORTUNITY_VERIFICATION_TIERS)[number]['value']
-
 export const OPPORTUNITY_STATUS_OPTIONS = [
   { value: 'open', label: 'Open Only' },
   { value: 'closing-soon', label: 'Closing Soon (≤14 days)' },
@@ -96,7 +84,6 @@ export interface OpportunitiesFilterState {
   region: string
   tenementType: OpportunityTenementSelection
   dealStructure: OpportunityDealStructureSelection
-  verification: OpportunityVerificationSelection
   status: OpportunityStatusSelection
   sort: OpportunitySortSelection
   savedOnly: boolean
@@ -109,7 +96,6 @@ export const DEFAULT_OPPORTUNITIES_FILTER: OpportunitiesFilterState = {
   region: 'ALL',
   tenementType: 'ALL',
   dealStructure: 'ALL',
-  verification: 'ALL',
   status: 'open',
   sort: 'newest',
   savedOnly: false,
@@ -131,27 +117,6 @@ function getDaysUntilDate(raw?: string | null): number | null {
   const now = new Date()
   const todayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
   return Math.ceil((ms - todayStart) / MS_PER_DAY)
-}
-
-function minLevelForSelection(tier: OpportunityVerificationSelection): number {
-  const found = OPPORTUNITY_VERIFICATION_TIERS.find((t) => t.value === tier)
-  return found ? found.minLevel : 0
-}
-
-function verificationCodeToNum(code?: string | null, fallback = 0): number {
-  const norm = normalizeVerificationLevel(code)
-  switch (norm) {
-    case 'L4':
-      return 4
-    case 'L3':
-      return 3
-    case 'L2':
-      return 2
-    case 'L1':
-      return 1
-    default:
-      return fallback
-  }
 }
 
 export function normalizeOpportunityCategoryParam(
@@ -226,18 +191,6 @@ export function normalizeTenementTypeParam(
   if (lower.includes('n/a') || lower.includes('tender') || lower.includes('consult')) {
     return 'N/A (Tender / Consultancy)'
   }
-  return 'ALL'
-}
-
-export function normalizeVerificationLevelParam(
-  raw?: number | string | null,
-): OpportunityVerificationSelection {
-  if (raw === undefined || raw === null || raw === '') return 'ALL'
-  const str = String(raw).toUpperCase().trim()
-  if (str === '1' || str === 'L1') return 'L1'
-  if (str === '2' || str === 'L2') return 'L2'
-  if (str === '3' || str === 'L3') return 'L3'
-  if (str === '4' || str === 'L4') return 'L4'
   return 'ALL'
 }
 
@@ -417,22 +370,6 @@ function matchesDealStructureForLiveProject(
   }
 }
 
-export function getLiveOpportunityVerificationTier(opp: UserOpportunityRecord): 0 | 1 | 2 | 3 | 4 {
-  const details =
-    opp.structured_details && typeof opp.structured_details === 'object'
-      ? (opp.structured_details as Record<string, unknown>)
-      : null
-  const hasAttachments = Array.isArray(opp.attachments) && opp.attachments.length > 0
-  const hasLicence =
-    typeof details?.licenceNumber === 'string' && details.licenceNumber.trim().length > 0
-
-  if (!opp.approved && opp.status !== 'active') return 0
-  if (opp.is_featured && hasLicence && hasAttachments) return 4
-  if (hasAttachments && hasLicence) return 3
-  if (hasLicence || hasAttachments) return 2
-  return 1
-}
-
 function isProjectClosed(project: Project): boolean {
   return /\bclosed\b|\bcompleted\b|\bexpired\b/i.test(project.transactionStatus)
 }
@@ -461,7 +398,6 @@ export function filterAndSortProjects(
   tv: (val: string) => string,
 ): Project[] {
   const q = filters.q.trim().toLowerCase()
-  const minLevel = minLevelForSelection(filters.verification)
 
   const filtered = projects.filter((p) => {
     if (filters.savedOnly && !savedIds.includes(p.id)) return false
@@ -492,8 +428,6 @@ export function filterAndSortProjects(
     ) {
       return false
     }
-
-    if (minLevel > 0 && p.verification.level < minLevel) return false
 
     if (filters.status === 'open') {
       if (isProjectClosed(p)) return false
@@ -552,7 +486,6 @@ export function filterAndSortLiveOpportunities(
   filters: OpportunitiesFilterState,
 ): UserOpportunityRecord[] {
   const q = filters.q.trim().toLowerCase()
-  const minLevel = minLevelForSelection(filters.verification)
 
   const filtered = opportunities.filter((opp) => {
     if (filters.savedOnly) return false
@@ -601,10 +534,6 @@ export function filterAndSortLiveOpportunities(
       filters.dealStructure !== 'ALL' &&
       !matchesDealStructureForLiveOpp(opp, filters.dealStructure)
     ) {
-      return false
-    }
-
-    if (minLevel > 0 && getLiveOpportunityVerificationTier(opp) < minLevel) {
       return false
     }
 
@@ -662,7 +591,6 @@ export function filterAndSortLiveProjects(
   filters: OpportunitiesFilterState,
 ): UserListedProject[] {
   const q = filters.q.trim().toLowerCase()
-  const minLevel = minLevelForSelection(filters.verification)
 
   const filtered = projects.filter((proj) => {
     if (filters.savedOnly) return false
@@ -701,14 +629,6 @@ export function filterAndSortLiveProjects(
       !matchesDealStructureForLiveProject(proj, filters.dealStructure)
     ) {
       return false
-    }
-
-    if (minLevel > 0) {
-      const levelNum = verificationCodeToNum(
-        proj.verification_level,
-        proj.approved || proj.status === 'VERIFIED' ? 1 : 0,
-      )
-      if (levelNum < minLevel) return false
     }
 
     if (filters.status === 'open') {
@@ -752,7 +672,6 @@ export function countSecondaryOpportunityFilters(filters: OpportunitiesFilterSta
     (filters.region !== 'ALL' ? 1 : 0) +
     (filters.tenementType !== 'ALL' ? 1 : 0) +
     (filters.dealStructure !== 'ALL' ? 1 : 0) +
-    (filters.verification !== 'ALL' ? 1 : 0) +
     (filters.status !== DEFAULT_OPPORTUNITIES_FILTER.status ? 1 : 0) +
     (filters.sort !== DEFAULT_OPPORTUNITIES_FILTER.sort ? 1 : 0) +
     (filters.savedOnly ? 1 : 0)

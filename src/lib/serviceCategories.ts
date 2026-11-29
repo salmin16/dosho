@@ -17,16 +17,6 @@ export const SERVICE_FILTER_CATEGORIES = [
 export type ServiceFilterCategory = (typeof SERVICE_FILTER_CATEGORIES)[number]
 export type ServiceCategorySelection = 'ALL' | ServiceFilterCategory
 
-export const SERVICE_VERIFICATION_TIERS = [
-  { value: 'ALL', label: 'All Tiers', minLevel: 0 },
-  { value: 'L1', label: 'L1+ Verified', minLevel: 1 },
-  { value: 'L2', label: 'L2+ Licensed', minLevel: 2 },
-  { value: 'L3', label: 'L3+ Technical', minLevel: 3 },
-  { value: 'L4', label: 'L4 Site Vetted', minLevel: 4 },
-] as const
-
-export type ServiceVerificationFilter = (typeof SERVICE_VERIFICATION_TIERS)[number]['value']
-
 export const SERVICE_RATE_MODELS = [
   { value: 'ALL', label: 'All Rate Models' },
   { value: 'day-rate', label: 'Day Rate' },
@@ -169,25 +159,6 @@ export function resolveLiveServiceCategory(
   return 'Others'
 }
 
-export function getProviderVerificationTier(provider: ServiceProvider): 0 | 1 | 2 | 3 | 4 {
-  if (typeof provider.verificationTier === 'number') return provider.verificationTier
-  if (!provider.verified) return 0
-  if (provider.reviews >= 50) return 4
-  if (provider.reviews >= 30) return 3
-  if (provider.reviews >= 15) return 2
-  return 1
-}
-
-export function getLiveServiceVerificationTier(srv: UserServiceRecord): 0 | 1 | 2 | 3 | 4 {
-  if (!srv.approved && srv.status !== 'active') return 0
-  const certs = `${srv.certifications || ''}`.toLowerCase()
-  const hasAttachments = Array.isArray(srv.attachments) && srv.attachments.length > 0
-  if (srv.is_featured && (certs.includes('iso') || certs.includes('mining commission'))) return 4
-  if (certs.includes('iso') || certs.includes('erb') || certs.includes('nemc')) return 3
-  if (certs.includes('mining commission') || hasAttachments) return 2
-  return 1
-}
-
 export function getProviderRateModel(provider: ServiceProvider): ServiceRateModelKey {
   if (provider.rateModel) return provider.rateModel
   const cat = resolveProviderCategory(provider)
@@ -246,7 +217,6 @@ export interface ServicesFilterState {
   q: string
   category: ServiceCategorySelection
   region: string
-  verification: ServiceVerificationFilter
   rateModel: ServiceRateModelFilter
 }
 
@@ -254,13 +224,7 @@ export const DEFAULT_SERVICES_FILTER: ServicesFilterState = {
   q: '',
   category: 'ALL',
   region: 'ALL',
-  verification: 'ALL',
   rateModel: 'ALL',
-}
-
-function minLevelForTier(tier: ServiceVerificationFilter): number {
-  const found = SERVICE_VERIFICATION_TIERS.find((t) => t.value === tier)
-  return found ? found.minLevel : 0
 }
 
 export function matchesProviderFilters(
@@ -268,11 +232,6 @@ export function matchesProviderFilters(
   filters: ServicesFilterState,
 ): boolean {
   if (filters.category !== 'ALL' && resolveProviderCategory(provider) !== filters.category) {
-    return false
-  }
-
-  const minLevel = minLevelForTier(filters.verification)
-  if (minLevel > 0 && getProviderVerificationTier(provider) < minLevel) {
     return false
   }
 
@@ -328,11 +287,6 @@ export function matchesLiveServiceFilters(
     } else if (resolveLiveServiceCategory(srv) !== filters.category) {
       return false
     }
-  }
-
-  const minLevel = minLevelForTier(filters.verification)
-  if (minLevel > 0 && getLiveServiceVerificationTier(srv) < minLevel) {
-    return false
   }
 
   if (filters.rateModel !== 'ALL' && getLiveServiceRateModel(srv) !== filters.rateModel) {

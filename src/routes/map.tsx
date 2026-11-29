@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight,
+  BadgeCheck,
   Crosshair,
   Info,
   MapPin,
@@ -23,7 +24,7 @@ import {
 import { resolveRegionMetadata } from '../data/tanzaniaRegionsGeoJson'
 import TanzaniaMap, { MapLegend } from '../components/TanzaniaMap'
 import TenementDossierGate from '../components/TenementDossierGate'
-import VerificationBadge from '../components/VerificationBadge'
+import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
 import {
   buildLiveOpportunityDossier,
   buildLiveProjectDossier,
@@ -264,7 +265,6 @@ function MapPage() {
   const [mineral, setMineral] = useState('')
   const [type, setType] = useState('')
   const [stage, setStage] = useState('')
-  const [minLevel, setMinLevel] = useState(0)
   const [selectedRegion, setSelectedRegion] = useState<string | null>(null)
   const [selectedDistrict, setSelectedDistrict] = useState<string>('')
   const [selectedId, setSelectedId] = useState<string | null>(PROJECTS[0].id)
@@ -386,10 +386,9 @@ function MapPage() {
         ) {
           return false
         }
-        if (p.verification.level < minLevel) return false
         return true
       }),
-    [mappedCatalog, mineral, type, stage, selectedRegion, selectedDistrict, minLevel],
+    [mappedCatalog, mineral, type, stage, selectedRegion, selectedDistrict],
   )
 
   const mapProjects = useMemo(
@@ -412,14 +411,13 @@ function MapPage() {
   )
 
   const hasActiveFilters = Boolean(
-    mineral || type || stage || minLevel > 0 || selectedRegion || selectedDistrict,
+    mineral || type || stage || selectedRegion || selectedDistrict,
   )
 
   const handleClearAllFilters = () => {
     setMineral('')
     setType('')
     setStage('')
-    setMinLevel(0)
     setSelectedRegion(null)
     setSelectedDistrict('')
   }
@@ -439,7 +437,7 @@ function MapPage() {
             </h1>
           </div>
 
-          <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 xl:w-auto xl:min-w-[780px]">
+          <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:w-auto xl:min-w-[680px]">
             <DarkSelect
               value={selectedRegion ?? ''}
               onChange={(val) => handleRegionChange(val || null)}
@@ -483,18 +481,6 @@ function MapPage() {
               options={STAGES}
               renderOption={tv}
             />
-            <select
-              value={minLevel}
-              onChange={(e) => setMinLevel(Number(e.target.value))}
-              className="h-10 min-w-0 w-full truncate rounded-md border border-paper/15 bg-ink-2 px-2.5 text-xs text-paper outline-none focus:border-gold sm:h-11 sm:px-3 sm:text-sm"
-              aria-label={t('mapPage.minVerification')}
-            >
-              {[0, 1, 2, 3, 4].map((l) => (
-                <option key={l} value={l}>
-                  {l === 0 ? t('mapPage.anyVerification') : t('mapPage.levelPlus', { level: l })}
-                </option>
-              ))}
-            </select>
           </div>
         </div>
 
@@ -579,7 +565,7 @@ function MapPage() {
                     <span className="font-mono text-[10px] tracking-[0.14em] text-paper/55">
                       {current.licence.reference || current.id}
                     </span>
-                    <VerificationBadge level={current.verification.level} />
+                    <VerifiedCounterpartyBadge size="sm" />
                   </div>
 
                   <h2 className="font-display mt-2.5 break-words text-xl leading-snug text-paper sm:text-2xl">
@@ -707,8 +693,9 @@ function MapPage() {
                             {p.district}, {p.region} · {item.precisionLabel}
                           </span>
                         </div>
-                        <span className="shrink-0 font-mono text-[10.5px] text-paper/45">
-                          L{p.verification.level}
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#B85D19]/40 bg-[#FAF8F5] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#B85D19]">
+                          <BadgeCheck size={10} className="shrink-0" />
+                          Verified
                         </span>
                       </button>
                     </li>
