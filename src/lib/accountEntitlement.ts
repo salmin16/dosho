@@ -188,28 +188,28 @@ export function getVerificationStatusPillMeta(status: CanonicalVerificationStatu
       return {
         label: 'Verified Counterparty',
         description: 'One-time credibility approved — direct publication enabled.',
-        pillClassName: 'border-[#86EFAC] bg-[#E7F3EC] text-[#14532D]',
+        pillClassName: 'border-[#B7D7C4] bg-[#E7F3EC] text-[#14532D]',
       }
     case 'pending_review':
       return {
         label: 'Verification Under Review',
         description:
           'Your one-time account verification is in the Admin Assessment Queue. You may save drafts while awaiting approval.',
-        pillClassName: 'border-[#F59E0B] bg-[#FEF3C7] text-[#78350F]',
+        pillClassName: 'border-[#E6C57A] bg-[#FEF3C7] text-[#78350F]',
       }
     case 'rejected':
       return {
         label: 'Clarification Needed',
         description:
           'Please review the administrator note and update your one-time verification details.',
-        pillClassName: 'border-[#EF4444] bg-[#FEE2E2] text-[#7F1D1D]',
+        pillClassName: 'border-[#E5B4B4] bg-[#FEE2E2] text-[#7F1D1D]',
       }
     default:
       return {
         label: 'Unverified Account',
         description:
           'Complete one-time account verification once to publish opportunities and services directly.',
-        pillClassName: 'border-[#EF4444] bg-[#FEE2E2] text-[#7F1D1D]',
+        pillClassName: 'border-[#E5B4B4] bg-[#FEE2E2] text-[#7F1D1D]',
       }
   }
 }

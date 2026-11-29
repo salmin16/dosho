@@ -220,40 +220,38 @@ function VerificationPage() {
           />
         ) : (
           /* Verified Counterparty Confirmation Panel */
-          <section className="rounded-2xl border border-[#86EFAC] bg-[#FAF8F5] p-6 shadow-2xs sm:p-8">
-            <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-              <div className="max-w-3xl">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <AccountVerificationStatusPill status="verified" />
-                  <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-3 py-1 font-mono text-[11px] font-semibold text-[#1C1917] tabular-nums">
-                    {tierLabel} · {quotaLabel}
-                  </span>
-                  {submittedApplicantLabel && (
-                    <span className="rounded-full border border-[#DDD4C4] bg-white px-3 py-1 font-mono text-[11px] font-medium text-[#44403C]">
-                      {submittedApplicantLabel}
+          <section className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 sm:p-8">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#E6DFD3] pb-4">
+              <AccountVerificationStatusPill status="verified" />
+              <p className="font-sans text-sm text-[#3F3F46] tabular-nums">
+                <span className="font-semibold text-[#1C1917]">{tierLabel}</span>
+                <span className="mx-2 text-[#B8AFA2]" aria-hidden="true">
+                  ·
+                </span>
+                <span>{quotaLabel}</span>
+                {submittedApplicantLabel && (
+                  <>
+                    <span className="mx-2 text-[#B8AFA2]" aria-hidden="true">
+                      ·
                     </span>
-                  )}
-                </div>
+                    <span>{submittedApplicantLabel}</span>
+                  </>
+                )}
+              </p>
+            </div>
 
-                <h2 className="mt-3 font-display text-2xl font-medium text-[#1C1917] sm:text-3xl">
+            <div className="mt-5 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+              <div className="max-w-3xl">
+                <h2 className="font-display text-2xl font-medium text-[#1C1917] sm:text-3xl">
                   Your account is verified for direct publishing
                 </h2>
-                <p className="mt-2 text-sm leading-relaxed text-[#44403C] lg:text-[15px]">
+                <p className="mt-2 font-sans text-sm leading-relaxed text-[#3F3F46] lg:text-[15px]">
                   Your one-time credibility review is complete. You can publish mining
-                  opportunities and services directly—no per-listing approval queue required.
-                  Your active{' '}
-                  <strong className="font-semibold text-[#1C1917]">{tierLabel}</strong> plan
-                  includes{' '}
-                  <strong className="font-semibold text-[#1C1917]">
-                    {gate.maxActiveListings < 0
-                      ? 'unlimited active listings'
-                      : `up to ${gate.maxActiveListings} active listings`}
-                  </strong>
-                  .
+                  opportunities and services directly with no per-listing approval queue.
                 </p>
 
                 {gate.reachedListingQuota && (
-                  <p className="mt-3 rounded-xl border border-[#F59E0B] bg-[#FEF3C7] px-4 py-2.5 text-xs font-medium text-[#78350F]">
+                  <p className="mt-3 rounded-xl border border-[#E6C57A] bg-[#FEF3C7] px-4 py-2.5 text-xs font-medium text-[#78350F]">
                     You are currently using all {gate.maxActiveListings} active listing slots
                     on Operator Pro. Archive an existing listing or upgrade to{' '}
                     <Link
@@ -311,7 +309,7 @@ function VerificationPage() {
 
             <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-3">
               {/* State 1: Unverified Account */}
-              <article className="flex flex-col justify-between rounded-2xl border border-[#EF4444]/40 bg-[#FAF8F5] p-6">
+              <article className="flex flex-col justify-between rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <AccountVerificationStatusPill status="unverified" />
@@ -343,7 +341,7 @@ function VerificationPage() {
               </article>
 
               {/* State 2: Verification Under Review */}
-              <article className="flex flex-col justify-between rounded-2xl border border-[#F59E0B]/55 bg-[#FAF8F5] p-6">
+              <article className="flex flex-col justify-between rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <AccountVerificationStatusPill status="pending_review" />
@@ -375,7 +373,7 @@ function VerificationPage() {
               </article>
 
               {/* State 3: Verified Counterparty */}
-              <article className="flex flex-col justify-between rounded-2xl border border-[#86EFAC] bg-[#FAF8F5] p-6">
+              <article className="flex flex-col justify-between rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <AccountVerificationStatusPill status="verified" />
