@@ -573,31 +573,40 @@ function Trust() {
     { icon: Flag, t: t('home.trust.t6'), d: t('home.trust.d6') },
   ]
   return (
-    <section className="bg-paper-2 px-5 py-24 lg:px-8 lg:py-32">
+    <section className="border-y border-[#E4DDD0] bg-[#F3EFE6] px-4 py-16 sm:px-6 lg:px-8 lg:py-24 xl:px-10">
       <div className="mx-auto w-full max-w-[1920px]">
-        <SectionHead
-          eyebrow={t('home.trust.eyebrow')}
-          title={
-            <>
-              {t('home.trust.titlePre')}
-              <em className="italic text-ochre">{t('home.trust.titleEm')}</em>
-            </>
-          }
-          body={t('home.trust.body')}
-        />
-        <div className="grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mb-12 max-w-2xl">
+          <p className="eyebrow mb-3 text-[#B85D19]">{t('home.trust.eyebrow')}</p>
+          <h2 className="font-display text-4xl font-light leading-[1.06] text-[#1C1917] md:text-5xl">
+            {t('home.trust.titlePre')}
+            <em className="italic text-[#B85D19]">{t('home.trust.titleEm')}</em>
+          </h2>
+          <p className="mt-4 text-base leading-relaxed text-[#3F3F46] lg:text-lg">
+            {t('home.trust.body')}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {trustItems.map(({ icon: Icon, t: title, d }) => (
-            <div key={title} className="border-t border-ink/15 pt-6">
-              <Icon className="text-ochre" size={22} />
-              <h3 className="font-display mt-5 text-2xl">{title}</h3>
-              <p className="mt-2 leading-relaxed text-stone">{d}</p>
+            <div key={title} className="border-t border-[#D6CEC0] pt-6">
+              <Icon className="text-[#B85D19]" size={22} strokeWidth={1.75} />
+              <h3 className="mt-4 font-display text-2xl font-normal text-[#1C1917]">
+                {title}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#3F3F46] lg:text-[15px]">
+                {d}
+              </p>
             </div>
           ))}
         </div>
-        <div className="mt-16 flex flex-col gap-4 rounded-xl border border-danger/25 bg-danger/[0.05] p-6 sm:flex-row sm:items-center">
-          <Users className="shrink-0 text-danger" />
-          <p className="text-sm leading-relaxed text-ink/80">
-            <strong>{t('home.trust.scamTitle')}</strong> {t('home.trust.scamBody')}
+
+        <div className="mt-14 flex flex-col gap-3.5 rounded-xl border border-[#D6CEC0] bg-[#FAF8F5] p-5 sm:flex-row sm:items-center sm:p-6">
+          <Users className="shrink-0 text-[#B85D19]" size={20} />
+          <p className="text-sm leading-relaxed text-[#3F3F46]">
+            <strong className="font-semibold text-[#1C1917]">
+              {t('home.trust.scamTitle')}
+            </strong>{' '}
+            {t('home.trust.scamBody')}
           </p>
         </div>
       </div>
