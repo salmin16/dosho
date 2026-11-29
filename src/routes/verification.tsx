@@ -21,7 +21,6 @@ import {
 } from '../components/OneTimeVerificationGate'
 import {
   APPLICANT_CATEGORY_LIST,
-  APPLICANT_VERIFICATION_PROFILES,
   getSubscriptionTierLabel,
   resolveAccountPublishingGate,
   type ApplicantCategory,
@@ -115,16 +114,6 @@ function VerificationPage() {
   )
 
   const tierLabel = getSubscriptionTierLabel(gate.subscription_tier)
-  const quotaLabel =
-    gate.subscription_tier === 'explorer'
-      ? '0 active listings · View-only'
-      : gate.maxActiveListings < 0
-        ? `${gate.activeListingsCount} / Unlimited active listings`
-        : `${gate.activeListingsCount} / ${gate.maxActiveListings} active listings`
-
-  const submittedApplicantLabel = latestSubmission
-    ? APPLICANT_VERIFICATION_PROFILES[latestSubmission.applicant_type].label
-    : null
   const isVerifiedUser = Boolean(session && gate.verification_status === 'verified')
 
   return (
@@ -223,20 +212,8 @@ function VerificationPage() {
           <section className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#E6DFD3] pb-4">
               <AccountVerificationStatusPill status="verified" />
-              <p className="font-sans text-sm text-[#3F3F46] tabular-nums">
-                <span className="font-semibold text-[#1C1917]">{tierLabel}</span>
-                <span className="mx-2 text-[#B8AFA2]" aria-hidden="true">
-                  ·
-                </span>
-                <span>{quotaLabel}</span>
-                {submittedApplicantLabel && (
-                  <>
-                    <span className="mx-2 text-[#B8AFA2]" aria-hidden="true">
-                      ·
-                    </span>
-                    <span>{submittedApplicantLabel}</span>
-                  </>
-                )}
+              <p className="font-sans text-sm font-semibold text-[#1C1917]">
+                {tierLabel}
               </p>
             </div>
 
