@@ -356,58 +356,84 @@ function HowItWorks() {
   const [tab, setTab] = useState<'investor' | 'owner'>('investor')
 
   const investorSteps = [
-    { t: t('home.how.inv1.t'), d: t('home.how.inv1.d') },
-    { t: t('home.how.inv2.t'), d: t('home.how.inv2.d') },
-    { t: t('home.how.inv3.t'), d: t('home.how.inv3.d') },
-    { t: t('home.how.inv4.t'), d: t('home.how.inv4.d') },
-    { t: t('home.how.inv5.t'), d: t('home.how.inv5.d') },
-    { t: t('home.how.inv6.t'), d: t('home.how.inv6.d') },
+    { num: '01', t: t('home.how.inv1.t'), d: t('home.how.inv1.d') },
+    { num: '02', t: t('home.how.inv2.t'), d: t('home.how.inv2.d') },
+    { num: '03', t: t('home.how.inv3.t'), d: t('home.how.inv3.d') },
   ]
   const ownerSteps = [
-    { t: t('home.how.own1.t'), d: t('home.how.own1.d') },
-    { t: t('home.how.own2.t'), d: t('home.how.own2.d') },
-    { t: t('home.how.own3.t'), d: t('home.how.own3.d') },
-    { t: t('home.how.own4.t'), d: t('home.how.own4.d') },
-    { t: t('home.how.own5.t'), d: t('home.how.own5.d') },
-    { t: t('home.how.own6.t'), d: t('home.how.own6.d') },
+    { num: '01', t: t('home.how.own1.t'), d: t('home.how.own1.d') },
+    { num: '02', t: t('home.how.own2.t'), d: t('home.how.own2.d') },
+    { num: '03', t: t('home.how.own3.t'), d: t('home.how.own3.d') },
   ]
   const steps = tab === 'investor' ? investorSteps : ownerSteps
 
   return (
-    <section id="how-it-works" className="scroll-mt-20 border-y border-ink/10 bg-paper-2 px-5 py-24 lg:px-8 lg:py-32">
+    <section
+      id="how-it-works"
+      className="scroll-mt-20 border-y border-[#E4DDD0] bg-[#F3EFE6] px-4 py-14 sm:px-6 lg:px-8 lg:py-20 xl:px-10"
+    >
       <div className="mx-auto w-full max-w-[1920px]">
-        <SectionHead
-          eyebrow={t('home.how.eyebrow')}
-          title={t('home.how.title')}
-          action={
-            <div className="inline-flex flex-wrap rounded-lg border border-ink/15 bg-paper p-1" role="tablist">
-              {(
-                [
-                  ['investor', t('home.how.forInvestors')],
-                  ['owner', t('home.how.forOwners')],
-                ] as const
-              ).map(([id, label]) => (
+        <div className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end lg:mb-10">
+          <div className="max-w-2xl">
+            <p className="eyebrow mb-2.5 text-[#B85D19]">{t('home.how.eyebrow')}</p>
+            <h2 className="font-display text-3xl font-light leading-[1.08] text-[#1C1917] sm:text-4xl lg:text-5xl">
+              {t('home.how.title')}
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#57534E] sm:text-base">
+              {t('home.how.subtitle')}
+            </p>
+          </div>
+
+          <div
+            className="inline-flex w-fit flex-wrap rounded-xl border border-[#E4DDD0] bg-[#FAF8F5] p-1"
+            role="tablist"
+            aria-label={t('home.how.eyebrow')}
+          >
+            {(
+              [
+                ['investor', t('home.how.forInvestors')],
+                ['owner', t('home.how.forOwners')],
+              ] as const
+            ).map(([id, label]) => {
+              const active = tab === id
+              return (
                 <button
                   key={id}
+                  type="button"
                   role="tab"
-                  aria-selected={tab === id}
+                  aria-selected={active}
                   onClick={() => setTab(id)}
-                  className={`rounded-md px-4 py-2 text-sm font-semibold transition ${
-                    tab === id ? 'bg-ink text-paper' : 'text-stone hover:text-ink'
+                  className={`min-h-[40px] rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+                    active
+                      ? 'bg-[#B85D19] text-[#FAF8F5] shadow-2xs'
+                      : 'text-[#57534E] hover:text-[#1C1917]'
                   }`}
                 >
                   {label}
                 </button>
-              ))}
-            </div>
-          }
-        />
-        <ol key={tab} className="grid gap-px overflow-hidden rounded-xl border border-ink/10 bg-ink/10 sm:grid-cols-2 lg:grid-cols-3">
-          {steps.map((s, i) => (
-            <li key={s.t} className="bg-paper p-7 animate-rise" style={{ animationDelay: `${i * 70}ms` }}>
-              <span className="font-mono text-xs text-ochre">{String(i + 1).padStart(2, '0')}</span>
-              <h3 className="font-display mt-4 text-2xl font-normal">{s.t}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-stone">{s.d}</p>
+              )
+            })}
+          </div>
+        </div>
+
+        <ol
+          role="tabpanel"
+          className="grid grid-cols-1 gap-5 lg:grid-cols-3"
+        >
+          {steps.map((s) => (
+            <li
+              key={`${tab}-${s.num}`}
+              className="flex flex-col rounded-xl border border-[#E4DDD0] bg-[#FAF8F5] p-5 lg:p-6"
+            >
+              <span className="font-mono text-xs font-bold tracking-[0.14em] text-[#B85D19] tabular-nums">
+                {s.num}
+              </span>
+              <h3 className="mt-3 font-display text-xl font-medium leading-snug text-[#18181B] lg:text-2xl">
+                {s.t}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#44403C] lg:text-[15px]">
+                {s.d}
+              </p>
             </li>
           ))}
         </ol>
