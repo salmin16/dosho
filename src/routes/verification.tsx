@@ -410,80 +410,82 @@ function VerificationPage() {
         </div>
       </section>
 
-      {/* Role-Specific Verification Requirements */}
-      <section className="border-t border-[#E4DDD0] bg-[#FAF8F5]">
-        <div className="mx-auto w-full max-w-[1920px] px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
-          <div className="max-w-2xl">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
-              Tailored Credibility Intake
-            </p>
-            <h2 className="mt-2 font-display text-3xl font-light text-[#1C1917] sm:text-4xl">
-              Documents matched to your applicant profile
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
-              Select the single profile that reflects how you operate. Documents are stored in
-              encrypted private storage and reviewed exclusively by MineConnect&apos;s
-              compliance desk.
-            </p>
-          </div>
+      {/* Role-Specific Verification Requirements (hidden for already-verified accounts) */}
+      {!(session && gate.verification_status === 'verified') && (
+        <section className="border-t border-[#E4DDD0] bg-[#FAF8F5]">
+          <div className="mx-auto w-full max-w-[1920px] px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
+            <div className="max-w-2xl">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
+                Tailored Credibility Intake
+              </p>
+              <h2 className="mt-2 font-display text-3xl font-light text-[#1C1917] sm:text-4xl">
+                Documents matched to your applicant profile
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
+                Select the single profile that reflects how you operate. Documents are stored in
+                encrypted private storage and reviewed exclusively by MineConnect&apos;s
+                compliance desk.
+              </p>
+            </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-3">
-            {APPLICANT_CATEGORY_LIST.map((spec) => {
-              const Icon = APPLICANT_ICONS[spec.id]
-              return (
-                <article
-                  key={spec.id}
-                  className="flex flex-col justify-between rounded-2xl border border-[#E4DDD0] bg-[#F3EFE6]/60 p-6"
-                >
-                  <div>
-                    <div className="flex items-center gap-2.5">
-                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#B85D19]/30 bg-[#FAF8F5] text-[#B85D19]">
-                        <Icon size={18} />
-                      </span>
-                      <h3 className="font-display text-xl font-medium text-[#1C1917]">
-                        {spec.label}
-                      </h3>
-                    </div>
-                    <p className="mt-3 text-xs leading-relaxed text-[#44403C]">
-                      {spec.subtitle}
-                    </p>
+            <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-3">
+              {APPLICANT_CATEGORY_LIST.map((spec) => {
+                const Icon = APPLICANT_ICONS[spec.id]
+                return (
+                  <article
+                    key={spec.id}
+                    className="flex flex-col justify-between rounded-2xl border border-[#E4DDD0] bg-[#F3EFE6]/60 p-6"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#B85D19]/30 bg-[#FAF8F5] text-[#B85D19]">
+                          <Icon size={18} />
+                        </span>
+                        <h3 className="font-display text-xl font-medium text-[#1C1917]">
+                          {spec.label}
+                        </h3>
+                      </div>
+                      <p className="mt-3 text-xs leading-relaxed text-[#44403C]">
+                        {spec.subtitle}
+                      </p>
 
-                    <div className="mt-5 space-y-2.5 border-t border-[#E4DDD0] pt-4">
-                      <span className="block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                        Verification Checklist
-                      </span>
-                      {spec.documents.map((doc) => (
-                        <div
-                          key={doc.slotKey}
-                          className="rounded-xl border border-[#E4DDD0] bg-[#FAF8F5] p-3"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-[#1C1917]">
-                              {doc.label}
-                            </span>
-                            <span
-                              className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase ${
-                                doc.required
-                                  ? 'border-[#B85D19]/35 bg-[#B85D19]/10 text-[#B85D19]'
-                                  : 'border-[#DDD4C4] bg-[#F3EFE6] text-[#57534E]'
-                              }`}
-                            >
-                              {doc.required ? 'Required' : 'Optional'}
-                            </span>
+                      <div className="mt-5 space-y-2.5 border-t border-[#E4DDD0] pt-4">
+                        <span className="block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
+                          Verification Checklist
+                        </span>
+                        {spec.documents.map((doc) => (
+                          <div
+                            key={doc.slotKey}
+                            className="rounded-xl border border-[#E4DDD0] bg-[#FAF8F5] p-3"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-[#1C1917]">
+                                {doc.label}
+                              </span>
+                              <span
+                                className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase ${
+                                  doc.required
+                                    ? 'border-[#B85D19]/35 bg-[#B85D19]/10 text-[#B85D19]'
+                                    : 'border-[#DDD4C4] bg-[#F3EFE6] text-[#57534E]'
+                                }`}
+                              >
+                                {doc.required ? 'Required' : 'Optional'}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-[11px] leading-relaxed text-[#57534E]">
+                              {doc.hint}
+                            </p>
                           </div>
-                          <p className="mt-1 text-[11px] leading-relaxed text-[#57534E]">
-                            {doc.hint}
-                          </p>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                </article>
-              )
-            })}
+                  </article>
+                )
+              })}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Regulatory Boundaries & Post-Publication Oversight */}
       <section className="border-t border-[#E4DDD0] bg-[#F3EFE6]">
