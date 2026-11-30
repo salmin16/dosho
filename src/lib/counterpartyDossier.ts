@@ -1,5 +1,6 @@
 import type { Project, ServiceProvider } from '../data/fixtures'
 import type {
+  OpportunityMode,
   ProtectedDossierAttachment,
   UserListedProject,
   UserOpportunityRecord,
@@ -20,6 +21,11 @@ export interface CounterpartyDossierData {
   listingId: string
   ownerId?: string | null
   counterpartyId: string
+  counterpartySlug?: string | null
+  opportunityMode?: OpportunityMode
+  isRedactedTender?: boolean
+  submissionDeadline?: string | null
+  deliverables?: string[]
   recordCode: string
   title: string
   mineralsOrCategory: string[]
@@ -263,6 +269,76 @@ export function buildLiveServiceDossier(
 export function buildLiveOpportunityDossier(
   opp: UserOpportunityRecord,
 ): CounterpartyDossierData {
+  const details =
+    opp.structured_details && typeof opp.structured_details === 'object'
+      ? (opp.structured_details as Record<string, unknown>)
+      : null
+  const opportunityMode: OpportunityMode =
+    opp.opportunity_mode === 'procurement_tender' ||
+    details?.opportunityMode === 'procurement_tender'
+      ? 'procurement_tender'
+      : 'asset_jv_offtake'
+  const isRedactedTender =
+    opportunityMode === 'procurement_tender' &&
+    Boolean(opp.is_redacted_tender || details?.redacted === true)
+
+  const deliverables: string[] = isRedactedTender
+    ? []
+    : Array.isArray(opp.deliverables) && opp.deliverables.length > 0
+      ? opp.deliverables.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+      : Array.isArray(details?.deliverables)
+        ? details.deliverables.filter(
+            (x): x is string => typeof x === 'string' && x.trim().length > 0,
+          )
+        : []
+
+  // STRICT ANTI-CIRCUMVENTION: Never construct counterpartyId, slug, or contact tokens on redacted tenders
+  if (isRedactedTender) {
+    const regionOnly =
+      typeof details?.region === 'string' && details.region.trim()
+        ? details.region.trim()
+        : opp.location || 'Tanzania'
+    const disciplineLabel =
+      typeof details?.tenderDiscipline === 'string' && details.tenderDiscipline.trim()
+        ? details.tenderDiscipline.trim()
+        : opp.category || 'Subcontract Tender'
+
+    return {
+      entityKind: 'opportunity',
+      listingId: opp.id,
+      ownerId: null,
+      counterpartyId: '',
+      counterpartySlug: null,
+      opportunityMode: 'procurement_tender',
+      isRedactedTender: true,
+      submissionDeadline: opp.submission_deadline ?? opp.deadline ?? null,
+      deliverables: [],
+      recordCode: opp.reference_code,
+      title: opp.title,
+      mineralsOrCategory: [disciplineLabel],
+      regionLabel: regionOnly,
+      scopeSummary:
+        'Anonymized procurement & subcontracting demand preview from a verified Tanzanian mining operator.',
+      licenceClass: 'Subcontract Tender',
+      licenceClassFull: 'Procurement / Subcontract Tender',
+      licenceReference: '',
+      licenceStatus: 'Open for Bids',
+      licenceDates: opp.deadline ? `Submission Deadline: ${opp.deadline}` : undefined,
+      verificationLevel: 'L1',
+      verificationStatus: 'Verified Counterparty',
+      verificationAuthority: 'MineConnect Counterparty Verification',
+      complianceNotes: [],
+      counterpartyName: 'Verified Operator',
+      counterpartyRole: 'Procurement / Subcontract Tender',
+      companyRegistration: '',
+      localContentRef: '',
+      directPhone: '',
+      directEmail: '',
+      responseSla: opp.deadline ? `Submission Deadline ${opp.deadline}` : 'Open Tender',
+      attachments: [],
+    }
+  }
+
   const contact = buildContactTokens(opp.reference_code || opp.id, opp.organization)
   const attachments: ProtectedDossierAttachment[] = Array.isArray(opp.attachments)
     ? opp.attachments.map((att) => ({
@@ -283,15 +359,29 @@ export function buildLiveOpportunityDossier(
       ownerId: opp.user_id,
       name: opp.organization,
     }),
+    counterpartySlug: opp.counterparty_slug ?? null,
+    opportunityMode,
+    isRedactedTender: false,
+    submissionDeadline: opp.submission_deadline ?? opp.deadline ?? null,
+    deliverables,
     recordCode: opp.reference_code,
     title: opp.title,
     mineralsOrCategory: [opp.category],
     regionLabel: opp.location,
     scopeSummary: opp.description,
-    licenceClass: 'PL · ML · SML',
-    licenceClassFull: `${opp.category} Procurement / Site Opportunity (Mining Act Cap. 123)`,
+    licenceClass:
+      opportunityMode === 'procurement_tender' ? 'Subcontract Tender' : 'PL · ML · SML',
+    licenceClassFull:
+      opportunityMode === 'procurement_tender'
+        ? 'Procurement / Subcontract Tender (Reverse Bidding Desk)'
+        : `${opp.category} Procurement / Site Opportunity (Mining Act Cap. 123)`,
     licenceReference: opp.reference_code,
-    licenceStatus: opp.status === 'active' ? 'Active Tender / Opportunity' : opp.status,
+    licenceStatus:
+      opp.status === 'active'
+        ? opportunityMode === 'procurement_tender'
+          ? 'Open for Bids'
+          : 'Active Tender / Opportunity'
+        : opp.status,
     licenceDates: `Submission Deadline: ${opp.deadline}`,
     verificationLevel: opp.approved || opp.status === 'active' ? 'L1' : 'L0',
     verificationStatus: 'Verified Counterparty',
@@ -309,7 +399,10 @@ export function buildLiveOpportunityDossier(
             },
           ],
     counterpartyName: opp.organization,
-    counterpartyRole: `${opp.category} Issuer`,
+    counterpartyRole:
+      opportunityMode === 'procurement_tender'
+        ? 'Verified Tender Issuer'
+        : `${opp.category} Issuer`,
     companyRegistration: contact.companyRegistration,
     localContentRef: contact.localContentRef,
     directPhone: contact.directPhone,

@@ -14,9 +14,11 @@ import {
 import { PROJECTS, formatUsd } from '../data/fixtures'
 import { getDistrictsForRegion } from '../data/tanzaniaDistricts'
 import { useSavedProjects } from '../lib/saved'
-import { fetchApprovedPublicOpportunities } from '../lib/supabaseAuth'
+import { fetchApprovedPublicOpportunities, useAuthState } from '../lib/supabaseAuth'
+import { useSubscription } from '../lib/subscriptions'
 import { useI18n } from '../i18n'
 import ProjectCard, {
+  AnonymizedTenderCard,
   EditorialOpportunityCard,
   resolveOpportunityCoverUrl,
 } from '../components/ProjectCard'
@@ -107,6 +109,8 @@ function buildInitialFiltersFromSearch(search: SearchParams): OpportunitiesFilte
 
 function Opportunities() {
   const { t, tv, localizeProject } = useI18n()
+  const { session } = useAuthState()
+  const { isPaidActive, subscriptionTier } = useSubscription()
   const search = Route.useSearch()
   const navigate = useNavigate({ from: '/opportunities' })
   const { saved, isSaved, toggle } = useSavedProjects()
@@ -154,7 +158,7 @@ function Opportunities() {
     return () => {
       active = false
     }
-  }, [])
+  }, [session?.user.id, isPaidActive, subscriptionTier])
 
   const results = useMemo(
     () => filterAndSortProjects(PROJECTS, filters, saved, localizeProject, tv),
@@ -191,6 +195,16 @@ function Opportunities() {
         key: 'q',
         label: `Search: "${filters.q.trim()}"`,
         clear: () => setFilters((prev) => ({ ...prev, q: '' })),
+      })
+    }
+    if (filters.mode !== 'ALL') {
+      chips.push({
+        key: 'mode',
+        label:
+          filters.mode === 'procurement_tender'
+            ? 'Procurement / Subcontract Tenders'
+            : 'Asset / JV / Offtake',
+        clear: () => setFilters((prev) => ({ ...prev, mode: 'ALL' })),
       })
     }
     if (filters.category !== 'ALL') {
@@ -287,7 +301,42 @@ function Opportunities() {
           </div>
 
           {/* Purpose-Built Full-Width Opportunities Filtering Model */}
-          <div className="mt-8 rounded-2xl border border-ink/12 bg-white/90 p-3.5 shadow-2xs sm:p-4">
+          <div className="mt-8 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-3.5 shadow-2xs sm:p-4">
+            {/* Opportunity Mode Filter Strip */}
+            <div
+              role="tablist"
+              aria-label="Filter by opportunity mode"
+              className="mb-3 flex flex-wrap items-center gap-2 border-b border-[#E6DFD3] pb-3"
+            >
+              {(
+                [
+                  ['ALL', 'All Opportunities'],
+                  ['asset_jv_offtake', 'Asset / JV / Offtake'],
+                  ['procurement_tender', 'Procurement / Subcontract Tenders'],
+                ] as const
+              ).map(([modeKey, modeLabel]) => {
+                const active = filters.mode === modeKey
+                return (
+                  <button
+                    key={modeKey}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() =>
+                      setFilters((prev) => ({ ...prev, mode: modeKey }))
+                    }
+                    className={`min-h-[36px] rounded-full border px-3.5 py-1 font-sans text-xs font-semibold transition ${
+                      active
+                        ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF8F5]'
+                        : 'border-[#DDD4C4] bg-white text-[#57534E] hover:border-[#B85D19] hover:text-[#1C1917]'
+                    }`}
+                  >
+                    {modeLabel}
+                  </button>
+                )
+              })}
+            </div>
+
             {/* Row 1: Primary Search + Category + Desktop Core Mining Selectors */}
             <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-center">
               {/* Real-time Search Input (16px / text-base) */}
@@ -884,6 +933,32 @@ function Opportunities() {
                       opp.structured_details && typeof opp.structured_details === 'object'
                         ? (opp.structured_details as Record<string, unknown>)
                         : null
+                    const isProcurementTender =
+                      opp.opportunity_mode === 'procurement_tender' ||
+                      details?.opportunityMode === 'procurement_tender'
+                    const isRedacted = Boolean(
+                      opp.is_redacted_tender || details?.redacted === true,
+                    )
+
+                    if (isRedacted) {
+                      const regionOnly =
+                        typeof details?.region === 'string' && details.region.trim()
+                          ? details.region.trim()
+                          : opp.location || 'Tanzania'
+                      return (
+                        <AnonymizedTenderCard
+                          key={`opp-${opp.id}`}
+                          title={opp.title}
+                          region={regionOnly}
+                          deadline={opp.deadline}
+                          referenceCode={opp.reference_code}
+                          onClick={() =>
+                            setActiveLiveDossier(buildLiveOpportunityDossier(opp))
+                          }
+                        />
+                      )
+                    }
+
                     const coverUrl = resolveOpportunityCoverUrl({
                       coverUrl:
                         typeof details?.coverImageUrl === 'string'
@@ -902,7 +977,16 @@ function Opportunities() {
                         title={opp.title}
                         issuer={opp.organization}
                         counterpartyId={opp.user_id}
-                        counterpartyRole={`${opp.category} Issuer`}
+                        counterpartyRole={
+                          isProcurementTender
+                            ? 'Verified Tender Issuer'
+                            : `${opp.category} Issuer`
+                        }
+                        modeLabel={
+                          isProcurementTender
+                            ? 'Procurement / Subcontract Tender'
+                            : null
+                        }
                         onClick={() => setActiveLiveDossier(buildLiveOpportunityDossier(opp))}
                       />
                     )

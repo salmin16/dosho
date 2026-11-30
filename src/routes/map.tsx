@@ -34,7 +34,8 @@ import {
 } from '../lib/counterpartyDossier'
 import { img } from '../lib/img'
 import { formatOpportunityCategory } from '../lib/opportunityCategories'
-import { fetchApprovedPublicOpportunities } from '../lib/supabaseAuth'
+import { fetchApprovedPublicOpportunities, useAuthState } from '../lib/supabaseAuth'
+import { useSubscription } from '../lib/subscriptions'
 import {
   matchesDistrictFilter,
   parseAndValidateTanzaniaCoordinates,
@@ -262,6 +263,8 @@ function liveProjectToProject(proj: UserListedProject): {
 
 function MapPage() {
   const { t, tv, localizeProject } = useI18n()
+  const { session } = useAuthState()
+  const { isPaidActive, subscriptionTier } = useSubscription()
   const formatUsd = formatCurrencyFromUsd
   const navigate = useNavigate()
 
@@ -281,13 +284,24 @@ function MapPage() {
     let active = true
     void fetchApprovedPublicOpportunities().then((res) => {
       if (!active) return
-      setLiveOpps(res.opportunities)
+      // Exclude redacted procurement tenders from GIS map pins (zero district/GPS clues for Explorer/signed-out)
+      setLiveOpps(
+        res.opportunities.filter(
+          (opp) =>
+            !opp.is_redacted_tender &&
+            !(
+              opp.structured_details &&
+              typeof opp.structured_details === 'object' &&
+              (opp.structured_details as Record<string, unknown>).redacted === true
+            ),
+        ),
+      )
       setLiveProjects(res.projects)
     })
     return () => {
       active = false
     }
-  }, [])
+  }, [session?.user.id, isPaidActive, subscriptionTier])
 
   // Whenever Region changes (via dropdown, polygon click, or Reset), cleanly reset District
   const handleRegionChange = useCallback((nextRegion: string | null) => {

@@ -52,6 +52,7 @@ export interface TenementDossierGateProps {
 
 const INQUIRY_TYPES: readonly ListingInquiryType[] = [
   'RFQ',
+  'Tender Bid',
   'Expression of Interest',
   'Technical Due Diligence',
 ]
@@ -87,6 +88,11 @@ export default function TenementDossierGate({
         (subscriptionTier === 'operator_pro' || subscriptionTier === 'institutional')))
   const isDormant = accountState === 'dormant'
 
+  const isProcurementTender = dossier.opportunityMode === 'procurement_tender'
+  const isAnonymizedTender = Boolean(
+    dossier.isRedactedTender || (isProcurementTender && !hasUnlockedTier),
+  )
+
   // Protected dossier state (loaded ONLY when unlocked via Supabase RLS)
   const [protectedRecord, setProtectedRecord] =
     useState<ProtectedListingDossierRecord | null>(null)
@@ -95,12 +101,16 @@ export default function TenementDossierGate({
   >([])
   const [loadingProtected, setLoadingProtected] = useState(false)
 
-  // Inline RFQ / Expression of Interest form state (isolated from live FX ticks)
+  // Inline RFQ / Tender Bid / Expression of Interest form state (isolated from live FX ticks)
   const [inquiryType, setInquiryType] = useState<ListingInquiryType>(
-    dossier.entityKind === 'service' ? 'RFQ' : 'Expression of Interest',
+    isProcurementTender
+      ? 'Tender Bid'
+      : dossier.entityKind === 'service'
+        ? 'RFQ'
+        : 'Expression of Interest',
   )
   const [subject, setSubject] = useState(
-    `${dossier.entityKind === 'service' ? 'RFQ' : 'EOI'}: ${dossier.title}`,
+    `${isProcurementTender ? 'Bid / Quote' : dossier.entityKind === 'service' ? 'RFQ' : 'EOI'}: ${dossier.title}`,
   )
   const [message, setMessage] = useState('')
   const [submittingRfq, setSubmittingRfq] = useState(false)
@@ -109,18 +119,22 @@ export default function TenementDossierGate({
 
   useEffect(() => {
     setInquiryType(
-      dossier.entityKind === 'service' ? 'RFQ' : 'Expression of Interest',
+      isProcurementTender
+        ? 'Tender Bid'
+        : dossier.entityKind === 'service'
+          ? 'RFQ'
+          : 'Expression of Interest',
     )
     setSubject(
-      `${dossier.entityKind === 'service' ? 'RFQ' : 'EOI'}: ${dossier.title}`,
+      `${isProcurementTender ? 'Bid / Quote' : dossier.entityKind === 'service' ? 'RFQ' : 'EOI'}: ${dossier.title}`,
     )
     setMessage('')
     setRfqError(null)
     setRfqConfirmation(null)
-  }, [dossier.listingId, dossier.entityKind, dossier.title])
+  }, [dossier.listingId, dossier.entityKind, dossier.title, isProcurementTender])
 
   useEffect(() => {
-    if (!hasUnlockedTier) {
+    if (!hasUnlockedTier || isAnonymizedTender) {
       setProtectedRecord(null)
       setSignedAttachments([])
       return
@@ -215,14 +229,22 @@ export default function TenementDossierGate({
     ? protectedRecord?.licence_reference_full || dossier.licenceReference
     : ''
 
-  const counterpartySlug = resolveCounterpartySlugParam({
-    ownerId: dossier.ownerId,
-    counterpartyId: dossier.counterpartyId,
-    name: dossier.counterpartyName,
-  })
+  const counterpartySlug = isAnonymizedTender
+    ? null
+    : dossier.counterpartySlug ||
+      resolveCounterpartySlugParam({
+        ownerId: dossier.ownerId,
+        counterpartyId: dossier.counterpartyId,
+        name: dossier.counterpartyName,
+      })
 
-  const sectionHeading =
-    dossier.entityKind === 'service'
+  const sectionHeading = isProcurementTender
+    ? ui(
+        'Procurement / Subcontract Tender',
+        'Zabuni ya Ununuzi / Ukandarasi',
+        'Licitación de Subcontratación',
+      )
+    : dossier.entityKind === 'service'
       ? ui(
           'Service Specifications & Counterparty Dossier',
           'Maelezo ya Huduma na Faili la Mtoa Huduma',
@@ -244,19 +266,21 @@ export default function TenementDossierGate({
               {dossier.recordCode}
             </span>
             <VerifiedCounterpartyBadge size="sm" />
-            <CounterpartyAlertButton
-              counterpartyId={dossier.counterpartyId}
-              counterpartyName={dossier.counterpartyName}
-              counterpartyRole={dossier.counterpartyRole}
-              counterpartyKind={
-                dossier.entityKind === 'service'
-                  ? 'service_provider'
-                  : 'opportunity_issuer'
-              }
-              size="xs"
-              alignMenu="left"
-            />
-            {hasUnlockedTier && (
+            {!isAnonymizedTender && dossier.counterpartyId && (
+              <CounterpartyAlertButton
+                counterpartyId={dossier.counterpartyId}
+                counterpartyName={dossier.counterpartyName}
+                counterpartyRole={dossier.counterpartyRole}
+                counterpartyKind={
+                  dossier.entityKind === 'service'
+                    ? 'service_provider'
+                    : 'opportunity_issuer'
+                }
+                size="xs"
+                alignMenu="left"
+              />
+            )}
+            {hasUnlockedTier && !isAnonymizedTender && (
               <span className="inline-flex items-center gap-1 rounded-full border border-[#B7D7C4] bg-[#E7F3EC] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#14532D]">
                 <Unlock size={11} />
                 {isOwner ? 'Listing Owner' : `${plan.name} Unlocked`}
@@ -268,19 +292,25 @@ export default function TenementDossierGate({
           </h3>
           {variant === 'modal' && (
             <p className="mt-0.5 font-sans text-xs text-[#57534E]">
-              {counterpartySlug ? (
-                <Link
-                  to="/counterparty/$slug"
-                  params={{ slug: counterpartySlug }}
-                  onClick={() => onClose?.()}
-                  className="font-semibold text-[#1C1917] underline decoration-[#B85D19]/50 underline-offset-2 transition hover:text-[#B85D19]"
-                >
-                  {dossier.counterpartyName}
-                </Link>
+              {isAnonymizedTender ? (
+                <>Verified Operator · Anonymized Subcontract Tender Preview</>
+              ) : counterpartySlug ? (
+                <>
+                  <Link
+                    to="/counterparty/$slug"
+                    params={{ slug: counterpartySlug }}
+                    onClick={() => onClose?.()}
+                    className="font-semibold text-[#1C1917] underline decoration-[#B85D19]/50 underline-offset-2 transition hover:text-[#B85D19]"
+                  >
+                    {dossier.counterpartyName}
+                  </Link>{' '}
+                  · {sectionHeading}
+                </>
               ) : (
-                dossier.counterpartyName
-              )}{' '}
-              · {sectionHeading}
+                <>
+                  {dossier.counterpartyName} · {sectionHeading}
+                </>
+              )}
             </p>
           )}
         </div>
@@ -298,6 +328,84 @@ export default function TenementDossierGate({
       </div>
 
       {/* Body Content */}
+      {isAnonymizedTender ? (
+        /* STRICT SERVER-REDACTED PROCUREMENT TENDER PREVIEW FOR EXPLORER & SIGNED-OUT VISITORS */
+        <div className="space-y-5 p-4 sm:p-6">
+          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="min-w-0 rounded-xl border border-[#E6DFD3] bg-white p-3.5">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                Subcontract Category
+              </span>
+              <p className="mt-1.5 font-sans text-sm font-semibold text-[#1C1917]">
+                {dossier.mineralsOrCategory[0] || 'Subcontract Tender'}
+              </p>
+            </div>
+            <div className="min-w-0 rounded-xl border border-[#E6DFD3] bg-white p-3.5">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                Region (Mkoa)
+              </span>
+              <div className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-[#1C1917]">
+                <MapPin size={13} className="shrink-0 text-[#B85D19]" />
+                <span className="truncate">{dossier.regionLabel}</span>
+              </div>
+              <p className="mt-0.5 text-[11px] text-[#57534E]">
+                District &amp; site coordinates hidden until unlocked
+              </p>
+            </div>
+            <div className="min-w-0 rounded-xl border border-[#E6DFD3] bg-white p-3.5">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                Submission Deadline
+              </span>
+              <p className="mt-1.5 font-sans text-sm font-semibold text-[#B85D19] tabular-nums">
+                {dossier.licenceDates
+                  ? dossier.licenceDates.replace(/^Submission Deadline:\s*/i, '')
+                  : 'Open Tender'}
+              </p>
+            </div>
+          </div>
+
+          <section className="rounded-2xl border border-[#DDD4C4] bg-[#F3EFE6] p-5 sm:p-6">
+            <div className="flex items-center gap-2 border-b border-[#E6DFD3] pb-3">
+              <Lock size={16} className="text-[#B85D19]" />
+              <h4 className="font-display text-lg font-medium text-[#1C1917] sm:text-xl">
+                Verified Counterparty &amp; Tender Deliverables Locked
+              </h4>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-[#3F3F46]">
+              To protect verified mining operators from off-platform circumvention, issuer
+              identity, <strong className="font-semibold text-[#1C1917]">District (Wilaya)</strong>{' '}
+              and site placement, full tender deliverables, and bid submission are reserved
+              for active <strong className="font-semibold text-[#1C1917]">Operator Pro</strong>{' '}
+              and <strong className="font-semibold text-[#1C1917]">Institutional / JV Desk</strong>{' '}
+              subscribers.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <Link
+                to="/pricing"
+                search={{ plan: 'pro', checkout: '1' } as unknown as undefined}
+                onClick={onClose}
+                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12]"
+              >
+                <span>
+                  Upgrade to Operator Pro to Reveal Counterparty, Full Scope &amp; Submit Bid
+                </span>
+                <ArrowRight size={15} className="shrink-0" />
+              </Link>
+              {!session && (
+                <Link
+                  to="/login"
+                  onClick={onClose}
+                  className="inline-flex min-h-[46px] items-center justify-center rounded-xl border border-[#DDD4C4] bg-white px-4 py-2.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917]"
+                >
+                  Sign In
+                </Link>
+              )}
+            </div>
+          </section>
+
+          <VerificationLimitsNotice compact />
+        </div>
+      ) : (
       <div className="space-y-5 p-4 sm:p-6">
         {/* PUBLIC SPECIFICATIONS (Visible to everyone) */}
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -382,6 +490,21 @@ export default function TenementDossierGate({
           <p className="mt-3 text-sm leading-relaxed text-[#3F3F46]">
             {dossier.scopeSummary}
           </p>
+          {dossier.deliverables && dossier.deliverables.length > 0 && (
+            <div className="mt-4 border-t border-[#EFEAE0] pt-3.5">
+              <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
+                Tender Scope &amp; Deliverables ({dossier.deliverables.length})
+              </span>
+              <ul className="mt-2 space-y-1.5 text-xs text-[#3F3F46]">
+                {dossier.deliverables.map((item, idx) => (
+                  <li key={`${item}-${idx}`} className="flex items-start gap-2">
+                    <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-[#14532D]" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {dossier.complianceNotes.length > 0 && (
             <ul className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {dossier.complianceNotes.map((note, idx) => (
@@ -578,7 +701,9 @@ export default function TenementDossierGate({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h5 className="font-display text-lg font-medium text-[#1C1917]">
-                    Send RFQ / Expression of Interest
+                    {isProcurementTender
+                      ? 'Submit Bid / Quote'
+                      : 'Send RFQ / Expression of Interest'}
                   </h5>
                   <span className="font-mono text-[10px] uppercase tracking-wider text-[#57534E]">
                     Logged to Counterparty Inbox
@@ -690,8 +815,12 @@ export default function TenementDossierGate({
                     <Send size={14} />
                     <span>
                       {submittingRfq
-                        ? 'Sending Inquiry...'
-                        : 'Send RFQ / Expression of Interest'}
+                        ? isProcurementTender
+                          ? 'Submitting Bid...'
+                          : 'Sending Inquiry...'
+                        : isProcurementTender
+                          ? 'Submit Bid / Quote'
+                          : 'Send RFQ / Expression of Interest'}
                     </span>
                   </button>
                 </div>
@@ -702,6 +831,7 @@ export default function TenementDossierGate({
 
         <VerificationLimitsNotice compact />
       </div>
+      )}
     </div>
   )
 

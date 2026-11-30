@@ -2297,11 +2297,14 @@ export async function createGuidedOpportunitySubmission(input: {
   title: string
   organization: string
   category: OpportunitySubmissionCategory
+  opportunityMode?: 'asset_jv_offtake' | 'procurement_tender'
   location: string
   deadline: string
+  submissionDeadline?: string | null
   compensationUsd: number
   description: string
   requirements: string[]
+  deliverables?: string[]
   directPublish?: boolean
   structuredDetails?: Record<string, unknown>
   preparedAttachments?: Array<{
@@ -2380,14 +2383,31 @@ export async function createGuidedOpportunitySubmission(input: {
 
   const publishDirectly = isVerifiedIssuer
   const targetStatus = publishDirectly ? ('active' as const) : ('pending' as const)
+  const resolvedMode: 'asset_jv_offtake' | 'procurement_tender' =
+    input.opportunityMode === 'procurement_tender'
+      ? 'procurement_tender'
+      : 'asset_jv_offtake'
+  const cleanDeliverables = Array.isArray(input.deliverables)
+    ? input.deliverables.map((d) => sanitizeString(d, 240)).filter(Boolean).slice(0, 20)
+    : []
+  const resolvedSubmissionDeadline =
+    input.submissionDeadline && input.submissionDeadline.trim()
+      ? input.submissionDeadline.trim()
+      : /^\d{4}-\d{2}-\d{2}$/.test(deadline)
+        ? `${deadline}T23:59:59Z`
+        : null
+
   const mergedStructuredDetails = {
     ...(input.structuredDetails ?? {}),
+    opportunityMode: resolvedMode,
+    deliverables: cleanDeliverables,
+    submissionDeadline: resolvedSubmissionDeadline,
     issuerVerified: publishDirectly,
     issuerVerificationLevel: publishDirectly ? issuerVerificationLevel : 'L0',
     publishedDirectly: publishDirectly,
   }
 
-  const fullPayload = {
+  const basePayload = {
     user_id: session.user.id,
     title,
     organization,
@@ -2404,11 +2424,32 @@ export async function createGuidedOpportunitySubmission(input: {
     approved: publishDirectly,
   }
 
+  const fullPayload = {
+    ...basePayload,
+    opportunity_mode: resolvedMode,
+    submission_deadline: resolvedSubmissionDeadline,
+    deliverables: cleanDeliverables as unknown as Json,
+  }
+
   let { data, error } = await supabase
     .from('opportunities')
     .insert(fullPayload)
     .select('*')
     .single()
+
+  // Graceful fallback if migration 20261130000008 (opportunity_mode / submission_deadline / deliverables) is still propagating
+  if (
+    error &&
+    /opportunity_mode|submission_deadline|deliverables|schema cache/i.test(error.message ?? '')
+  ) {
+    const modeFallbackRes = await supabase
+      .from('opportunities')
+      .insert(basePayload)
+      .select('*')
+      .single()
+    data = modeFallbackRes.data
+    error = modeFallbackRes.error
+  }
 
   // Graceful fallback if migration 20261128000001 ('Others' check constraint) is still propagating
   if (
@@ -3552,8 +3593,10 @@ export async function fetchApprovedPublicServices(): Promise<UserServiceRecord[]
 }
 
 /**
- * Public Marketplace Feed: Loads live admin-approved Opportunities & Projects from Supabase.
- * RLS guarantees only `approved = true` rows are visible to public visitors.
+ * Public Marketplace Feed: Loads live verified Opportunities & Projects from Supabase.
+ * Calls `public.get_public_opportunities_feed()` so procurement/subcontract tenders
+ * are strictly redacted server-side for `anon` and `explorer` callers (zero off-platform
+ * clues in raw API/network payloads), while unmasked for active paid subscribers.
  */
 export async function fetchApprovedPublicOpportunities(): Promise<{
   opportunities: UserOpportunityRecord[]
@@ -3563,14 +3606,8 @@ export async function fetchApprovedPublicOpportunities(): Promise<{
   if (!supabase) return { opportunities: [], projects: [] }
 
   const projectTable = await resolveProjectTable()
-  const [oppsRes, projectsRes] = await Promise.all([
-    supabase
-      .from('opportunities')
-      .select('*')
-      .eq('approved', true)
-      .in('status', ['approved', 'active'])
-      .order('is_featured', { ascending: false })
-      .order('created_at', { ascending: false }),
+  const [rpcFeedRes, projectsRes] = await Promise.all([
+    supabase.rpc('get_public_opportunities_feed'),
     supabase
       .from(projectTable)
       .select('*')
@@ -3580,15 +3617,45 @@ export async function fetchApprovedPublicOpportunities(): Promise<{
       .order('created_at', { ascending: false }),
   ])
 
-  if (oppsRes.error && !isMissingRelationError(oppsRes.error)) {
-    console.error('[MineConnect Public] Failed fetching approved opportunities:', oppsRes.error)
+  let opportunities: UserOpportunityRecord[] = []
+  if (!rpcFeedRes.error && Array.isArray(rpcFeedRes.data)) {
+    opportunities = rpcFeedRes.data.map((raw) => {
+      const rec = raw as Record<string, unknown>
+      return {
+        ...(rec as unknown as UserOpportunityRecord),
+        user_id: typeof rec.user_id === 'string' ? rec.user_id : '',
+        requirements: Array.isArray(rec.requirements)
+          ? rec.requirements.filter((x): x is string => typeof x === 'string')
+          : [],
+        deliverables: Array.isArray(rec.deliverables)
+          ? rec.deliverables.filter((x): x is string => typeof x === 'string')
+          : [],
+        is_redacted_tender: Boolean(rec.is_redacted_tender),
+        counterparty_slug:
+          typeof rec.counterparty_slug === 'string' ? rec.counterparty_slug : null,
+      }
+    })
+  } else {
+    // Fallback if migration 20261130000008 is propagating (direct table RLS still enforces access)
+    const oppsRes = await supabase
+      .from('opportunities')
+      .select('*')
+      .eq('approved', true)
+      .in('status', ['approved', 'active'])
+      .order('is_featured', { ascending: false })
+      .order('created_at', { ascending: false })
+    if (oppsRes.error && !isMissingRelationError(oppsRes.error)) {
+      console.error('[MineConnect Public] Failed fetching approved opportunities:', oppsRes.error)
+    }
+    opportunities = oppsRes.data ?? []
   }
+
   if (projectsRes.error && !isMissingRelationError(projectsRes.error)) {
     console.error('[MineConnect Public] Failed fetching approved projects:', projectsRes.error)
   }
 
   return {
-    opportunities: oppsRes.data ?? [],
+    opportunities,
     projects: projectsRes.data ?? [],
   }
 }

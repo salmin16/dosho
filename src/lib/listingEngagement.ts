@@ -227,23 +227,40 @@ export async function submitListingInquiry(input: {
   const supabase = getSupabaseClient()
   if (!supabase) return { error: 'Database connection unavailable.' }
 
-  const { data, error } = await supabase
+  const baseInsert = {
+    listing_id: sanitizeString(input.listingId, 120),
+    listing_type: input.listingType,
+    listing_title: sanitizeString(input.listingTitle, 200),
+    requester_id: session.user.id,
+    requester_name: sanitizeString(session.user.fullName || session.user.email, 120),
+    requester_email: sanitizeString(session.user.email, 160),
+    owner_id: input.ownerId ?? null,
+    inquiry_type: input.inquiryType,
+    subject: cleanSubject,
+    message: cleanMessage,
+    status: 'New' as const,
+  }
+
+  let { data, error } = await supabase
     .from('listing_inquiries')
-    .insert({
-      listing_id: sanitizeString(input.listingId, 120),
-      listing_type: input.listingType,
-      listing_title: sanitizeString(input.listingTitle, 200),
-      requester_id: session.user.id,
-      requester_name: sanitizeString(session.user.fullName || session.user.email, 120),
-      requester_email: sanitizeString(session.user.email, 160),
-      owner_id: input.ownerId ?? null,
-      inquiry_type: input.inquiryType,
-      subject: cleanSubject,
-      message: cleanMessage,
-      status: 'New',
-    })
+    .insert(baseInsert)
     .select('*')
     .single()
+
+  // Graceful compatibility fallback if 'Tender Bid' check constraint migration is propagating
+  if (
+    error &&
+    input.inquiryType === 'Tender Bid' &&
+    (error.code === '23514' || /inquiry_type|check constraint/i.test(error.message ?? ''))
+  ) {
+    const fallbackRes = await supabase
+      .from('listing_inquiries')
+      .insert({ ...baseInsert, inquiry_type: 'RFQ' as const })
+      .select('*')
+      .single()
+    data = fallbackRes.data
+    error = fallbackRes.error
+  }
 
   if (error || !data) {
     const rawMsg = error?.message || 'Unable to submit inquiry.'

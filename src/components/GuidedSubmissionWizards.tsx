@@ -40,11 +40,24 @@ import TurnstileWidget, {
   type TurnstileWidgetHandle,
 } from './TurnstileWidget';
 import type {
+  OpportunityMode,
   OpportunitySubmissionCategory,
   ServiceExpertiseArea,
   UserOpportunityRecord,
   UserServiceRecord,
 } from '../types/database';
+
+const TENDER_DISCIPLINES = [
+  'Drilling & Core Recovery',
+  'Ore Haulage & Earthworks',
+  'Assay & Laboratory',
+  'Blasting & Mine Engineering',
+  'Processing & Metallurgy',
+  'ESIA & Environmental',
+  'Equipment & Fleet Hire',
+  'Site Logistics & Supply',
+  'General Mining Subcontract',
+] as const;
 
 const OPPORTUNITY_DRAFT_KEY = 'mineconnect.draft.guided_opportunity.v2';
 const SERVICE_DRAFT_KEY = 'mineconnect.draft.guided_service.v2';
@@ -441,7 +454,9 @@ export function GuidedOpportunityWizard({
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
-  // Step 1: Opportunity & Location
+  // Step 1: Opportunity Mode & Location
+  const [opportunityMode, setOpportunityMode] = useState<OpportunityMode>('asset_jv_offtake');
+  const [tenderDiscipline, setTenderDiscipline] = useState<string>(TENDER_DISCIPLINES[0]);
   const [title, setTitle] = useState('');
   const [organization, setOrganization] = useState('');
   const [categoryLabel, setCategoryLabel] = useState<string>(
@@ -453,6 +468,7 @@ export function GuidedOpportunityWizard({
   const [district, setDistrict] = useState<string>('');
   const [coordinates, setCoordinates] = useState<string>('');
   const [description, setDescription] = useState<string>('');
+  const [deliverablesText, setDeliverablesText] = useState<string>('');
 
   // Step 2: Tenement & Commercial Terms
   const [mineralRightType, setMineralRightType] = useState<string>('PML');
@@ -489,6 +505,18 @@ export function GuidedOpportunityWizard({
       const raw = window.localStorage.getItem(OPPORTUNITY_DRAFT_KEY);
       if (raw) {
         const d = JSON.parse(raw);
+        if (
+          d.opportunityMode === 'asset_jv_offtake' ||
+          d.opportunityMode === 'procurement_tender'
+        ) {
+          setOpportunityMode(d.opportunityMode);
+        }
+        if (typeof d.tenderDiscipline === 'string' && d.tenderDiscipline) {
+          setTenderDiscipline(d.tenderDiscipline);
+        }
+        if (typeof d.deliverablesText === 'string') {
+          setDeliverablesText(d.deliverablesText);
+        }
         if (d.title) setTitle(d.title);
         if (d.organization) setOrganization(d.organization);
         if (d.categoryLabel) setCategoryLabel(d.categoryLabel);
@@ -540,6 +568,9 @@ export function GuidedOpportunityWizard({
     window.localStorage.setItem(
       OPPORTUNITY_DRAFT_KEY,
       JSON.stringify({
+        opportunityMode,
+        tenderDiscipline,
+        deliverablesText,
         title,
         organization,
         categoryLabel,
@@ -567,6 +598,9 @@ export function GuidedOpportunityWizard({
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(OPPORTUNITY_DRAFT_KEY);
     }
+    setOpportunityMode('asset_jv_offtake');
+    setTenderDiscipline(TENDER_DISCIPLINES[0]);
+    setDeliverablesText('');
     setTitle('');
     setOrganization('');
     setCustomCategory('');
@@ -736,6 +770,11 @@ export function GuidedOpportunityWizard({
         .map((r) => r.trim())
         .filter(Boolean);
 
+      const deliverables = deliverablesText
+        .split('\n')
+        .map((d) => d.trim())
+        .filter(Boolean);
+
       const preparedAttachments = OPPORTUNITY_ATTACHMENT_SLOTS.filter((s) =>
         Boolean(slotFiles[s.slotKey]),
       ).map((s) => ({
@@ -753,18 +792,35 @@ export function GuidedOpportunityWizard({
         ? parseAndValidateTanzaniaCoordinates(coordinates)
         : null;
 
+      const submissionDeadlineIso = /^\d{4}-\d{2}-\d{2}$/.test(deadline)
+        ? `${deadline}T23:59:59Z`
+        : null;
+
       const res = await createGuidedOpportunitySubmission({
         title: title.trim(),
         organization: organization.trim(),
-        category: selectedCategorySpec.dbCategory,
+        category:
+          opportunityMode === 'procurement_tender'
+            ? 'Tender'
+            : selectedCategorySpec.dbCategory,
+        opportunityMode,
         location: formattedLocation,
         deadline,
+        submissionDeadline: submissionDeadlineIso,
         compensationUsd: normalizedCompensationUsd,
         description: description.trim(),
         requirements,
+        deliverables,
         directPublish: directPublishEligible,
         structuredDetails: {
-          categoryLabel: selectedCategorySpec.label,
+          opportunityMode,
+          tenderDiscipline:
+            opportunityMode === 'procurement_tender' ? tenderDiscipline : null,
+          deliverables,
+          categoryLabel:
+            opportunityMode === 'procurement_tender'
+              ? 'Exploration / Mining Tender'
+              : selectedCategorySpec.label,
           customCategory: categoryLabel === 'Others' ? customCategory.trim() : null,
           primaryCommodity,
           region,
@@ -966,9 +1022,86 @@ export function GuidedOpportunityWizard({
           </div>
         )}
 
-        {/* STEP 1: OPPORTUNITY & LOCATION */}
+        {/* STEP 1: OPPORTUNITY MODE & LOCATION */}
         {step === 1 && (
           <div className="space-y-6 animate-rise">
+            {/* Opportunity Mode Selector: Asset / JV / Offtake vs Procurement / Subcontract Tender */}
+            <div>
+              <span className="block text-xs font-semibold uppercase tracking-wider text-paper/80">
+                Opportunity Mode *
+              </span>
+              <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  aria-pressed={opportunityMode === 'asset_jv_offtake'}
+                  onClick={() => setOpportunityMode('asset_jv_offtake')}
+                  className={`rounded-xl border p-4 text-left transition ${
+                    opportunityMode === 'asset_jv_offtake'
+                      ? 'border-gold bg-gold/15 text-paper'
+                      : 'border-paper/15 bg-ink-2/70 text-paper/75 hover:border-paper/35'
+                  }`}
+                >
+                  <p className="font-display text-lg font-medium text-paper">
+                    Asset / JV / Offtake
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-paper/70">
+                    Mineral rights, earn-in JVs, equity partnerships, exploration grants, or concentrate offtake.
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={opportunityMode === 'procurement_tender'}
+                  onClick={() => {
+                    setOpportunityMode('procurement_tender');
+                    setCategoryLabel('Exploration / Mining Tender');
+                    setMineralRightType('N/A');
+                    setDealStructure('Fixed Budget');
+                  }}
+                  className={`rounded-xl border p-4 text-left transition ${
+                    opportunityMode === 'procurement_tender'
+                      ? 'border-gold bg-gold/15 text-paper'
+                      : 'border-paper/15 bg-ink-2/70 text-paper/75 hover:border-paper/35'
+                  }`}
+                >
+                  <p className="font-display text-lg font-medium text-paper">
+                    Procurement / Subcontract Tender
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-paper/70">
+                    Reverse tender for drilling, haulage, assay, blasting, plant engineering, or site services. Auto-redacted to free visitors.
+                  </p>
+                </button>
+              </div>
+              {opportunityMode === 'procurement_tender' && (
+                <p className="mt-2.5 rounded-lg border border-gold/30 bg-gold/10 px-3.5 py-2 text-xs leading-relaxed text-paper/85">
+                  <strong className="text-gold">Anti-Circumvention Protection:</strong> Free &amp; signed-out visitors only see an anonymized Region-level preview. Only active{' '}
+                  <strong>Operator Pro</strong> and <strong>Institutional / JV Desk</strong> contractors can unmask your entity, District placement, deliverables, and submit bids.
+                </p>
+              )}
+            </div>
+
+            {opportunityMode === 'procurement_tender' && (
+              <div className="field-group">
+                <label
+                  htmlFor="opp-tender-discipline"
+                  className="block text-xs font-semibold uppercase tracking-wider text-paper/80"
+                >
+                  Subcontracting Discipline (Shown in Anonymized Preview) *
+                </label>
+                <select
+                  id="opp-tender-discipline"
+                  value={tenderDiscipline}
+                  onChange={(e) => setTenderDiscipline(e.target.value)}
+                  className="mt-1.5 min-h-[44px] w-full rounded-lg border border-paper/20 bg-ink-2 px-3 py-2.5 text-base text-paper focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
+                >
+                  {TENDER_DISCIPLINES.map((disc) => (
+                    <option key={disc} value={disc}>
+                      {disc}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div className="field-group">
                 <label htmlFor="opp-title" className="block text-xs font-semibold uppercase tracking-wider text-paper/80">
@@ -1167,6 +1300,28 @@ export function GuidedOpportunityWizard({
               </p>
             </div>
 
+            {opportunityMode === 'procurement_tender' && (
+              <div className="field-group">
+                <label
+                  htmlFor="opp-deliverables"
+                  className="block text-xs font-semibold uppercase tracking-wider text-paper/80"
+                >
+                  Structured Scope &amp; Deliverables (One per line)
+                </label>
+                <textarea
+                  id="opp-deliverables"
+                  rows={3}
+                  value={deliverablesText}
+                  onChange={(e) => setDeliverablesText(e.target.value)}
+                  placeholder={'e.g.\n3,500m RC drilling at 100m average depth\nMobilization & pad preparation within 14 days\nCertified daily geological logs & QA/QC sample delivery'}
+                  className="mt-1.5 w-full rounded-lg border border-paper/20 bg-ink-2 px-3.5 py-2.5 text-base text-paper placeholder-paper/40 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
+                />
+                <p className="mt-1 font-mono text-[10.5px] text-paper/55">
+                  Unmasked strictly for active Operator Pro &amp; Institutional / JV Desk bidders.
+                </p>
+              </div>
+            )}
+
             <div className="flex justify-end border-t border-paper/12 pt-5">
               <button
                 type="button"
@@ -1282,7 +1437,9 @@ export function GuidedOpportunityWizard({
 
               <div className="field-group">
                 <label htmlFor="opp-deadline" className="block text-xs font-semibold uppercase tracking-wider text-paper/80">
-                  Closing Deadline *
+                  {opportunityMode === 'procurement_tender'
+                    ? 'Submission Deadline (Auto-Closes) *'
+                    : 'Closing Deadline *'}
                 </label>
                 <input
                   id="opp-deadline"
@@ -1292,6 +1449,11 @@ export function GuidedOpportunityWizard({
                   onChange={(e) => setDeadline(e.target.value)}
                   className="mt-1.5 min-h-[44px] w-full rounded-lg border border-paper/20 bg-ink-2 px-3.5 py-2.5 font-mono text-base text-paper focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
                 />
+                {opportunityMode === 'procurement_tender' && (
+                  <p className="mt-1 text-[11px] text-paper/60">
+                    Automatically transitions to Closed after this date so expired tenders never consume active listing slots.
+                  </p>
+                )}
               </div>
             </div>
 

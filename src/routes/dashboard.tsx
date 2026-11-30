@@ -84,6 +84,7 @@ type ListingDisplayStatus = 'Live' | 'Paused' | 'Closed'
 interface UnifiedListingRow {
   id: string
   type: 'opportunity' | 'service'
+  isProcurementTender?: boolean
   title: string
   description: string
   referenceCode: string
@@ -399,10 +400,24 @@ export function DashboardRouteComponent() {
           : typeof details?.commodity === 'string' && details.commodity.trim()
             ? details.commodity.trim()
             : null
+      const isProcurementTender =
+        opp.opportunity_mode === 'procurement_tender' ||
+        details?.opportunityMode === 'procurement_tender'
+      const deadlineRaw = opp.submission_deadline || opp.deadline || ''
+      const deadlineMs = deadlineRaw
+        ? Date.parse(
+            /^\d{4}-\d{2}-\d{2}$/.test(deadlineRaw)
+              ? `${deadlineRaw}T23:59:59Z`
+              : deadlineRaw,
+          )
+        : Number.NaN
+      const isExpiredTender =
+        isProcurementTender && !Number.isNaN(deadlineMs) && deadlineMs <= Date.now()
       const loc = parseLocationAndPrecision(opp.structured_details, opp.location)
       return {
         id: opp.id,
         type: 'opportunity',
+        isProcurementTender,
         title: opp.title,
         description: opp.description,
         referenceCode: opp.reference_code,
@@ -412,7 +427,9 @@ export function DashboardRouteComponent() {
         districtLabel: loc.districtLabel,
         rawLocation: opp.location,
         precision: loc.precision,
-        status: normalizeEffectiveStatus(opp.status, opp.approved),
+        status: isExpiredTender
+          ? 'Closed'
+          : normalizeEffectiveStatus(opp.status, opp.approved),
         inquiryCount: inquiryCountsByListingId.get(opp.id) ?? 0,
         createdAt: opp.created_at,
       }
@@ -927,7 +944,11 @@ export function DashboardRouteComponent() {
                       <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#1C1917]">
-                            {row.type === 'opportunity' ? 'Opportunity' : 'Service'}
+                            {row.type === 'opportunity'
+                              ? row.isProcurementTender
+                                ? 'Subcontract Tender'
+                                : 'Opportunity'
+                              : 'Service'}
                           </span>
                           <span className="font-sans text-xs font-medium text-[#B85D19]">
                             {row.categoryLabel}

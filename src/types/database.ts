@@ -322,6 +322,8 @@ export type OpportunitySubmissionCategory =
   | 'Equipment Supply'
   | 'Others';
 
+export type OpportunityMode = 'asset_jv_offtake' | 'procurement_tender';
+
 export interface SubmissionAttachmentMetadata {
   slotKey: string;
   label: string;
@@ -344,17 +346,22 @@ export interface UserOpportunityRecord {
   title: string;
   organization: string;
   category: OpportunitySubmissionCategory;
+  opportunity_mode?: OpportunityMode;
   location: string;
   deadline: string;
+  submission_deadline?: string | null;
   compensation_usd: number;
   description: string;
   requirements: string[];
+  deliverables?: string[] | null;
   structured_details?: Record<string, unknown> | null;
   attachments?: SubmissionAttachmentMetadata[] | null;
   reference_code: string;
   status: ContentStatus;
   approved: boolean;
   is_featured?: boolean;
+  is_redacted_tender?: boolean;
+  counterparty_slug?: string | null;
   rejection_reason?: string | null;
   moderation_notes?: string | null;
   reviewed_by?: string | null;
@@ -641,6 +648,7 @@ export interface ProtectedListingDossierRecord {
 
 export type ListingInquiryType =
   | 'RFQ'
+  | 'Tender Bid'
   | 'Expression of Interest'
   | 'Technical Due Diligence'
   | 'Direct Contact';
@@ -1216,11 +1224,14 @@ export type Database = {
           title: string;
           organization: string;
           category: OpportunitySubmissionCategory;
+          opportunity_mode?: OpportunityMode;
           location: string;
           deadline: string;
+          submission_deadline?: string | null;
           compensation_usd?: number;
           description: string;
           requirements?: string[];
+          deliverables?: Json;
           structured_details?: Json;
           attachments?: Json;
           reference_code: string;
@@ -1236,11 +1247,14 @@ export type Database = {
           title?: string;
           organization?: string;
           category?: OpportunitySubmissionCategory;
+          opportunity_mode?: OpportunityMode;
           location?: string;
           deadline?: string;
+          submission_deadline?: string | null;
           compensation_usd?: number;
           description?: string;
           requirements?: string[];
+          deliverables?: Json;
           structured_details?: Json;
           attachments?: Json;
           status?: ContentStatus;
@@ -1543,6 +1557,14 @@ export type Database = {
           slug: string;
           display_name: string;
         }[];
+      };
+      get_public_opportunities_feed: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      close_expired_procurement_tenders: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
       };
     };
     Enums: Record<string, never>;

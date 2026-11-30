@@ -78,8 +78,11 @@ export type OpportunitySortSelection =
 
 export const OPPORTUNITY_REGIONS = TANZANIA_REGION_LIST
 
+export type OpportunityModeSelection = 'ALL' | 'asset_jv_offtake' | 'procurement_tender'
+
 export interface OpportunitiesFilterState {
   q: string
+  mode: OpportunityModeSelection
   category: OpportunityCategorySelection
   commodity: OpportunityCommoditySelection
   region: string
@@ -93,6 +96,7 @@ export interface OpportunitiesFilterState {
 
 export const DEFAULT_OPPORTUNITIES_FILTER: OpportunitiesFilterState = {
   q: '',
+  mode: 'ALL',
   category: 'ALL',
   commodity: 'ALL',
   region: 'ALL',
@@ -403,6 +407,7 @@ export function filterAndSortProjects(
   const q = filters.q.trim().toLowerCase()
 
   const filtered = projects.filter((p) => {
+    if (filters.mode === 'procurement_tender') return false
     if (filters.savedOnly && !savedIds.includes(p.id)) return false
 
     if (filters.category !== 'ALL' && resolveProjectCategory(p) !== filters.category) {
@@ -501,6 +506,21 @@ export function filterAndSortLiveOpportunities(
   const filtered = opportunities.filter((opp) => {
     if (filters.savedOnly) return false
 
+    const details =
+      opp.structured_details && typeof opp.structured_details === 'object'
+        ? (opp.structured_details as Record<string, unknown>)
+        : null
+
+    const oppMode =
+      opp.opportunity_mode === 'procurement_tender' ||
+      details?.opportunityMode === 'procurement_tender'
+        ? 'procurement_tender'
+        : 'asset_jv_offtake'
+
+    if (filters.mode !== 'ALL' && oppMode !== filters.mode) {
+      return false
+    }
+
     if (filters.category !== 'ALL') {
       if (filters.category === 'Others') {
         if (!isOthersOpportunity(opp)) return false
@@ -508,11 +528,6 @@ export function filterAndSortLiveOpportunities(
         return false
       }
     }
-
-    const details =
-      opp.structured_details && typeof opp.structured_details === 'object'
-        ? (opp.structured_details as Record<string, unknown>)
-        : null
 
     if (filters.commodity !== 'ALL') {
       const commHay = [
@@ -612,6 +627,7 @@ export function filterAndSortLiveProjects(
   const q = filters.q.trim().toLowerCase()
 
   const filtered = projects.filter((proj) => {
+    if (filters.mode === 'procurement_tender') return false
     if (filters.savedOnly) return false
 
     if (

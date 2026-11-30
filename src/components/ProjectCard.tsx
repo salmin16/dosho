@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { Calendar, Lock, MapPin } from 'lucide-react'
 import type { Project } from '../data/fixtures'
 import { img } from '../lib/img'
 import { useI18n } from '../i18n'
@@ -42,10 +43,87 @@ interface EditorialOpportunityCardProps {
   issuer: string
   counterpartyId?: string | null
   counterpartyRole?: string | null
+  modeLabel?: string | null
   layout?: 'grid' | 'row'
   onClick?: () => void
   to?: '/opportunities/$projectId'
   params?: { projectId: string }
+}
+
+/**
+ * Strictly redacted Procurement / Subcontract Tender preview card for Explorer & signed-out visitors.
+ * Renders ZERO issuer name, ZERO counterpartyId/slug, ZERO district/GPS, and ZERO Follow control.
+ */
+export function AnonymizedTenderCard({
+  title,
+  region,
+  deadline,
+  referenceCode,
+  onClick,
+}: {
+  title: string
+  region: string
+  deadline?: string | null
+  referenceCode?: string | null
+  onClick: () => void
+}) {
+  return (
+    <article className="group flex w-full flex-col rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B85D19]/60 hover:shadow-[0_12px_28px_-12px_rgba(24,24,27,0.12)]">
+      <div className="flex flex-1 flex-col p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <VerifiedCounterpartyBadge size="xs" />
+          <span className="inline-flex items-center gap-1 rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#57534E]">
+            <Lock size={10} className="text-[#B85D19]" />
+            Subcontract Tender
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClick}
+          className="mt-3.5 block flex-1 cursor-pointer text-left focus-visible:outline-none"
+        >
+          <h3 className="line-clamp-2 font-display text-lg font-medium leading-snug text-[#1C1917]">
+            {title}
+          </h3>
+          <p className="mt-1.5 font-sans text-xs text-[#57534E]">
+            Identity &amp; full scope locked until Operator Pro upgrade
+          </p>
+
+          <div className="mt-3.5 space-y-1.5 border-t border-[#E6DFD3] pt-3 text-xs text-[#3F3F46]">
+            <p className="flex items-center gap-1.5">
+              <MapPin size={12} className="shrink-0 text-[#B85D19]" />
+              <span className="font-medium text-[#1C1917]">{region}</span>
+              <span className="text-[#57534E]">(Region only)</span>
+            </p>
+            {deadline && (
+              <p className="flex items-center gap-1.5 tabular-nums text-[#57534E]">
+                <Calendar size={12} className="shrink-0 text-[#B85D19]" />
+                <span>Deadline {deadline}</span>
+              </p>
+            )}
+            {referenceCode && (
+              <p className="font-mono text-[10px] text-[#57534E]">{referenceCode}</p>
+            )}
+          </div>
+        </button>
+      </div>
+
+      <button
+        type="button"
+        onClick={onClick}
+        className="mt-auto flex w-full cursor-pointer items-center justify-between border-t border-[#E6DFD3] bg-[#F3EFE6]/60 px-5 py-3.5 text-left text-[12.5px] font-semibold text-[#B85D19] transition hover:bg-[#F3EFE6] focus-visible:outline-none"
+      >
+        <span>Upgrade to Reveal &amp; Submit Bid</span>
+        <span
+          aria-hidden="true"
+          className="inline-block transition-transform duration-300 group-hover:translate-x-1"
+        >
+          →
+        </span>
+      </button>
+    </article>
+  )
 }
 
 /**
@@ -62,6 +140,7 @@ export function EditorialOpportunityCard({
   issuer,
   counterpartyId,
   counterpartyRole,
+  modeLabel,
   layout = 'grid',
   onClick,
   to,
@@ -97,6 +176,11 @@ export function EditorialOpportunityCard({
 
   const titleAndIssuer = (
     <>
+      {modeLabel && (
+        <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#B85D19]">
+          {modeLabel}
+        </p>
+      )}
       <h3 className="line-clamp-2 text-[17px] font-bold leading-snug text-[#18181B]">
         {title}
       </h3>
