@@ -28,6 +28,7 @@ import {
   submitListingInquiry,
 } from '../lib/listingEngagement'
 import type { CounterpartyDossierData } from '../lib/counterpartyDossier'
+import { resolveCounterpartySlugParam } from '../lib/publicCounterparty'
 import type {
   ListingInquiryType,
   ProtectedDossierAttachment,
@@ -214,6 +215,12 @@ export default function TenementDossierGate({
     ? protectedRecord?.licence_reference_full || dossier.licenceReference
     : ''
 
+  const counterpartySlug = resolveCounterpartySlugParam({
+    ownerId: dossier.ownerId,
+    counterpartyId: dossier.counterpartyId,
+    name: dossier.counterpartyName,
+  })
+
   const sectionHeading =
     dossier.entityKind === 'service'
       ? ui(
@@ -261,7 +268,19 @@ export default function TenementDossierGate({
           </h3>
           {variant === 'modal' && (
             <p className="mt-0.5 font-sans text-xs text-[#57534E]">
-              {dossier.counterpartyName} · {sectionHeading}
+              {counterpartySlug ? (
+                <Link
+                  to="/counterparty/$slug"
+                  params={{ slug: counterpartySlug }}
+                  onClick={() => onClose?.()}
+                  className="font-semibold text-[#1C1917] underline decoration-[#B85D19]/50 underline-offset-2 transition hover:text-[#B85D19]"
+                >
+                  {dossier.counterpartyName}
+                </Link>
+              ) : (
+                dossier.counterpartyName
+              )}{' '}
+              · {sectionHeading}
             </p>
           )}
         </div>

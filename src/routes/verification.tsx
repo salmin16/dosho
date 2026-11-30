@@ -8,6 +8,8 @@ import {
   CircleSlash,
   Clock,
   Compass,
+  Copy,
+  ExternalLink,
   FileCheck2,
   Pickaxe,
   ShieldCheck,
@@ -26,6 +28,11 @@ import {
   type ApplicantCategory,
 } from '../lib/accountEntitlement'
 import { useSubscription } from '../lib/subscriptions'
+import {
+  buildPublicCounterpartyUrl,
+  copyTextToClipboard,
+  fetchMyPublicProfileSlug,
+} from '../lib/publicCounterparty'
 import {
   fetchGroundedUserData,
   fetchMyLatestVerificationSubmission,
@@ -60,6 +67,8 @@ function VerificationPage() {
   const [latestSubmission, setLatestSubmission] =
     useState<MyLatestVerificationSubmission | null>(null)
   const [loadingSubmission, setLoadingSubmission] = useState(false)
+  const [myPublicSlug, setMyPublicSlug] = useState<string | null>(null)
+  const [copiedProfileLink, setCopiedProfileLink] = useState(false)
 
   const userId = session?.user.id ?? null
 
@@ -67,21 +76,30 @@ function VerificationPage() {
     setFreshProfile(authProfile)
   }, [authProfile])
 
+  useEffect(() => {
+    if (!copiedProfileLink) return
+    const timer = window.setTimeout(() => setCopiedProfileLink(false), 2500)
+    return () => window.clearTimeout(timer)
+  }, [copiedProfileLink])
+
   const loadAccountVerificationContext = useCallback(async () => {
     if (!userId) {
       setLatestSubmission(null)
+      setMyPublicSlug(null)
       return
     }
     setLoadingSubmission(true)
     try {
-      const [grounded, latest] = await Promise.all([
+      const [grounded, latest, slugRes] = await Promise.all([
         fetchGroundedUserData(),
         fetchMyLatestVerificationSubmission(),
+        fetchMyPublicProfileSlug(),
       ])
       if (grounded.profile) {
         setFreshProfile(grounded.profile)
       }
       setLatestSubmission(latest)
+      setMyPublicSlug(slugRes.verified && slugRes.slug ? slugRes.slug : null)
     } finally {
       setLoadingSubmission(false)
     }
@@ -226,6 +244,36 @@ function VerificationPage() {
                   Your one-time credibility review is complete. You can publish mining
                   opportunities and services directly with no per-listing approval queue.
                 </p>
+
+                {myPublicSlug && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                    <Link
+                      to="/counterparty/$slug"
+                      params={{ slug: myPublicSlug }}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#DDD4C4] bg-white px-3.5 py-1.5 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
+                    >
+                      <span>View Public Profile</span>
+                      <ExternalLink size={12} />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const ok = await copyTextToClipboard(
+                          buildPublicCounterpartyUrl(myPublicSlug),
+                        )
+                        if (ok) setCopiedProfileLink(true)
+                      }}
+                      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-sans text-xs font-semibold transition ${
+                        copiedProfileLink
+                          ? 'border-[#B7D7C4] bg-[#E7F3EC] text-[#14532D]'
+                          : 'border-[#DDD4C4] bg-[#F3EFE6] text-[#1C1917] hover:border-[#B85D19] hover:text-[#B85D19]'
+                      }`}
+                    >
+                      {copiedProfileLink ? <Check size={12} /> : <Copy size={12} />}
+                      <span>{copiedProfileLink ? 'Copied' : 'Copy Profile Link'}</span>
+                    </button>
+                  </div>
+                )}
 
                 {gate.reachedListingQuota && (
                   <p className="mt-3 rounded-xl border border-[#E6C57A] bg-[#FEF3C7] px-4 py-2.5 text-xs font-medium text-[#78350F]">

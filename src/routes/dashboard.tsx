@@ -5,10 +5,13 @@ import {
   ArrowRight,
   Bell,
   Briefcase,
+  Check,
   CheckCircle2,
   Compass,
+  Copy,
   Crosshair,
   Edit3,
+  ExternalLink,
   Inbox,
   Lock,
   LogOut,
@@ -52,6 +55,13 @@ import {
   useFollowedCounterparties,
 } from '../lib/counterpartyFollows'
 import { formatOpportunityCategory } from '../lib/opportunityCategories'
+import {
+  buildPublicCounterpartyUrl,
+  copyTextToClipboard,
+  fetchMyPublicProfileSlug,
+  resolveCounterpartySlugParam,
+  resolveVerifiedCounterpartySlugs,
+} from '../lib/publicCounterparty'
 import { formatServiceCategory } from '../lib/serviceCategories'
 import { parseAndValidateTanzaniaCoordinates } from '../lib/tanzaniaCoordinates'
 import { mergeRecordsById, mergeSingleRecord } from '../lib/mergeRecords'
@@ -240,6 +250,9 @@ export function DashboardRouteComponent() {
   const [editError, setEditError] = useState<string | null>(null)
   const [inspectingInquiry, setInspectingInquiry] =
     useState<ListingInquiryRecord | null>(null)
+  const [myPublicSlug, setMyPublicSlug] = useState<string | null>(null)
+  const [copiedProfileLink, setCopiedProfileLink] = useState(false)
+  const [followedSlugMap, setFollowedSlugMap] = useState<Record<string, string>>({})
 
   const currentUserId = session?.user.id ?? null
   const loadedUserIdRef = useRef<string | null>(null)
@@ -247,11 +260,12 @@ export function DashboardRouteComponent() {
 
   const loadWorkspaceData = useCallback(async () => {
     try {
-      const [grounded, latestVerif, inquiriesRes, notifRows] = await Promise.all([
+      const [grounded, latestVerif, inquiriesRes, notifRows, slugRes] = await Promise.all([
         fetchGroundedUserData(),
         fetchMyLatestVerificationSubmission(),
         fetchMyListingInquiries(),
         fetchMyUserNotifications(),
+        fetchMyPublicProfileSlug(),
       ])
       setProfile((prev) => mergeSingleRecord(prev, grounded.profile))
       setLatestVerificationSubmission(latestVerif)
@@ -262,6 +276,11 @@ export function DashboardRouteComponent() {
       setIncomingInquiries(inquiriesRes.incoming)
       setSentInquiries(inquiriesRes.sent)
       setNotifications(notifRows)
+      if (slugRes.verified && slugRes.slug) {
+        setMyPublicSlug(slugRes.slug)
+      } else {
+        setMyPublicSlug(null)
+      }
       hasLoadedOnceRef.current = true
     } finally {
       setInitialDataLoading(false)
@@ -293,6 +312,26 @@ export function DashboardRouteComponent() {
       window.removeEventListener(FOLLOWS_UPDATED_EVENT, onRefresh)
     }
   }, [currentUserId, loadWorkspaceData])
+
+  useEffect(() => {
+    if (!copiedProfileLink) return
+    const t = window.setTimeout(() => setCopiedProfileLink(false), 2500)
+    return () => window.clearTimeout(t)
+  }, [copiedProfileLink])
+
+  useEffect(() => {
+    if (follows.length === 0) return
+    const ids = follows.map((f) => f.counterparty_id)
+    let active = true
+    void resolveVerifiedCounterpartySlugs(ids).then((resolved) => {
+      if (active && Object.keys(resolved).length > 0) {
+        setFollowedSlugMap((prev) => ({ ...prev, ...resolved }))
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [follows])
 
   const inquiryCountsByListingId = useMemo(() => {
     const map = new Map<string, number>()
@@ -1224,36 +1263,65 @@ export function DashboardRouteComponent() {
               </div>
             ) : (
               <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {follows.map((follow) => (
-                  <article
-                    key={follow.id}
-                    className="flex flex-col justify-between rounded-xl border border-[#E6DFD3] bg-white p-5"
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <VerifiedCounterpartyBadge size="xs" />
-                        <CounterpartyAlertButton
-                          counterpartyId={follow.counterparty_id}
-                          counterpartyName={follow.counterparty_name}
-                          counterpartyRole={follow.counterparty_role}
-                          counterpartyKind={follow.counterparty_kind}
-                          size="xs"
-                        />
-                      </div>
+                {follows.map((follow) => {
+                  const targetSlug = resolveCounterpartySlugParam({
+                    counterpartyId: follow.counterparty_id,
+                    name: follow.counterparty_name,
+                    slugMap: followedSlugMap,
+                  })
+                  return (
+                    <article
+                      key={follow.id}
+                      className="flex flex-col justify-between rounded-xl border border-[#E6DFD3] bg-white p-5"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <VerifiedCounterpartyBadge size="xs" />
+                          <CounterpartyAlertButton
+                            counterpartyId={follow.counterparty_id}
+                            counterpartyName={follow.counterparty_name}
+                            counterpartyRole={follow.counterparty_role}
+                            counterpartyKind={follow.counterparty_kind}
+                            size="xs"
+                          />
+                        </div>
 
-                      <h3 className="mt-3 font-display text-xl font-medium text-[#1C1917]">
-                        {follow.counterparty_name}
-                      </h3>
-                      <p className="mt-0.5 font-sans text-xs text-[#57534E]">
-                        {follow.counterparty_role ||
-                          formatCounterpartyKindLabel(follow.counterparty_kind)}
-                      </p>
-                      <p className="mt-2.5 font-sans text-[11px] text-[#57534E] tabular-nums">
-                        Followed {new Date(follow.created_at).toLocaleDateString()}
-                      </p>
-                    </div>
-                  </article>
-                ))}
+                        <h3 className="mt-3 font-display text-xl font-medium text-[#1C1917]">
+                          {targetSlug ? (
+                            <Link
+                              to="/counterparty/$slug"
+                              params={{ slug: targetSlug }}
+                              className="transition hover:text-[#B85D19] hover:underline"
+                            >
+                              {follow.counterparty_name}
+                            </Link>
+                          ) : (
+                            follow.counterparty_name
+                          )}
+                        </h3>
+                        <p className="mt-0.5 font-sans text-xs text-[#57534E]">
+                          {follow.counterparty_role ||
+                            formatCounterpartyKindLabel(follow.counterparty_kind)}
+                        </p>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-sans text-[11px] text-[#57534E] tabular-nums">
+                            Followed {new Date(follow.created_at).toLocaleDateString()}
+                          </p>
+                          {targetSlug && (
+                            <Link
+                              to="/counterparty/$slug"
+                              params={{ slug: targetSlug }}
+                              className="inline-flex items-center gap-1 font-sans text-xs font-semibold text-[#B85D19] hover:underline"
+                            >
+                              <span>View Profile</span>
+                              <ArrowRight size={12} />
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  )
+                })}
               </div>
             )}
           </section>
@@ -1331,6 +1399,46 @@ export function DashboardRouteComponent() {
                     </div>
                   )}
                 </dl>
+
+                {verificationGate.verification_status === 'verified' && myPublicSlug && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E6DFD3] bg-white px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#B85D19]">
+                        Public Counterparty Profile
+                      </p>
+                      <p className="mt-0.5 truncate font-mono text-xs text-[#3F3F46]">
+                        /counterparty/{myPublicSlug}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const ok = await copyTextToClipboard(
+                            buildPublicCounterpartyUrl(myPublicSlug),
+                          )
+                          if (ok) setCopiedProfileLink(true)
+                        }}
+                        className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 font-sans text-xs font-semibold transition ${
+                          copiedProfileLink
+                            ? 'border-[#B7D7C4] bg-[#E7F3EC] text-[#14532D]'
+                            : 'border-[#DDD4C4] bg-[#FAF8F5] text-[#1C1917] hover:border-[#B85D19] hover:text-[#B85D19]'
+                        }`}
+                      >
+                        {copiedProfileLink ? <Check size={13} /> : <Copy size={13} />}
+                        <span>{copiedProfileLink ? 'Copied' : 'Copy Profile Link'}</span>
+                      </button>
+                      <Link
+                        to="/counterparty/$slug"
+                        params={{ slug: myPublicSlug }}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#DDD4C4] bg-white px-3 py-1.5 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917]"
+                      >
+                        <span>View Profile</span>
+                        <ExternalLink size={12} />
+                      </Link>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row lg:flex-col">

@@ -167,6 +167,11 @@ export interface UserProfile {
   email: string;
   full_name: string | null;
   company_name?: string | null;
+  slug?: string | null;
+  applicant_type?: string | null;
+  public_summary?: string | null;
+  operating_region?: string | null;
+  operating_district?: string | null;
   phone?: string | null;
   role: UserRole;
   status: UserStatus;
@@ -1515,6 +1520,22 @@ export type Database = {
           p_location: string;
         };
         Returns: Json;
+      };
+      get_public_counterparty_profile: {
+        Args: { p_slug: string };
+        Returns: Json;
+      };
+      ensure_my_public_profile_slug: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      resolve_verified_counterparty_slugs: {
+        Args: { p_user_ids: string[] };
+        Returns: {
+          user_id: string;
+          slug: string;
+          display_name: string;
+        }[];
       };
     };
     Enums: Record<string, never>;

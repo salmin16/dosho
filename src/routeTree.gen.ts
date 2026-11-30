@@ -15,6 +15,7 @@ import { Route as AdminContentRouteImport } from './routes/admin_.content'
 import { Route as AdminApprovalsRouteImport } from './routes/admin_.approvals'
 import { Route as AdminUsersRouteImport } from './routes/admin_.users'
 import { Route as CheckoutRouteImport } from './routes/checkout'
+import { Route as CounterpartySlugRouteImport } from './routes/counterparty_.$slug'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DashboardOpportunitiesRouteImport } from './routes/dashboard_.opportunities'
 import { Route as DashboardServicesRouteImport } from './routes/dashboard_.services'
@@ -61,6 +62,11 @@ const AdminUsersRoute = AdminUsersRouteImport.update({
 const CheckoutRoute = CheckoutRouteImport.update({
   id: '/checkout',
   path: '/checkout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CounterpartySlugRoute = CounterpartySlugRouteImport.update({
+  id: '/counterparty_/$slug',
+  path: '/counterparty/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -156,6 +162,7 @@ export interface FileRoutesByFullPath {
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/users': typeof AdminUsersRoute
   '/checkout': typeof CheckoutRoute
+  '/counterparty/$slug': typeof CounterpartySlugRoute
   '/dashboard': typeof DashboardRoute
   '/dashboard/opportunities': typeof DashboardOpportunitiesRoute
   '/dashboard/services': typeof DashboardServicesRoute
@@ -181,6 +188,7 @@ export interface FileRoutesByTo {
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/users': typeof AdminUsersRoute
   '/checkout': typeof CheckoutRoute
+  '/counterparty/$slug': typeof CounterpartySlugRoute
   '/dashboard': typeof DashboardRoute
   '/dashboard/opportunities': typeof DashboardOpportunitiesRoute
   '/dashboard/services': typeof DashboardServicesRoute
@@ -207,6 +215,7 @@ export interface FileRoutesById {
   '/admin_/approvals': typeof AdminApprovalsRoute
   '/admin_/users': typeof AdminUsersRoute
   '/checkout': typeof CheckoutRoute
+  '/counterparty_/$slug': typeof CounterpartySlugRoute
   '/dashboard': typeof DashboardRoute
   '/dashboard_/opportunities': typeof DashboardOpportunitiesRoute
   '/dashboard_/services': typeof DashboardServicesRoute
@@ -234,6 +243,7 @@ export interface FileRouteTypes {
     | '/admin/approvals'
     | '/admin/users'
     | '/checkout'
+    | '/counterparty/$slug'
     | '/dashboard'
     | '/dashboard/opportunities'
     | '/dashboard/services'
@@ -259,6 +269,7 @@ export interface FileRouteTypes {
     | '/admin/approvals'
     | '/admin/users'
     | '/checkout'
+    | '/counterparty/$slug'
     | '/dashboard'
     | '/dashboard/opportunities'
     | '/dashboard/services'
@@ -284,6 +295,7 @@ export interface FileRouteTypes {
     | '/admin_/approvals'
     | '/admin_/users'
     | '/checkout'
+    | '/counterparty_/$slug'
     | '/dashboard'
     | '/dashboard_/opportunities'
     | '/dashboard_/services'
@@ -310,6 +322,7 @@ export interface RootRouteChildren {
   AdminApprovalsRoute: typeof AdminApprovalsRoute
   AdminUsersRoute: typeof AdminUsersRoute
   CheckoutRoute: typeof CheckoutRoute
+  CounterpartySlugRoute: typeof CounterpartySlugRoute
   DashboardRoute: typeof DashboardRoute
   DashboardOpportunitiesRoute: typeof DashboardOpportunitiesRoute
   DashboardServicesRoute: typeof DashboardServicesRoute
@@ -371,6 +384,13 @@ declare module '@tanstack/react-router' {
       path: '/checkout'
       fullPath: '/checkout'
       preLoaderRoute: typeof CheckoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/counterparty_/$slug': {
+      id: '/counterparty_/$slug'
+      path: '/counterparty/$slug'
+      fullPath: '/counterparty/$slug'
+      preLoaderRoute: typeof CounterpartySlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -502,6 +522,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminApprovalsRoute: AdminApprovalsRoute,
   AdminUsersRoute: AdminUsersRoute,
   CheckoutRoute: CheckoutRoute,
+  CounterpartySlugRoute: CounterpartySlugRoute,
   DashboardRoute: DashboardRoute,
   DashboardOpportunitiesRoute: DashboardOpportunitiesRoute,
   DashboardServicesRoute: DashboardServicesRoute,
