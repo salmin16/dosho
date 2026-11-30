@@ -2,7 +2,9 @@ import { Link } from '@tanstack/react-router'
 import type { Project } from '../data/fixtures'
 import { img } from '../lib/img'
 import { useI18n } from '../i18n'
+import { buildCounterpartyProfileId } from '../lib/counterpartyFollows'
 import { VerifiedCounterpartyBadge } from './VerificationBadge'
+import FollowCounterpartyButton from './FollowCounterpartyButton'
 
 /**
  * Resolves a cover photo URL for an opportunity or listed project:
@@ -38,6 +40,8 @@ interface EditorialOpportunityCardProps {
   imageSrc: string
   title: string
   issuer: string
+  counterpartyId?: string | null
+  counterpartyRole?: string | null
   layout?: 'grid' | 'row'
   onClick?: () => void
   to?: '/opportunities/$projectId'
@@ -47,6 +51,7 @@ interface EditorialOpportunityCardProps {
 /**
  * Refined, uncluttered editorial Opportunity card:
  * - Clean 16:10 cover photo with zero overlaid badges or text
+ * - Green Verified Counterparty pill + Follow Profile button
  * - Bold mixed/sentence-case opportunity title (line-clamp-2)
  * - Crisp uppercase tracked issuing entity directly below
  * - Hairline bottom footer with "View opportunity details →" in #B85D19
@@ -55,73 +60,131 @@ export function EditorialOpportunityCard({
   imageSrc,
   title,
   issuer,
+  counterpartyId,
+  counterpartyRole,
   layout = 'grid',
   onClick,
   to,
   params,
 }: EditorialOpportunityCardProps) {
+  const resolvedCounterpartyId = buildCounterpartyProfileId({
+    ownerId: counterpartyId,
+    name: issuer,
+  })
+
   const cardClasses = [
-    'group w-full overflow-hidden rounded-xl border border-[#E5DFD5] bg-[#FAF8F5] text-left cursor-pointer',
-    'transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B85D19]/50 hover:shadow-[0_12px_28px_-12px_rgba(24,24,27,0.14)] active:scale-[0.99]',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B85D19]/50',
+    'group w-full overflow-hidden rounded-xl border border-[#E5DFD5] bg-[#FAF8F5] text-left',
+    'transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B85D19]/50 hover:shadow-[0_12px_28px_-12px_rgba(24,24,27,0.14)]',
     layout === 'row' ? 'grid sm:grid-cols-[260px_1fr]' : 'flex flex-col',
   ].join(' ')
 
-  const inner = (
+  const imageBlock = (
+    <div
+      className={
+        layout === 'row'
+          ? 'aspect-[16/10] w-full overflow-hidden bg-[#EAE4DA] sm:aspect-auto sm:h-full'
+          : 'aspect-[16/10] w-full overflow-hidden bg-[#EAE4DA]'
+      }
+    >
+      <img
+        src={imageSrc}
+        alt={title}
+        loading="lazy"
+        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+      />
+    </div>
+  )
+
+  const titleAndIssuer = (
     <>
-      <div
-        className={
-          layout === 'row'
-            ? 'aspect-[16/10] w-full overflow-hidden bg-[#EAE4DA] sm:aspect-auto sm:h-full'
-            : 'aspect-[16/10] w-full overflow-hidden bg-[#EAE4DA]'
-        }
-      >
-        <img
-          src={imageSrc}
-          alt={title}
-          loading="lazy"
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-        />
-      </div>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex flex-1 flex-col px-5 pb-4 pt-4">
-          <div className="mb-2 flex items-center">
-            <VerifiedCounterpartyBadge size="xs" />
-          </div>
-          <h3 className="line-clamp-2 text-[17px] font-bold leading-snug text-[#18181B]">
-            {title}
-          </h3>
-          <p className="mt-1.5 truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6B665E]">
-            {issuer}
-          </p>
-        </div>
-
-        <div className="mt-auto flex items-center justify-between border-t border-[#EAE4DA] px-5 py-3.5 text-[13px] font-semibold text-[#B85D19]">
-          <span>View opportunity details</span>
-          <span
-            aria-hidden="true"
-            className="inline-block transition-transform duration-300 group-hover:translate-x-1"
-          >
-            →
-          </span>
-        </div>
-      </div>
+      <h3 className="line-clamp-2 text-[17px] font-bold leading-snug text-[#18181B]">
+        {title}
+      </h3>
+      <p className="mt-1.5 truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6B665E]">
+        {issuer}
+      </p>
     </>
   )
 
-  if (to && params) {
-    return (
-      <Link to={to} params={params} className={cardClasses}>
-        {inner}
-      </Link>
-    )
-  }
+  const footerContent = (
+    <>
+      <span>View opportunity details</span>
+      <span
+        aria-hidden="true"
+        className="inline-block transition-transform duration-300 group-hover:translate-x-1"
+      >
+        →
+      </span>
+    </>
+  )
 
   return (
-    <button type="button" onClick={onClick} className={cardClasses}>
-      {inner}
-    </button>
+    <article className={cardClasses}>
+      {to && params ? (
+        <Link to={to} params={params} className="block focus-visible:outline-none">
+          {imageBlock}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          onClick={onClick}
+          className="block w-full cursor-pointer text-left focus-visible:outline-none"
+        >
+          {imageBlock}
+        </button>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-1 flex-col px-5 pb-4 pt-4">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <VerifiedCounterpartyBadge size="xs" />
+            <FollowCounterpartyButton
+              counterpartyId={resolvedCounterpartyId}
+              counterpartyName={issuer}
+              counterpartyRole={counterpartyRole || 'Verified Counterparty'}
+              counterpartyKind="opportunity_issuer"
+              size="xs"
+            />
+          </div>
+
+          {to && params ? (
+            <Link
+              to={to}
+              params={params}
+              className="block flex-1 focus-visible:outline-none"
+            >
+              {titleAndIssuer}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={onClick}
+              className="block w-full flex-1 cursor-pointer text-left focus-visible:outline-none"
+            >
+              {titleAndIssuer}
+            </button>
+          )}
+        </div>
+
+        {to && params ? (
+          <Link
+            to={to}
+            params={params}
+            className="mt-auto flex items-center justify-between border-t border-[#EAE4DA] px-5 py-3.5 text-[13px] font-semibold text-[#B85D19] focus-visible:outline-none"
+          >
+            {footerContent}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={onClick}
+            className="mt-auto flex w-full cursor-pointer items-center justify-between border-t border-[#EAE4DA] px-5 py-3.5 text-[13px] font-semibold text-[#B85D19] focus-visible:outline-none"
+          >
+            {footerContent}
+          </button>
+        )}
+      </div>
+    </article>
   )
 }
 
@@ -142,6 +205,7 @@ export default function ProjectCard({
       imageSrc={img(p.image, 640)}
       title={p.title}
       issuer={p.owner.name}
+      counterpartyRole={p.owner.kind}
       layout={layout}
       to="/opportunities/$projectId"
       params={{ projectId: p.id }}

@@ -25,6 +25,8 @@ import { resolveRegionMetadata } from '../data/tanzaniaRegionsGeoJson'
 import TanzaniaMap, { MapLegend } from '../components/TanzaniaMap'
 import TenementDossierGate from '../components/TenementDossierGate'
 import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
+import FollowCounterpartyButton from '../components/FollowCounterpartyButton'
+import { buildCounterpartyProfileId } from '../lib/counterpartyFollows'
 import {
   buildLiveOpportunityDossier,
   buildLiveProjectDossier,
@@ -565,7 +567,19 @@ function MapPage() {
                     <span className="font-mono text-[10px] tracking-[0.14em] text-paper/55">
                       {current.licence.reference || current.id}
                     </span>
-                    <VerifiedCounterpartyBadge size="sm" />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <VerifiedCounterpartyBadge size="sm" />
+                      <FollowCounterpartyButton
+                        counterpartyId={
+                          currentItem.liveDossier?.counterpartyId ||
+                          buildCounterpartyProfileId({ name: current.owner.name })
+                        }
+                        counterpartyName={current.owner.name}
+                        counterpartyRole={current.owner.kind}
+                        counterpartyKind="opportunity_issuer"
+                        size="xs"
+                      />
+                    </div>
                   </div>
 
                   <h2 className="font-display mt-2.5 break-words text-xl leading-snug text-paper sm:text-2xl">

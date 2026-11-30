@@ -1,7 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Bell,
   Bookmark,
   CheckCircle2,
   LayoutGrid,
@@ -23,7 +22,6 @@ import ProjectCard, {
 import { ProjectListingSkeletonGrid } from '../components/Skeletons'
 import TanzaniaMap, { MapLegend } from '../components/TanzaniaMap'
 import TenementDossierGate from '../components/TenementDossierGate'
-import SaveSearchAlertModal from '../components/SaveSearchAlertModal'
 import {
   buildLiveOpportunityDossier,
   buildLiveProjectDossier,
@@ -123,7 +121,6 @@ function Opportunities() {
   const [liveProjects, setLiveProjects] = useState<UserListedProject[]>([])
   const [loadingLiveFeed, setLoadingLiveFeed] = useState(true)
   const [activeLiveDossier, setActiveLiveDossier] = useState<CounterpartyDossierData | null>(null)
-  const [saveAlertOpen, setSaveAlertOpen] = useState(false)
 
   // Sync only if an external route link changes incoming search params
   const searchKey = JSON.stringify({
@@ -500,14 +497,6 @@ function Opportunities() {
               <div className="col-span-3 flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setSaveAlertOpen(true)}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#B85D19]/45 bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#B85D19] transition hover:border-[#B85D19] hover:bg-[#B85D19] hover:text-[#FAF8F5]"
-                >
-                  <Bell size={14} />
-                  <span>Save Alert</span>
-                </button>
-                <button
-                  type="button"
                   aria-pressed={filters.savedOnly}
                   onClick={() =>
                     setFilters((prev) => ({ ...prev, savedOnly: !prev.savedOnly }))
@@ -716,32 +705,22 @@ function Opportunities() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSaveAlertOpen(true)}
-                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#B85D19]/45 bg-[#FAF8F5] px-3.5 py-2 text-xs font-semibold text-[#B85D19] transition hover:bg-[#B85D19] hover:text-[#FAF8F5]"
-                    >
-                      <Bell size={14} />
-                      <span>Save Alert</span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={filters.savedOnly}
-                      onClick={() =>
-                        setFilters((prev) => ({ ...prev, savedOnly: !prev.savedOnly }))
-                      }
-                      className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
-                        filters.savedOnly
-                          ? 'border-ink bg-ink text-paper'
-                          : 'border-ink/15 bg-paper text-stone'
-                      }`}
-                    >
-                      <Bookmark size={14} className={filters.savedOnly ? 'fill-gold text-gold' : ''} />
-                      {t('opp.filter.showSavedOnly')}
-                    </button>
-                  </div>
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    aria-pressed={filters.savedOnly}
+                    onClick={() =>
+                      setFilters((prev) => ({ ...prev, savedOnly: !prev.savedOnly }))
+                    }
+                    className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                      filters.savedOnly
+                        ? 'border-ink bg-ink text-paper'
+                        : 'border-ink/15 bg-paper text-stone'
+                    }`}
+                  >
+                    <Bookmark size={14} className={filters.savedOnly ? 'fill-gold text-gold' : ''} />
+                    {t('opp.filter.showSavedOnly')}
+                  </button>
 
                   <div
                     className="flex rounded-xl border border-ink/15 bg-paper p-0.5"
@@ -846,6 +825,8 @@ function Opportunities() {
                         imageSrc={coverUrl}
                         title={opp.title}
                         issuer={opp.organization}
+                        counterpartyId={opp.user_id}
+                        counterpartyRole={`${opp.category} Issuer`}
                         onClick={() => setActiveLiveDossier(buildLiveOpportunityDossier(opp))}
                       />
                     )
@@ -859,6 +840,8 @@ function Opportunities() {
                       })}
                       title={proj.title}
                       issuer={`${proj.region} · ${proj.licence_type} Holder`}
+                      counterpartyId={proj.user_id}
+                      counterpartyRole="Verified Project Owner"
                       onClick={() => setActiveLiveDossier(buildLiveProjectDossier(proj))}
                     />
                   ))}
@@ -959,15 +942,6 @@ function Opportunities() {
           onClose={() => setActiveLiveDossier(null)}
         />
       )}
-
-      <SaveSearchAlertModal
-        open={saveAlertOpen}
-        onClose={() => setSaveAlertOpen(false)}
-        directoryType="opportunities"
-        initialCommodity={filters.commodity}
-        initialCategory={filters.category}
-        initialRegion={filters.region}
-      />
     </div>
   )
 }

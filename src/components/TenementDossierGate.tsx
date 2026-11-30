@@ -37,6 +37,7 @@ import {
   VerifiedCounterpartyBadge,
   VerificationLimitsNotice,
 } from './VerificationBadge'
+import FollowCounterpartyButton from './FollowCounterpartyButton'
 
 export interface TenementDossierGateProps {
   dossier: CounterpartyDossierData
@@ -236,6 +237,17 @@ export default function TenementDossierGate({
               {dossier.recordCode}
             </span>
             <VerifiedCounterpartyBadge size="sm" />
+            <FollowCounterpartyButton
+              counterpartyId={dossier.counterpartyId}
+              counterpartyName={dossier.counterpartyName}
+              counterpartyRole={dossier.counterpartyRole}
+              counterpartyKind={
+                dossier.entityKind === 'service'
+                  ? 'service_provider'
+                  : 'opportunity_issuer'
+              }
+              size="xs"
+            />
             {hasUnlockedTier && (
               <span className="inline-flex items-center gap-1 rounded-full border border-[#B7D7C4] bg-[#E7F3EC] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#14532D]">
                 <Unlock size={11} />

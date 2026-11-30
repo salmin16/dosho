@@ -8,6 +8,7 @@ import type {
 } from '../types/database'
 import { normalizeVerificationLevel } from './verificationLevels'
 import { formatServiceCategory } from './serviceCategories'
+import { buildCounterpartyProfileId } from './counterpartyFollows'
 
 export interface DossierComplianceNote {
   label: string
@@ -18,6 +19,7 @@ export interface CounterpartyDossierData {
   entityKind: 'project' | 'opportunity' | 'service'
   listingId: string
   ownerId?: string | null
+  counterpartyId: string
   recordCode: string
   title: string
   mineralsOrCategory: string[]
@@ -104,6 +106,9 @@ export function buildProjectDossier(project: Project): CounterpartyDossierData {
     entityKind: 'project',
     listingId: project.id,
     ownerId: null,
+    counterpartyId: buildCounterpartyProfileId({
+      name: project.owner.name,
+    }),
     recordCode: project.id,
     title: project.title,
     mineralsOrCategory: [...project.minerals],
@@ -146,6 +151,10 @@ export function buildServiceProviderDossier(
     entityKind: 'service',
     listingId: provider.id,
     ownerId: null,
+    counterpartyId: buildCounterpartyProfileId({
+      fallbackKey: provider.id,
+      name: provider.name,
+    }),
     recordCode: provider.id.toUpperCase(),
     title: provider.name,
     mineralsOrCategory: [provider.category],
@@ -207,6 +216,10 @@ export function buildLiveServiceDossier(
     entityKind: 'service',
     listingId: service.id,
     ownerId: service.user_id ?? null,
+    counterpartyId: buildCounterpartyProfileId({
+      ownerId: service.user_id,
+      name: service.provider_organization,
+    }),
     recordCode: service.reference_code,
     title: service.service_name,
     mineralsOrCategory: [displayCategory],
@@ -266,6 +279,10 @@ export function buildLiveOpportunityDossier(
     entityKind: 'opportunity',
     listingId: opp.id,
     ownerId: opp.user_id ?? null,
+    counterpartyId: buildCounterpartyProfileId({
+      ownerId: opp.user_id,
+      name: opp.organization,
+    }),
     recordCode: opp.reference_code,
     title: opp.title,
     mineralsOrCategory: [opp.category],
@@ -312,6 +329,10 @@ export function buildLiveProjectDossier(
     entityKind: 'project',
     listingId: proj.id,
     ownerId: proj.user_id ?? null,
+    counterpartyId: buildCounterpartyProfileId({
+      ownerId: proj.user_id,
+      name: `${proj.region} ${proj.mineral} Tenement Holder`,
+    }),
     recordCode: proj.licence_reference || proj.id.slice(0, 8).toUpperCase(),
     title: proj.title,
     mineralsOrCategory: [proj.mineral],

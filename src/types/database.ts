@@ -674,6 +674,30 @@ export interface SavedSearchAlertRecord {
   created_at: string;
 }
 
+export interface FollowedCounterpartyRecord {
+  id: string;
+  follower_id: string;
+  counterparty_id: string;
+  counterparty_name: string;
+  counterparty_role: string | null;
+  counterparty_kind: string;
+  instant_alerts_enabled: boolean;
+  created_at: string;
+}
+
+export interface CounterpartyAlertEventRecord {
+  id: string;
+  follower_id: string;
+  counterparty_id: string;
+  counterparty_name: string | null;
+  listing_id: string;
+  listing_type: 'opportunity' | 'service';
+  listing_title: string;
+  is_read: boolean;
+  email_dispatched: boolean;
+  created_at: string;
+}
+
 type TableRow<T> = { [K in keyof T]: T[K] };
 
 export type Database = {
@@ -807,6 +831,45 @@ export type Database = {
           region?: string | null;
           district?: string | null;
           instant_alerts_enabled?: boolean;
+        };
+        Relationships: [];
+      };
+      followed_counterparties: {
+        Row: TableRow<FollowedCounterpartyRecord>;
+        Insert: {
+          id?: string;
+          follower_id: string;
+          counterparty_id: string;
+          counterparty_name: string;
+          counterparty_role?: string | null;
+          counterparty_kind?: string;
+          instant_alerts_enabled?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          counterparty_name?: string;
+          counterparty_role?: string | null;
+          instant_alerts_enabled?: boolean;
+        };
+        Relationships: [];
+      };
+      counterparty_alert_events: {
+        Row: TableRow<CounterpartyAlertEventRecord>;
+        Insert: {
+          id?: string;
+          follower_id: string;
+          counterparty_id: string;
+          counterparty_name?: string | null;
+          listing_id: string;
+          listing_type: 'opportunity' | 'service';
+          listing_title: string;
+          is_read?: boolean;
+          email_dispatched?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          is_read?: boolean;
+          email_dispatched?: boolean;
         };
         Relationships: [];
       };
