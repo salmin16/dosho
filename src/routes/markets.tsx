@@ -1,7 +1,6 @@
 import { memo, useCallback } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import IndicativeMineralPrices from '../components/IndicativeMineralPrices'
-import MineralRoyaltyEstimator from '../components/MineralRoyaltyEstimator'
 import type { MarketTerminalView } from '../components/MineralPricesBoard'
 import { useI18n } from '../i18n'
 
@@ -160,8 +159,6 @@ function MarketsPageComponent() {
         initialSymbol={symbol}
         onViewChange={handleViewChange}
       />
-
-      <MineralRoyaltyEstimator language={lang} />
 
       <MineralValuationSection language={lang} />
     </div>
