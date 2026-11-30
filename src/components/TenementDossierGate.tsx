@@ -1,27 +1,38 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
+  AlertCircle,
   ArrowRight,
   Building2,
   CheckCircle2,
   Clock,
-  Crown,
+  Download,
   FileCheck2,
+  FileText,
   Lock,
   Mail,
   MapPin,
-  MessageSquareText,
   Phone,
+  Send,
   ShieldCheck,
   Unlock,
   X,
-  Zap,
 } from 'lucide-react'
-import { useLocalization } from '../context/LocalizationContext'
+import { useI18n } from '../i18n'
 import { useSubscription } from '../lib/subscriptions'
+import { useAuthState } from '../lib/supabaseAuth'
+import {
+  fetchProtectedListingDossier,
+  submitListingInquiry,
+} from '../lib/listingEngagement'
 import type { CounterpartyDossierData } from '../lib/counterpartyDossier'
+import type {
+  ListingInquiryType,
+  ProtectedDossierAttachment,
+  ProtectedListingDossierRecord,
+} from '../types/database'
 import {
   VerifiedCounterpartyBadge,
   VerificationLimitsNotice,
@@ -31,25 +42,107 @@ export interface TenementDossierGateProps {
   dossier: CounterpartyDossierData
   /** 'section' renders inline on detail pages; 'modal' renders an editorial sheet/dialog */
   variant?: 'section' | 'modal'
-  /** Optional one-tap RFQ / direct enquiry trigger */
+  /** Optional external RFQ handler (retained for backwards compatibility) */
   onTriggerRfq?: () => void
   rfqButtonLabel?: string
   onClose?: () => void
 }
 
+const INQUIRY_TYPES: readonly ListingInquiryType[] = [
+  'RFQ',
+  'Expression of Interest',
+  'Technical Due Diligence',
+]
+
 export default function TenementDossierGate({
   dossier,
   variant = 'section',
-  onTriggerRfq,
-  rfqButtonLabel,
   onClose,
 }: TenementDossierGateProps) {
-  const { ui } = useLocalization()
-  const { plan, accountState, isPaidActive, canAccessDataRoom } = useSubscription()
+  const { lang } = useI18n()
+  const ui = (en: string, sw: string, es: string) =>
+    lang === 'sw' ? sw : lang === 'es' ? es : en
 
-  // Active paid subscribers (Operator Pro, Institutional / JV Desk, or Admin) unlock the full dossier + direct contacts
-  const hasDossierAccess = isPaidActive || canAccessDataRoom
+  const { session, isAdmin } = useAuthState()
+  const {
+    plan,
+    subscriptionTier,
+    accountState,
+    isPaidActive,
+    canAccessDataRoom,
+    refreshSubscription,
+  } = useSubscription()
+
+  const isOwner = Boolean(
+    session?.user.id && dossier.ownerId && session.user.id === dossier.ownerId,
+  )
+  const hasUnlockedTier =
+    Boolean(session) &&
+    (isAdmin ||
+      isOwner ||
+      canAccessDataRoom ||
+      (isPaidActive &&
+        (subscriptionTier === 'operator_pro' || subscriptionTier === 'institutional')))
   const isDormant = accountState === 'dormant'
+
+  // Protected dossier state (loaded ONLY when unlocked via Supabase RLS)
+  const [protectedRecord, setProtectedRecord] =
+    useState<ProtectedListingDossierRecord | null>(null)
+  const [signedAttachments, setSignedAttachments] = useState<
+    ProtectedDossierAttachment[]
+  >([])
+  const [loadingProtected, setLoadingProtected] = useState(false)
+
+  // Inline RFQ / Expression of Interest form state (isolated from live FX ticks)
+  const [inquiryType, setInquiryType] = useState<ListingInquiryType>(
+    dossier.entityKind === 'service' ? 'RFQ' : 'Expression of Interest',
+  )
+  const [subject, setSubject] = useState(
+    `${dossier.entityKind === 'service' ? 'RFQ' : 'EOI'}: ${dossier.title}`,
+  )
+  const [message, setMessage] = useState('')
+  const [submittingRfq, setSubmittingRfq] = useState(false)
+  const [rfqError, setRfqError] = useState<string | null>(null)
+  const [rfqConfirmation, setRfqConfirmation] = useState<string | null>(null)
+
+  useEffect(() => {
+    setInquiryType(
+      dossier.entityKind === 'service' ? 'RFQ' : 'Expression of Interest',
+    )
+    setSubject(
+      `${dossier.entityKind === 'service' ? 'RFQ' : 'EOI'}: ${dossier.title}`,
+    )
+    setMessage('')
+    setRfqError(null)
+    setRfqConfirmation(null)
+  }, [dossier.listingId, dossier.entityKind, dossier.title])
+
+  useEffect(() => {
+    if (!hasUnlockedTier) {
+      setProtectedRecord(null)
+      setSignedAttachments([])
+      return
+    }
+    let active = true
+    setLoadingProtected(true)
+    void fetchProtectedListingDossier(
+      dossier.entityKind,
+      dossier.listingId,
+      dossier.attachments ?? [],
+    )
+      .then((res) => {
+        if (!active) return
+        setProtectedRecord(res.dossier)
+        setSignedAttachments(res.attachments)
+      })
+      .finally(() => {
+        if (active) setLoadingProtected(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [hasUnlockedTier, dossier.entityKind, dossier.listingId, dossier.attachments])
 
   useEffect(() => {
     if (variant !== 'modal' || !onClose) return
@@ -64,56 +157,98 @@ export default function TenementDossierGate({
     }
   }, [variant, onClose])
 
+  const handleSubmitInquiry = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setRfqError(null)
+    setRfqConfirmation(null)
+
+    if (subject.trim().length < 3) {
+      setRfqError('Please provide a subject of at least 3 characters.')
+      return
+    }
+    if (message.trim().length < 10) {
+      setRfqError('Please include at least 10 characters describing your scope or request.')
+      return
+    }
+
+    setSubmittingRfq(true)
+    try {
+      const res = await submitListingInquiry({
+        listingId: dossier.listingId,
+        listingType: dossier.entityKind,
+        listingTitle: dossier.title,
+        ownerId: protectedRecord?.owner_id ?? dossier.ownerId ?? null,
+        inquiryType,
+        subject: subject.trim(),
+        message: message.trim(),
+      })
+      if (res.error) {
+        setRfqError(res.error)
+        return
+      }
+      setRfqConfirmation(
+        `${inquiryType} logged and delivered to the counterparty desk. Track responses in your Workspace Dashboard.`,
+      )
+      setMessage('')
+      void refreshSubscription()
+    } finally {
+      setSubmittingRfq(false)
+    }
+  }
+
+  // Resolve unlocked contact details strictly when entitled (never rendered in DOM when locked)
+  const resolvedPhone = hasUnlockedTier
+    ? protectedRecord?.direct_phone || dossier.directPhone
+    : ''
+  const resolvedEmail = hasUnlockedTier
+    ? protectedRecord?.direct_email || dossier.directEmail
+    : ''
+  const resolvedRegistration = hasUnlockedTier
+    ? protectedRecord?.company_registration || dossier.companyRegistration
+    : ''
+  const resolvedLocalContent = hasUnlockedTier
+    ? protectedRecord?.local_content_ref || dossier.localContentRef
+    : ''
+  const resolvedLicenceRef = hasUnlockedTier
+    ? protectedRecord?.licence_reference_full || dossier.licenceReference
+    : ''
+
   const sectionHeading =
     dossier.entityKind === 'service'
       ? ui(
-          'Accreditation Dossier & Counterparty Contact',
-          'Faili la Uthibitisho na Mawasiliano ya Moja kwa Moja',
-          'Expediente Técnico y Contacto Directo',
+          'Service Specifications & Counterparty Dossier',
+          'Maelezo ya Huduma na Faili la Mtoa Huduma',
+          'Especificaciones del Servicio y Expediente',
         )
       : ui(
-          'Tenement & Due-Diligence Dossier · Counterparty Contact',
-          'Faili la Leseni ya Madini na Mawasiliano ya Moja kwa Moja',
-          'Expediente de Concesión y Contacto Directo',
+          'Opportunity Specifications & Counterparty Dossier',
+          'Maelezo ya Fursa na Faili la Leseni',
+          'Especificaciones y Expediente de Contraparte',
         )
 
   const body = (
-    <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-ink/15 bg-white shadow-sm">
+    <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] text-[#1C1917] shadow-xl">
       {/* Header Bar */}
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ink/10 bg-paper-2/90 px-4 py-4 sm:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E6DFD3] bg-[#F3EFE6] px-4 py-4 sm:px-6">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded bg-ink px-2 py-0.5 font-mono text-[10px] font-semibold text-gold">
+            <span className="rounded bg-[#1C1917] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#F3EFE6]">
               {dossier.recordCode}
             </span>
             <VerifiedCounterpartyBadge size="sm" />
-            {hasDossierAccess ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-moss/40 bg-moss-light px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-moss">
+            {hasUnlockedTier && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#B7D7C4] bg-[#E7F3EC] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#14532D]">
                 <Unlock size={11} />
-                {ui(
-                  `Active · ${plan.name} Unlocked`,
-                  `Hai · ${plan.name} Imefunguliwa`,
-                  `Activo · ${plan.name}`,
-                )}
-              </span>
-            ) : isDormant ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-danger/40 bg-danger/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-danger">
-                <Lock size={11} />
-                {ui('Dormant · View-Only (Renew)', 'Imesimama · Mtazamaji Pekee', 'Inactivo · Solo Vista')}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 rounded-full border border-ochre/35 bg-ochre/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-ochre">
-                <Lock size={11} />
-                {ui('Explorer · View-Only Mode', 'Mtazamaji Pekee · Bure', 'Solo Vista · Gratis')}
+                {isOwner ? 'Listing Owner' : `${plan.name} Unlocked`}
               </span>
             )}
           </div>
-          <h3 className="font-display mt-2 break-words text-xl font-medium leading-snug text-ink sm:text-2xl">
+          <h3 className="mt-2 font-display break-words text-xl font-medium leading-snug text-[#1C1917] sm:text-2xl">
             {variant === 'modal' ? dossier.title : sectionHeading}
           </h3>
           {variant === 'modal' && (
-            <p className="mt-0.5 font-mono text-[11px] text-stone">
-              {sectionHeading}
+            <p className="mt-0.5 font-sans text-xs text-[#57534E]">
+              {dossier.counterpartyName} · {sectionHeading}
             </p>
           )}
         </div>
@@ -122,8 +257,8 @@ export default function TenementDossierGate({
           <button
             type="button"
             onClick={onClose}
-            aria-label={ui('Close dossier', 'Funga faili', 'Cerrar expediente')}
-            className="shrink-0 rounded-full border border-ink/15 bg-white p-1.5 text-stone transition hover:border-ink hover:text-ink"
+            aria-label={ui('Close details', 'Funga maelezo', 'Cerrar detalles')}
+            className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl border border-[#DDD4C4] bg-white text-[#57534E] transition hover:border-[#1C1917] hover:text-[#1C1917]"
           >
             <X size={16} />
           </button>
@@ -132,318 +267,408 @@ export default function TenementDossierGate({
 
       {/* Body Content */}
       <div className="space-y-5 p-4 sm:p-6">
-        <VerificationLimitsNotice level={dossier.verificationLevel} />
-        {hasDossierAccess ? (
-          <>
-            {/* UNLOCKED: Full Tenement / Accreditation & Due-Diligence Dossier */}
-            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="min-w-0 rounded-xl border border-ink/10 bg-paper/70 p-3.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-stone">
-                  {dossier.entityKind === 'service'
-                    ? ui('Tenement Classes Served', 'Madaraja ya Leseni', 'Clases Atendidas')
-                    : ui('Licence Class', 'Daraja la Leseni', 'Clase de Licencia')}
+        {/* PUBLIC SPECIFICATIONS (Visible to everyone) */}
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="min-w-0 rounded-xl border border-[#E6DFD3] bg-white p-3.5">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+              {dossier.entityKind === 'service'
+                ? ui('Discipline', 'Utaalamu', 'Disciplina')
+                : ui('Commodity / Focus', 'Madini', 'Mineral')}
+            </span>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {dossier.mineralsOrCategory.map((item) => (
+                <span
+                  key={item}
+                  className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-sans text-xs font-semibold text-[#1C1917]"
+                >
+                  {item}
                 </span>
-                <div className="mt-1 font-mono text-sm font-bold text-ochre">
-                  {dossier.licenceClass}
-                </div>
-                <p className="mt-0.5 text-[11px] leading-snug text-stone">
-                  {dossier.licenceClassFull}
-                </p>
-              </div>
-
-              <div className="min-w-0 rounded-xl border border-ink/10 bg-paper/70 p-3.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-stone">
-                  {ui('Cadastre / Licence Ref', 'Namba ya Leseni', 'Ref. Catastral')}
-                </span>
-                <div className="mt-1 break-all font-mono text-sm font-bold text-ink tabular-nums">
-                  {dossier.licenceReference}
-                </div>
-                <p className="mt-0.5 text-[11px] text-moss font-medium">
-                  {dossier.licenceStatus}
-                </p>
-              </div>
-
-              <div className="min-w-0 rounded-xl border border-ink/10 bg-paper/70 p-3.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-stone">
-                  {ui('Verification Standing', 'Hali ya Uhakiki', 'Estado de Verificación')}
-                </span>
-                <div className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-ink">
-                  <ShieldCheck size={14} className="shrink-0 text-moss" />
-                  <span className="truncate">{dossier.verificationStatus}</span>
-                </div>
-                <p className="mt-0.5 text-[11px] leading-snug text-stone">
-                  {dossier.verificationAuthority}
-                </p>
-              </div>
-
-              <div className="min-w-0 rounded-xl border border-ink/10 bg-paper/70 p-3.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-stone">
-                  {ui('Region / Footprint', 'Mkoa / Eneo', 'Región / Área')}
-                </span>
-                <div className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-ink">
-                  <MapPin size={13} className="shrink-0 text-ochre" />
-                  <span className="truncate">{dossier.regionLabel}</span>
-                </div>
-                {(dossier.areaLabel || dossier.licenceDates) && (
-                  <p className="mt-0.5 text-[11px] leading-snug text-stone">
-                    {dossier.areaLabel || dossier.licenceDates}
-                  </p>
-                )}
-              </div>
+              ))}
             </div>
+          </div>
 
-            {/* Technical Scope, Assay & Compliance Notes */}
-            <div className="rounded-xl border border-ink/10 bg-paper-2/60 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-ink">
-                  <FileCheck2 size={13} className="text-ochre" />
-                  {ui(
-                    'Technical Scope, Assay & Compliance Notes',
-                    'Upeo wa Kiufundi, Maabara na Uzingatiaji Sheria',
-                    'Alcance Técnico, Ensayos y Cumplimiento',
-                  )}
-                </span>
-                {dossier.licenceDates && (
-                  <span className="font-mono text-[10.5px] text-stone tabular-nums">
-                    {dossier.licenceDates}
-                  </span>
-                )}
-              </div>
-              <ul className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {dossier.complianceNotes.map((note, idx) => (
-                  <li
-                    key={`${note.label}-${idx}`}
-                    className="flex items-start gap-2 rounded-lg border border-ink/8 bg-white px-3 py-2.5 text-xs"
-                  >
-                    <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-moss" />
-                    <div className="min-w-0">
-                      <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-ochre">
-                        {note.label}
-                      </span>
-                      <span className="mt-0.5 block leading-relaxed text-ink/85">
-                        {note.detail}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+          <div className="min-w-0 rounded-xl border border-[#E6DFD3] bg-white p-3.5">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+              {ui('Region / Footprint', 'Mkoa / Eneo', 'Región / Área')}
+            </span>
+            <div className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-[#1C1917]">
+              <MapPin size={13} className="shrink-0 text-[#B85D19]" />
+              <span className="truncate">{dossier.regionLabel}</span>
             </div>
-
-            {/* Direct Counterparty Contact Card (Unlocked) */}
-            <div className="rounded-xl border border-gold/40 bg-ink p-4 text-paper sm:p-5">
-              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-moss/50 bg-moss/30 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#9de4b4]">
-                      <Building2 size={11} />
-                      {ui('Direct Counterparty Contact', 'Mawasiliano ya Mhusika', 'Contacto Directo')}
-                    </span>
-                    <span className="inline-flex items-center gap-1 font-mono text-[10px] text-paper/60">
-                      <Clock size={10} className="text-gold" />
-                      {dossier.responseSla}
-                    </span>
-                  </div>
-                  <h4 className="font-display mt-2 text-xl font-medium text-paper">
-                    {dossier.counterpartyName}
-                  </h4>
-                  <p className="text-xs text-paper/70">{dossier.counterpartyRole}</p>
-
-                  <dl className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div className="min-w-0 rounded-lg border border-paper/12 bg-ink-2 px-3 py-2">
-                      <dt className="font-mono text-[9.5px] uppercase tracking-wider text-paper/55">
-                        {ui('Direct Phone', 'Simu ya Moja kwa Moja', 'Teléfono Directo')}
-                      </dt>
-                      <dd className="mt-0.5">
-                        <a
-                          href={`tel:${dossier.directPhone.replace(/\s+/g, '')}`}
-                          className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-gold hover:underline tabular-nums"
-                        >
-                          <Phone size={12} className="shrink-0" />
-                          <span>{dossier.directPhone}</span>
-                        </a>
-                      </dd>
-                    </div>
-
-                    <div className="min-w-0 rounded-lg border border-paper/12 bg-ink-2 px-3 py-2">
-                      <dt className="font-mono text-[9.5px] uppercase tracking-wider text-paper/55">
-                        {ui('Verified Email', 'Barua Pepe', 'Correo Directo')}
-                      </dt>
-                      <dd className="mt-0.5">
-                        <a
-                          href={`mailto:${dossier.directEmail}?subject=${encodeURIComponent(`MineConnect Inquiry: ${dossier.recordCode} — ${dossier.title}`)}`}
-                          className="inline-flex max-w-full items-center gap-1.5 truncate font-mono text-xs font-semibold text-gold hover:underline"
-                        >
-                          <Mail size={12} className="shrink-0" />
-                          <span className="truncate">{dossier.directEmail}</span>
-                        </a>
-                      </dd>
-                    </div>
-
-                    <div className="min-w-0 rounded-lg border border-paper/12 bg-ink-2 px-3 py-2 sm:col-span-2">
-                      <dt className="font-mono text-[9.5px] uppercase tracking-wider text-paper/55">
-                        {ui(
-                          'Company Registration & Local Content Standing',
-                          'Usajili wa Kampuni (BRELA / TIN)',
-                          'Registro Empresarial y Contenido Local',
-                        )}
-                      </dt>
-                      <dd className="mt-0.5 break-words font-mono text-[11px] text-paper/90 tabular-nums">
-                        {dossier.companyRegistration} · {dossier.localContentRef}
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
-
-                {onTriggerRfq && (
-                  <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (variant === 'modal' && onClose) onClose()
-                        onTriggerRfq()
-                      }}
-                      className="btn-primary w-full justify-center whitespace-nowrap !px-4 !py-2.5 text-xs sm:w-auto"
-                    >
-                      <MessageSquareText size={14} />
-                      {rfqButtonLabel ||
-                        ui('One-Tap Request Quote (RFQ)', 'Omba Bei Papo Hapo (RFQ)', 'Solicitar Cotización (RFQ)')}
-                    </button>
-                    <span className="text-center font-mono text-[10px] text-paper/55">
-                      {ui('Logged to your Vault', 'Inarekodiwa kwenye Hifadhi', 'Guardado en tu Bóveda')}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </>
-        ) : (
-          <>
-            {/* FREE / DORMANT PREVIEW: Non-broken public summary + Editorial Unlock Card */}
-            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="min-w-0 rounded-xl border border-ink/10 bg-paper/70 p-3.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-stone">
-                  {dossier.entityKind === 'service'
-                    ? ui('Discipline', 'Utaalamu', 'Disciplina')
-                    : ui('Mineral / Focus', 'Madini', 'Mineral')}
-                </span>
-                <div className="mt-1 flex flex-wrap gap-1.5">
-                  {dossier.mineralsOrCategory.map((item) => (
-                    <span
-                      key={item}
-                      className="rounded-full bg-gold/25 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ink"
-                    >
-                      {item}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="min-w-0 rounded-xl border border-ink/10 bg-paper/70 p-3.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-stone">
-                  {ui('Region / Mkoa', 'Mkoa', 'Región')}
-                </span>
-                <div className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-ink">
-                  <MapPin size={13} className="shrink-0 text-ochre" />
-                  <span className="truncate">{dossier.regionLabel}</span>
-                </div>
-              </div>
-
-              <div className="min-w-0 rounded-xl border border-ink/10 bg-paper/70 p-3.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-stone">
-                  {ui('Verification Preview', 'Uhakiki', 'Verificación')}
-                </span>
-                <div className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-ink">
-                  <ShieldCheck size={14} className="shrink-0 text-moss" />
-                  <span className="truncate">{dossier.verificationStatus}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-ink/10 bg-paper-2/50 p-4">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-stone">
-                {ui('Public Scope Summary', 'Muhtasari wa Wazi', 'Resumen Público')}
-              </span>
-              <p className="mt-1.5 text-sm leading-relaxed text-ink/85">
-                {dossier.scopeSummary}
+            {(dossier.areaLabel || dossier.licenceDates) && (
+              <p className="mt-0.5 text-[11px] leading-snug text-[#57534E]">
+                {dossier.areaLabel || dossier.licenceDates}
               </p>
+            )}
+          </div>
 
-              {/* Clean redacted preview rows */}
-              <div className="mt-4 grid grid-cols-1 gap-2 border-t border-ink/10 pt-3 font-mono text-[11px] text-stone sm:grid-cols-3">
-                <div className="flex items-center gap-1.5 truncate">
-                  <Lock size={11} className="shrink-0 text-ochre" />
-                  <span className="truncate">
-                    {ui('Tenement Ref:', 'Leseni:', 'Ref:')}{' '}
-                    <span className="select-none text-ink/40">••••••/TZ</span>
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 truncate">
-                  <Phone size={11} className="shrink-0 text-ochre" />
-                  <span className="truncate">
-                    <span className="select-none text-ink/40">+255 7XX ••• •••</span>
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 truncate">
-                  <Mail size={11} className="shrink-0 text-ochre" />
-                  <span className="truncate">
-                    <span className="select-none text-ink/40">desk@••••••.co.tz</span>
-                  </span>
-                </div>
-              </div>
+          <div className="min-w-0 rounded-xl border border-[#E6DFD3] bg-white p-3.5">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+              {dossier.entityKind === 'service'
+                ? ui('Licence Classes Served', 'Madaraja ya Leseni', 'Clases Atendidas')
+                : ui('Licence Class', 'Daraja la Leseni', 'Clase de Licencia')}
+            </span>
+            <div className="mt-1.5 font-sans text-sm font-semibold text-[#B85D19]">
+              {dossier.licenceClass}
             </div>
+            <p className="mt-0.5 text-[11px] leading-snug text-[#57534E]">
+              {dossier.licenceStatus}
+            </p>
+          </div>
 
-            {/* Editorial Unlock Full Tenement Dossier & Direct Contact Card */}
-            <div className="contours relative overflow-hidden rounded-xl border border-gold/45 bg-ink p-5 text-paper shadow-md sm:p-6">
-              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/45 bg-ochre/25 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-gold">
-                      <Crown size={11} />
-                      {isDormant
-                        ? ui('Dormant Account · View-Only Mode', 'Akaunti Imesimama · Mtazamaji Pekee', 'Cuenta Inactiva · Solo Vista')
-                        : ui('Viewer-Only Account · Paid Unlock Required', 'Akaunti ya Kutazama Pekee', 'Cuenta Solo Vista · Plan Requerido')}
+          <div className="min-w-0 rounded-xl border border-[#E6DFD3] bg-white p-3.5">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+              {ui('Account Standing', 'Hali ya Akaunti', 'Estado de Cuenta')}
+            </span>
+            <div className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-[#14532D]">
+              <ShieldCheck size={14} className="shrink-0 text-[#14532D]" />
+              <span className="truncate">{dossier.verificationStatus}</span>
+            </div>
+            <p className="mt-0.5 text-[11px] leading-snug text-[#57534E]">
+              {dossier.verificationAuthority}
+            </p>
+          </div>
+        </div>
+
+        {/* Public Scope & Compliance Highlights */}
+        <div className="rounded-xl border border-[#E6DFD3] bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFEAE0] pb-2.5">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#1C1917]">
+              <FileCheck2 size={13} className="text-[#B85D19]" />
+              {ui(
+                'Public Scope & Technical Highlights',
+                'Muhtasari wa Wazi na Taarifa za Kiufundi',
+                'Alcance Público y Aspectos Técnicos',
+              )}
+            </span>
+            {dossier.licenceDates && (
+              <span className="font-sans text-xs text-[#57534E] tabular-nums">
+                {dossier.licenceDates}
+              </span>
+            )}
+          </div>
+          <p className="mt-3 text-sm leading-relaxed text-[#3F3F46]">
+            {dossier.scopeSummary}
+          </p>
+          {dossier.complianceNotes.length > 0 && (
+            <ul className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {dossier.complianceNotes.map((note, idx) => (
+                <li
+                  key={`${note.label}-${idx}`}
+                  className="flex items-start gap-2 rounded-lg border border-[#EFEAE0] bg-[#FAF8F5] px-3 py-2.5 text-xs"
+                >
+                  <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-[#14532D]" />
+                  <div className="min-w-0">
+                    <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
+                      {note.label}
+                    </span>
+                    <span className="mt-0.5 block leading-relaxed text-[#3F3F46]">
+                      {note.detail}
                     </span>
                   </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
-                  <h4 className="font-display mt-2.5 text-xl font-light leading-snug text-paper sm:text-2xl">
-                    {ui(
-                      'Unlock Full Tenement Dossier, Direct Contact & Quote Requests',
-                      'Fungua Faili la Leseni, Mawasiliano na Maombi ya Bei',
-                      'Desbloquear Expediente, Contacto Directo y Cotizaciones',
-                    )}
-                  </h4>
-                  <p className="mt-1.5 text-xs leading-relaxed text-paper/75">
-                    {isDormant
-                      ? ui(
-                          'Your paid subscription has expired and your account is now in view-only mode (0 listings, 0 quote/info requests). Renew Operator Pro or Institutional / JV Desk in 2 steps to restore full dossiers, direct contacts, and RFQs.',
-                          'Mpango wako wa kulipia umeisha na akaunti yako ni ya kutazama pekee. Huisha Operator Pro au Institutional kwa hatua 2 ili kurejesha faili za leseni, mawasiliano na maombi ya bei.',
-                          'Tu suscripción venció y tu cuenta está en modo solo vista. Renueva Operator Pro o Institutional en 2 pasos para restaurar expedientes, contactos y cotizaciones.',
-                        )
-                      : ui(
-                          'Explorer (Free) accounts are view-only with 0 quote, information, or due-diligence requests. Upgrade to Operator Pro to unlock PML/PL/ML/SML dossiers, BRELA/TIN registration, direct phone/email contacts, and 25 monthly RFQs.',
-                          'Akaunti za Explorer (Bure) ni za kutazama pekee (maombi 0 ya bei au taarifa). Pandisha hadi Operator Pro kufungua faili za leseni, simu/barua pepe ya mhusika, na maombi 25 kwa mwezi.',
-                          'Las cuentas Explorer (Gratis) son solo de visualización (0 solicitudes). Actualiza a Operator Pro para desbloquear expedientes, contactos directos y 25 RFQs mensuales.',
-                        )}
-                  </p>
-                </div>
+        {/* SUBSCRIPTION-GATED COUNTERPARTY CONTACT & TECHNICAL DOSSIER SECTION */}
+        <section className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] pb-3.5">
+            <div className="flex items-center gap-2">
+              {hasUnlockedTier ? (
+                <Building2 size={16} className="text-[#B85D19]" />
+              ) : (
+                <Lock size={16} className="text-[#B85D19]" />
+              )}
+              <h4 className="font-display text-lg font-medium text-[#1C1917] sm:text-xl">
+                Counterparty Contact &amp; Technical Dossier
+              </h4>
+            </div>
+            {hasUnlockedTier ? (
+              <span className="inline-flex items-center gap-1 font-sans text-xs text-[#57534E]">
+                <Clock size={12} className="text-[#B85D19]" />
+                {dossier.responseSla}
+              </span>
+            ) : (
+              <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                {isDormant ? 'Subscription Dormant' : 'Paid Member Access'}
+              </span>
+            )}
+          </div>
 
-                <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto">
-                  <Link
-                    to="/pricing"
-                    search={{ plan: 'pro', checkout: '1' } as unknown as undefined}
-                    onClick={onClose}
-                    className="btn-primary w-full justify-center whitespace-nowrap !px-4 !py-2.5 text-xs sm:w-auto"
-                  >
-                    <Zap size={14} />
-                    {isDormant
-                      ? ui('Renew & Unlock Now', 'Huisha na Ufungue', 'Renovar Ahora')
-                      : ui('Upgrade to Operator Pro', 'Pandisha Operator Pro', 'Activar Operator Pro')}
-                    <ArrowRight size={14} />
-                  </Link>
-                </div>
+          {!hasUnlockedTier ? (
+            /* LOCKED VIEW — ZERO raw phone/email strings rendered in the DOM */
+            <div className="mt-4 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+              <div className="max-w-xl space-y-2">
+                <p className="text-sm font-medium text-[#1C1917]">
+                  {isDormant
+                    ? 'Renew your subscription to restore direct counterparty contacts and dossier access.'
+                    : 'Direct contact details, confidential technical attachments, and structured RFQs are reserved for active subscribers.'}
+                </p>
+                <p className="text-xs leading-relaxed text-[#3F3F46] lg:text-sm">
+                  Activate <strong className="font-semibold text-[#1C1917]">Operator Pro</strong>{' '}
+                  (25 monthly RFQs) or{' '}
+                  <strong className="font-semibold text-[#1C1917]">
+                    Institutional / JV Desk
+                  </strong>{' '}
+                  (unlimited RFQs &amp; NDA data rooms) to unlock verified phone, email, licence
+                  references, private technical downloads, and direct RFQ logging.
+                </p>
+              </div>
+              <div className="shrink-0">
+                <Link
+                  to="/pricing"
+                  search={{ plan: 'pro', checkout: '1' } as unknown as undefined}
+                  onClick={onClose}
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] sm:w-auto"
+                >
+                  <span>Upgrade to Unlock Contact &amp; RFQ</span>
+                  <ArrowRight size={15} />
+                </Link>
               </div>
             </div>
-          </>
-        )}
+          ) : (
+            /* UNLOCKED VIEW — Protected Contacts, Signed Technical Attachments & Inline RFQ Form */
+            <div className="mt-4 space-y-5">
+              {/* Direct Contact Grid */}
+              <div className="rounded-xl border border-[#E6DFD3] bg-white p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <p className="font-display text-lg font-medium text-[#1C1917]">
+                      {protectedRecord?.counterparty_name || dossier.counterpartyName}
+                    </p>
+                    <p className="text-xs text-[#57534E]">
+                      {protectedRecord?.counterparty_role || dossier.counterpartyRole}
+                    </p>
+                  </div>
+                  {loadingProtected && (
+                    <span className="font-mono text-[10px] text-[#57534E]">
+                      Syncing secure dossier...
+                    </span>
+                  )}
+                </div>
+
+                <dl className="mt-3.5 grid grid-cols-1 gap-3 border-t border-[#EFEAE0] pt-3.5 sm:grid-cols-2">
+                  <div className="min-w-0 rounded-lg border border-[#EFEAE0] bg-[#FAF8F5] px-3.5 py-2.5">
+                    <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                      Direct Phone
+                    </dt>
+                    <dd className="mt-1">
+                      <a
+                        href={`tel:${resolvedPhone.replace(/\s+/g, '')}`}
+                        className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#B85D19] hover:underline tabular-nums"
+                      >
+                        <Phone size={12} className="shrink-0" />
+                        <span>{resolvedPhone}</span>
+                      </a>
+                    </dd>
+                  </div>
+
+                  <div className="min-w-0 rounded-lg border border-[#EFEAE0] bg-[#FAF8F5] px-3.5 py-2.5">
+                    <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                      Direct Email
+                    </dt>
+                    <dd className="mt-1">
+                      <a
+                        href={`mailto:${resolvedEmail}?subject=${encodeURIComponent(`MineConnect Inquiry: ${dossier.recordCode} — ${dossier.title}`)}`}
+                        className="inline-flex max-w-full items-center gap-1.5 truncate font-mono text-xs font-semibold text-[#B85D19] hover:underline"
+                      >
+                        <Mail size={12} className="shrink-0" />
+                        <span className="truncate">{resolvedEmail}</span>
+                      </a>
+                    </dd>
+                  </div>
+
+                  <div className="min-w-0 rounded-lg border border-[#EFEAE0] bg-[#FAF8F5] px-3.5 py-2.5">
+                    <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                      Tenement / Reference Code
+                    </dt>
+                    <dd className="mt-1 break-all font-mono text-xs font-semibold text-[#1C1917] tabular-nums">
+                      {resolvedLicenceRef}
+                    </dd>
+                  </div>
+
+                  <div className="min-w-0 rounded-lg border border-[#EFEAE0] bg-[#FAF8F5] px-3.5 py-2.5">
+                    <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                      Registration &amp; Local Content
+                    </dt>
+                    <dd className="mt-1 break-words font-mono text-[11px] text-[#3F3F46] tabular-nums">
+                      {resolvedRegistration} · {resolvedLocalContent}
+                    </dd>
+                  </div>
+                </dl>
+
+                {/* Protected Technical Dossier Attachments (Signed Storage URLs) */}
+                {signedAttachments.length > 0 && (
+                  <div className="mt-4 border-t border-[#EFEAE0] pt-3.5">
+                    <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                      Protected Technical Dossier Attachments ({signedAttachments.length})
+                    </span>
+                    <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {signedAttachments.map((att, idx) => (
+                        <li
+                          key={`${att.fileName}-${idx}`}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-[#E6DFD3] bg-[#FAF8F5] px-3 py-2 text-xs"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <FileText size={14} className="shrink-0 text-[#B85D19]" />
+                            <span className="truncate font-medium text-[#1C1917]">
+                              {att.label || att.fileName}
+                            </span>
+                          </div>
+                          {att.signedUrl ? (
+                            <a
+                              href={att.signedUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#B85D19]/35 bg-white px-2.5 py-1 font-mono text-[10px] font-semibold text-[#B85D19] transition hover:bg-[#B85D19] hover:text-[#FAF8F5]"
+                            >
+                              <Download size={11} />
+                              Download
+                            </a>
+                          ) : (
+                            <span className="shrink-0 font-mono text-[10px] text-[#57534E]">
+                              On Request
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              {/* Inline Send RFQ / Expression of Interest Form */}
+              <form
+                onSubmit={handleSubmitInquiry}
+                className="rounded-xl border border-[#DDD4C4] bg-[#F3EFE6]/70 p-4 sm:p-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h5 className="font-display text-lg font-medium text-[#1C1917]">
+                    Send RFQ / Expression of Interest
+                  </h5>
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-[#57534E]">
+                    Logged to Counterparty Inbox
+                  </span>
+                </div>
+
+                {rfqConfirmation && (
+                  <div
+                    role="status"
+                    className="mt-3 flex items-start gap-2 rounded-xl border border-[#B7D7C4] bg-[#E7F3EC] p-3 text-xs text-[#14532D]"
+                  >
+                    <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="font-semibold">{rfqConfirmation}</p>
+                      <Link
+                        to="/dashboard"
+                        onClick={onClose}
+                        className="mt-1 inline-block font-semibold underline"
+                      >
+                        Open Incoming RFQs &amp; Inquiries in Dashboard →
+                      </Link>
+                    </div>
+                  </div>
+                )}
+
+                {rfqError && (
+                  <div
+                    role="alert"
+                    className="mt-3 flex items-start gap-2 rounded-xl border border-[#E5B4B4] bg-[#FEE2E2] p-3 text-xs text-[#7F1D1D]"
+                  >
+                    <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                    <span>{rfqError}</span>
+                  </div>
+                )}
+
+                <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor="dossier-inquiry-type"
+                      className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]"
+                    >
+                      Inquiry Type
+                    </label>
+                    <select
+                      id="dossier-inquiry-type"
+                      value={inquiryType}
+                      onChange={(e) =>
+                        setInquiryType(e.target.value as ListingInquiryType)
+                      }
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-[#DDD4C4] bg-white px-3 py-2 text-sm text-[#1C1917] focus:border-[#B85D19] focus:outline-none focus:ring-2 focus:ring-[#B85D19]/20"
+                    >
+                      {INQUIRY_TYPES.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="dossier-inquiry-subject"
+                      className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]"
+                    >
+                      Subject *
+                    </label>
+                    <input
+                      id="dossier-inquiry-subject"
+                      type="text"
+                      required
+                      maxLength={160}
+                      value={subject}
+                      onChange={(e) => setSubject(e.target.value)}
+                      placeholder="e.g. Drilling RFQ — 3,000m RC Campaign in Geita"
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-2 text-sm text-[#1C1917] placeholder-[#8C857B] focus:border-[#B85D19] focus:outline-none focus:ring-2 focus:ring-[#B85D19]/20"
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-3">
+                  <label
+                    htmlFor="dossier-inquiry-message"
+                    className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]"
+                  >
+                    Scope, Commercial Terms &amp; Timeline *
+                  </label>
+                  <textarea
+                    id="dossier-inquiry-message"
+                    rows={3}
+                    required
+                    maxLength={4000}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder="Specify required deliverables, indicative timeline, site region/district, or due-diligence questions..."
+                    className="mt-1 w-full rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-2.5 text-sm text-[#1C1917] placeholder-[#8C857B] focus:border-[#B85D19] focus:outline-none focus:ring-2 focus:ring-[#B85D19]/20"
+                  />
+                </div>
+
+                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-[11px] text-[#57534E]">
+                    Messages are sanitized and logged directly to the counterparty&apos;s
+                    Dashboard inbox.
+                  </span>
+                  <button
+                    type="submit"
+                    disabled={submittingRfq}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] disabled:opacity-50"
+                  >
+                    <Send size={14} />
+                    <span>
+                      {submittingRfq
+                        ? 'Sending Inquiry...'
+                        : 'Send RFQ / Expression of Interest'}
+                    </span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+        </section>
+
+        <VerificationLimitsNotice compact />
       </div>
     </div>
   )
@@ -457,7 +682,7 @@ export default function TenementDossierGate({
         className="fixed inset-0 z-[75] flex items-end justify-center p-0 sm:items-center sm:p-4"
       >
         <div
-          className="absolute inset-0 bg-ink/70 backdrop-blur-xs animate-fade"
+          className="absolute inset-0 bg-[#1C1917]/65 backdrop-blur-xs animate-fade"
           onClick={onClose}
         />
         <div className="relative z-10 max-h-[92vh] w-full overflow-y-auto rounded-t-2xl animate-rise sm:max-w-3xl sm:rounded-2xl">

@@ -2456,6 +2456,30 @@ export async function createGuidedOpportunitySubmission(input: {
     return { error: error?.message || 'Failed to publish opportunity.' }
   }
 
+  // Persist protected counterparty contact & attachment metadata into RLS-gated dossier table
+  void supabase
+    .from('listing_protected_dossiers')
+    .upsert(
+      {
+        listing_id: data.id,
+        listing_type: 'opportunity',
+        owner_id: session.user.id,
+        counterparty_name: data.organization,
+        counterparty_role: `${data.category} Issuer`,
+        direct_phone: currentProfile?.phone || null,
+        direct_email: session.user.email,
+        licence_reference_full: data.reference_code,
+        attachments: uploaded as unknown as Json,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'listing_type,listing_id' },
+    )
+    .then(({ error: dossierErr }) => {
+      if (dossierErr && !isMissingRelationError(dossierErr)) {
+        console.warn('[MineConnect Dossier] Opportunity protected dossier sync warning:', dossierErr.message)
+      }
+    })
+
   recordAdminAuditEvent({
     actorId: session.user.id,
     actorEmail: session.user.email,
@@ -2649,6 +2673,30 @@ export async function createGuidedServiceSubmission(input: {
   if (error || !data) {
     return { error: error?.message || 'Failed to publish service.' }
   }
+
+  // Persist protected counterparty contact & attachment metadata into RLS-gated dossier table
+  void supabase
+    .from('listing_protected_dossiers')
+    .upsert(
+      {
+        listing_id: data.id,
+        listing_type: 'service',
+        owner_id: session.user.id,
+        counterparty_name: data.provider_organization,
+        counterparty_role: `${data.expertise_area} Provider`,
+        direct_phone: currentProfile?.phone || null,
+        direct_email: session.user.email,
+        licence_reference_full: data.reference_code,
+        attachments: uploaded as unknown as Json,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'listing_type,listing_id' },
+    )
+    .then(({ error: dossierErr }) => {
+      if (dossierErr && !isMissingRelationError(dossierErr)) {
+        console.warn('[MineConnect Dossier] Service protected dossier sync warning:', dossierErr.message)
+      }
+    })
 
   recordAdminAuditEvent({
     actorId: session.user.id,

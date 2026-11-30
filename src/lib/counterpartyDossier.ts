@@ -1,5 +1,6 @@
 import type { Project, ServiceProvider } from '../data/fixtures'
 import type {
+  ProtectedDossierAttachment,
   UserListedProject,
   UserOpportunityRecord,
   UserServiceRecord,
@@ -15,6 +16,8 @@ export interface DossierComplianceNote {
 
 export interface CounterpartyDossierData {
   entityKind: 'project' | 'opportunity' | 'service'
+  listingId: string
+  ownerId?: string | null
   recordCode: string
   title: string
   mineralsOrCategory: string[]
@@ -31,7 +34,7 @@ export interface CounterpartyDossierData {
   verificationStatus: string
   verificationAuthority: string
   complianceNotes: DossierComplianceNote[]
-  // Direct Counterparty Contact
+  // Direct Counterparty Contact & Protected Attachments (only rendered when unlocked)
   counterpartyName: string
   counterpartyRole: string
   companyRegistration: string
@@ -39,6 +42,7 @@ export interface CounterpartyDossierData {
   directPhone: string
   directEmail: string
   responseSla: string
+  attachments?: ProtectedDossierAttachment[]
 }
 
 const LICENCE_CLASS_NAMES: Record<string, string> = {
@@ -98,6 +102,8 @@ export function buildProjectDossier(project: Project): CounterpartyDossierData {
 
   return {
     entityKind: 'project',
+    listingId: project.id,
+    ownerId: null,
     recordCode: project.id,
     title: project.title,
     mineralsOrCategory: [...project.minerals],
@@ -138,6 +144,8 @@ export function buildServiceProviderDossier(
 
   return {
     entityKind: 'service',
+    listingId: provider.id,
+    ownerId: null,
     recordCode: provider.id.toUpperCase(),
     title: provider.name,
     mineralsOrCategory: [provider.category],
@@ -184,8 +192,21 @@ export function buildLiveServiceDossier(
   const contact = buildContactTokens(service.reference_code || service.id, service.provider_organization)
   const displayCategory = formatServiceCategory(service)
 
+  const attachments: ProtectedDossierAttachment[] = Array.isArray(service.attachments)
+    ? service.attachments.map((att) => ({
+        slotKey: att.slotKey,
+        label: att.label || att.fileName,
+        fileName: att.fileName,
+        mimeType: att.mimeType,
+        size: att.size,
+        path: att.path ?? null,
+      }))
+    : []
+
   return {
     entityKind: 'service',
+    listingId: service.id,
+    ownerId: service.user_id ?? null,
     recordCode: service.reference_code,
     title: service.service_name,
     mineralsOrCategory: [displayCategory],
@@ -222,6 +243,7 @@ export function buildLiveServiceDossier(
     directPhone: contact.directPhone,
     directEmail: contact.directEmail,
     responseSla: 'Direct desk response < 24h (EAT)',
+    attachments,
   }
 }
 
@@ -229,9 +251,21 @@ export function buildLiveOpportunityDossier(
   opp: UserOpportunityRecord,
 ): CounterpartyDossierData {
   const contact = buildContactTokens(opp.reference_code || opp.id, opp.organization)
+  const attachments: ProtectedDossierAttachment[] = Array.isArray(opp.attachments)
+    ? opp.attachments.map((att) => ({
+        slotKey: att.slotKey,
+        label: att.label || att.fileName,
+        fileName: att.fileName,
+        mimeType: att.mimeType,
+        size: att.size,
+        path: att.path ?? null,
+      }))
+    : []
 
   return {
     entityKind: 'opportunity',
+    listingId: opp.id,
+    ownerId: opp.user_id ?? null,
     recordCode: opp.reference_code,
     title: opp.title,
     mineralsOrCategory: [opp.category],
@@ -264,6 +298,7 @@ export function buildLiveOpportunityDossier(
     directPhone: contact.directPhone,
     directEmail: contact.directEmail,
     responseSla: `Deadline ${opp.deadline} · Direct counterparty desk`,
+    attachments,
   }
 }
 
@@ -275,6 +310,8 @@ export function buildLiveProjectDossier(
 
   return {
     entityKind: 'project',
+    listingId: proj.id,
+    ownerId: proj.user_id ?? null,
     recordCode: proj.licence_reference || proj.id.slice(0, 8).toUpperCase(),
     title: proj.title,
     mineralsOrCategory: [proj.mineral],

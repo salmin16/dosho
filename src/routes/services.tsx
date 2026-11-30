@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  Bell,
   Clock,
   FileCheck2,
   Globe,
@@ -18,6 +19,7 @@ import { TANZANIA_REGION_LIST } from '../data/tanzaniaDistricts'
 import { useI18n } from '../i18n'
 import { ServiceListingSkeletonGrid } from '../components/Skeletons'
 import TenementDossierGate from '../components/TenementDossierGate'
+import SaveSearchAlertModal from '../components/SaveSearchAlertModal'
 import TurnstileWidget, {
   isTurnstileEnabled,
   type TurnstileWidgetHandle,
@@ -94,6 +96,7 @@ function Services() {
     provider: ServiceProvider
   } | null>(null)
   const [showRfqUpgrade, setShowRfqUpgrade] = useState(false)
+  const [saveAlertOpen, setSaveAlertOpen] = useState(false)
   const [liveApprovedServices, setLiveApprovedServices] = useState<UserServiceRecord[]>([])
   const [loadingLiveServices, setLoadingLiveServices] = useState(true)
   const hasDossierUnlocked = isPaidActive || canAccessDataRoom
@@ -210,7 +213,7 @@ function Services() {
             {/* Primary Row: Always visible on Mobile & Desktop */}
             <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-center">
               {/* Search input */}
-              <div className="relative md:col-span-5 lg:col-span-5">
+              <div className="relative md:col-span-4 lg:col-span-4">
                 <Search
                   size={16}
                   className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone"
@@ -238,8 +241,8 @@ function Services() {
                 )}
               </div>
 
-              {/* Mobile row: Category + Filters(N) toggle | Desktop: 3 balanced selects */}
-              <div className="flex items-center gap-2 md:col-span-7 md:grid md:grid-cols-3 md:gap-2.5 lg:col-span-7">
+              {/* Mobile row: Category + Filters(N) toggle | Desktop: 3 balanced selects + Save Alert */}
+              <div className="flex items-center gap-2 md:col-span-8 md:grid md:grid-cols-[1fr_1fr_1fr_auto] md:gap-2.5 lg:col-span-8">
                 <div className="min-w-0 flex-1">
                   <label htmlFor="services-filter-category" className="sr-only">
                     Service Category
@@ -327,6 +330,15 @@ function Services() {
                     ))}
                   </select>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSaveAlertOpen(true)}
+                  className="hidden min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#B85D19]/45 bg-[#FAF8F5] px-4 py-2 text-xs font-semibold text-[#B85D19] transition hover:border-[#B85D19] hover:bg-[#B85D19] hover:text-[#FAF8F5] md:inline-flex"
+                >
+                  <Bell size={14} />
+                  <span>Save Alert</span>
+                </button>
               </div>
             </div>
 
@@ -336,6 +348,14 @@ function Services() {
                 id="services-mobile-filters"
                 className="mt-3 grid grid-cols-1 gap-2.5 border-t border-ink/10 pt-3 md:hidden"
               >
+                <button
+                  type="button"
+                  onClick={() => setSaveAlertOpen(true)}
+                  className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#B85D19]/45 bg-[#FAF8F5] px-4 py-2 text-xs font-semibold text-[#B85D19] transition hover:bg-[#B85D19] hover:text-[#FAF8F5]"
+                >
+                  <Bell size={14} />
+                  <span>Save Alert for Current Service Filters</span>
+                </button>
                 <div>
                   <label
                     htmlFor="services-filter-region-mobile"
@@ -681,6 +701,14 @@ function Services() {
           onClose={() => setShowRfqUpgrade(false)}
         />
       )}
+
+      <SaveSearchAlertModal
+        open={saveAlertOpen}
+        onClose={() => setSaveAlertOpen(false)}
+        directoryType="services"
+        initialCategory={filters.category}
+        initialRegion={filters.region}
+      />
     </div>
   )
 }

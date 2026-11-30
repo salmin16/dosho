@@ -44,10 +44,10 @@ export function VerifiedCounterpartyBadge({
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#B85D19]/35 bg-[#F3EFE6] font-mono font-semibold uppercase tracking-[0.07em] text-[#B85D19] ${sizeClasses} ${className}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#B7D7C4] bg-[#E7F3EC] font-mono font-semibold uppercase tracking-[0.07em] text-[#14532D] ${sizeClasses} ${className}`}
       title="Verified Counterparty — One-time Admin credibility review completed under MineConnect's Verify-Once, Publish-Freely model"
     >
-      <BadgeCheck size={iconSize} strokeWidth={2} className="shrink-0 text-[#B85D19]" />
+      <BadgeCheck size={iconSize} strokeWidth={2} className="shrink-0 text-[#14532D]" />
       <span className="truncate">{label}</span>
     </span>
   )

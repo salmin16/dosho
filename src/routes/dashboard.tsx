@@ -35,6 +35,7 @@ import ProjectCard, {
   resolveOpportunityCoverUrl,
 } from '../components/ProjectCard'
 import SubscriptionQuotaBar from '../components/SubscriptionQuotaBar'
+import DashboardEngagementTabs from '../components/DashboardEngagementTabs'
 import { AccountVerificationStatusPill } from '../components/OneTimeVerificationGate'
 import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
 import { DashboardWorkspaceSkeleton } from '../components/Skeletons'
@@ -613,6 +614,11 @@ export function DashboardRouteComponent() {
               <span className="sm:hidden md:inline xl:hidden" aria-hidden="true">→</span>
             </span>
           </Link>
+        </div>
+
+        {/* Incoming RFQs & Inquiries + Saved Alerts Tabs (Isolated from live market/FX ticks) */}
+        <div className="mt-6">
+          <DashboardEngagementTabs />
         </div>
 
         {/* Main Vault Grid (12-Column Desktop Split) */}

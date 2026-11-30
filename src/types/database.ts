@@ -604,6 +604,76 @@ export interface UnifiedContentRecord {
   updated_at: string;
 }
 
+export type ProtectedListingType = 'opportunity' | 'service' | 'project';
+
+export interface ProtectedDossierAttachment {
+  slotKey?: string;
+  label: string;
+  fileName: string;
+  mimeType?: string;
+  size?: number;
+  bucket?: string;
+  path?: string | null;
+  signedUrl?: string | null;
+}
+
+export interface ProtectedListingDossierRecord {
+  id: string;
+  listing_id: string;
+  listing_type: ProtectedListingType;
+  owner_id: string | null;
+  counterparty_name: string | null;
+  counterparty_role: string | null;
+  direct_phone: string | null;
+  direct_email: string | null;
+  company_registration: string | null;
+  local_content_ref: string | null;
+  licence_reference_full: string | null;
+  attachments: ProtectedDossierAttachment[];
+  created_at: string;
+  updated_at: string;
+}
+
+export type ListingInquiryType =
+  | 'RFQ'
+  | 'Expression of Interest'
+  | 'Technical Due Diligence'
+  | 'Direct Contact';
+
+export type ListingInquiryStatus = 'New' | 'Responded' | 'Archived';
+
+export interface ListingInquiryRecord {
+  id: string;
+  listing_id: string;
+  listing_type: ProtectedListingType;
+  listing_title: string | null;
+  requester_id: string;
+  requester_name: string | null;
+  requester_email: string | null;
+  owner_id: string | null;
+  inquiry_type: ListingInquiryType;
+  subject: string;
+  message: string;
+  status: ListingInquiryStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export type SavedAlertDirectoryType = 'opportunities' | 'services';
+
+export interface SavedSearchAlertRecord {
+  id: string;
+  user_id: string;
+  directory_type: SavedAlertDirectoryType;
+  label: string | null;
+  commodity: string | null;
+  category: string | null;
+  region: string | null;
+  district: string | null;
+  instant_alerts_enabled: boolean;
+  created_at: string;
+}
+
 type TableRow<T> = { [K in keyof T]: T[K] };
 
 export type Database = {
@@ -643,6 +713,100 @@ export type Database = {
           preferred_currency?: SupportedCurrency;
           terms_accepted_at?: string | null;
           updated_at?: string;
+        };
+        Relationships: [];
+      };
+      listing_protected_dossiers: {
+        Row: {
+          id: string;
+          listing_id: string;
+          listing_type: ProtectedListingType;
+          owner_id: string | null;
+          counterparty_name: string | null;
+          counterparty_role: string | null;
+          direct_phone: string | null;
+          direct_email: string | null;
+          company_registration: string | null;
+          local_content_ref: string | null;
+          licence_reference_full: string | null;
+          attachments: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          listing_id: string;
+          listing_type: ProtectedListingType;
+          owner_id?: string | null;
+          counterparty_name?: string | null;
+          counterparty_role?: string | null;
+          direct_phone?: string | null;
+          direct_email?: string | null;
+          company_registration?: string | null;
+          local_content_ref?: string | null;
+          licence_reference_full?: string | null;
+          attachments?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          counterparty_name?: string | null;
+          counterparty_role?: string | null;
+          direct_phone?: string | null;
+          direct_email?: string | null;
+          company_registration?: string | null;
+          local_content_ref?: string | null;
+          licence_reference_full?: string | null;
+          attachments?: Json;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      listing_inquiries: {
+        Row: TableRow<ListingInquiryRecord>;
+        Insert: {
+          id?: string;
+          listing_id: string;
+          listing_type: ProtectedListingType;
+          listing_title?: string | null;
+          requester_id: string;
+          requester_name?: string | null;
+          requester_email?: string | null;
+          owner_id?: string | null;
+          inquiry_type?: ListingInquiryType;
+          subject: string;
+          message: string;
+          status?: ListingInquiryStatus;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          status?: ListingInquiryStatus;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      saved_search_alerts: {
+        Row: TableRow<SavedSearchAlertRecord>;
+        Insert: {
+          id?: string;
+          user_id: string;
+          directory_type: SavedAlertDirectoryType;
+          label?: string | null;
+          commodity?: string | null;
+          category?: string | null;
+          region?: string | null;
+          district?: string | null;
+          instant_alerts_enabled?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          label?: string | null;
+          commodity?: string | null;
+          category?: string | null;
+          region?: string | null;
+          district?: string | null;
+          instant_alerts_enabled?: boolean;
         };
         Relationships: [];
       };
