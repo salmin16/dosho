@@ -221,6 +221,7 @@ export type Database = {
           follower_id: string
           id: string
           instant_alerts_enabled: boolean
+          private_note: string | null
         }
         Insert: {
           counterparty_id: string
@@ -231,6 +232,7 @@ export type Database = {
           follower_id: string
           id?: string
           instant_alerts_enabled?: boolean
+          private_note?: string | null
         }
         Update: {
           counterparty_id?: string
@@ -241,6 +243,7 @@ export type Database = {
           follower_id?: string
           id?: string
           instant_alerts_enabled?: boolean
+          private_note?: string | null
         }
         Relationships: []
       }
@@ -1502,6 +1505,10 @@ export type Database = {
         Args: { p_decision: string; p_notes?: string; p_payment_id: string }
         Returns: Json
       }
+      auto_pause_ineligible_listings: {
+        Args: { p_uid: string }
+        Returns: number
+      }
       can_create_listing: { Args: { uid: string }; Returns: boolean }
       can_create_saved_search_alert: {
         Args: { p_instant_enabled: boolean; uid: string }
@@ -1548,6 +1555,7 @@ export type Database = {
       is_active_paid_subscriber: { Args: { uid: string }; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
       is_billing_admin: { Args: never; Returns: boolean }
+      is_eligible_live_publisher: { Args: { uid: string }; Returns: boolean }
       is_platform_admin: { Args: { uid: string }; Returns: boolean }
       is_verified_publisher: { Args: { uid: string }; Returns: boolean }
       owner_set_listing_status: {
