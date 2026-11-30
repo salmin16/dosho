@@ -172,6 +172,108 @@ export type Database = {
         }
         Relationships: []
       }
+      listing_inquiries: {
+        Row: {
+          created_at: string
+          id: string
+          inquiry_type: string
+          listing_id: string
+          listing_title: string | null
+          listing_type: string
+          message: string
+          owner_id: string | null
+          requester_email: string | null
+          requester_id: string
+          requester_name: string | null
+          status: string
+          subject: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          inquiry_type?: string
+          listing_id: string
+          listing_title?: string | null
+          listing_type: string
+          message: string
+          owner_id?: string | null
+          requester_email?: string | null
+          requester_id: string
+          requester_name?: string | null
+          status?: string
+          subject: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          inquiry_type?: string
+          listing_id?: string
+          listing_title?: string | null
+          listing_type?: string
+          message?: string
+          owner_id?: string | null
+          requester_email?: string | null
+          requester_id?: string
+          requester_name?: string | null
+          status?: string
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      listing_protected_dossiers: {
+        Row: {
+          attachments: Json
+          company_registration: string | null
+          counterparty_name: string | null
+          counterparty_role: string | null
+          created_at: string
+          direct_email: string | null
+          direct_phone: string | null
+          id: string
+          licence_reference_full: string | null
+          listing_id: string
+          listing_type: string
+          local_content_ref: string | null
+          owner_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          attachments?: Json
+          company_registration?: string | null
+          counterparty_name?: string | null
+          counterparty_role?: string | null
+          created_at?: string
+          direct_email?: string | null
+          direct_phone?: string | null
+          id?: string
+          licence_reference_full?: string | null
+          listing_id: string
+          listing_type: string
+          local_content_ref?: string | null
+          owner_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attachments?: Json
+          company_registration?: string | null
+          counterparty_name?: string | null
+          counterparty_role?: string | null
+          created_at?: string
+          direct_email?: string | null
+          direct_phone?: string | null
+          id?: string
+          licence_reference_full?: string | null
+          listing_id?: string
+          listing_type?: string
+          local_content_ref?: string | null
+          owner_id?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       market_sync_logs: {
         Row: {
           commodities_synced: number
@@ -693,6 +795,45 @@ export type Database = {
           service_requested?: string
           status?: string
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      saved_search_alerts: {
+        Row: {
+          category: string | null
+          commodity: string | null
+          created_at: string
+          directory_type: string
+          district: string | null
+          id: string
+          instant_alerts_enabled: boolean
+          label: string | null
+          region: string | null
+          user_id: string
+        }
+        Insert: {
+          category?: string | null
+          commodity?: string | null
+          created_at?: string
+          directory_type: string
+          district?: string | null
+          id?: string
+          instant_alerts_enabled?: boolean
+          label?: string | null
+          region?: string | null
+          user_id: string
+        }
+        Update: {
+          category?: string | null
+          commodity?: string | null
+          created_at?: string
+          directory_type?: string
+          district?: string | null
+          id?: string
+          instant_alerts_enabled?: boolean
+          label?: string | null
+          region?: string | null
           user_id?: string
         }
         Relationships: []
@@ -1236,6 +1377,11 @@ export type Database = {
         Returns: Json
       }
       can_create_listing: { Args: { uid: string }; Returns: boolean }
+      can_create_saved_search_alert: {
+        Args: { p_instant_enabled: boolean; uid: string }
+        Returns: boolean
+      }
+      can_submit_listing_inquiry: { Args: { uid: string }; Returns: boolean }
       can_submit_rfq: { Args: { uid: string }; Returns: boolean }
       get_accounts_billing_ledger: {
         Args: never
@@ -1256,8 +1402,10 @@ export type Database = {
       get_user_entitlement: { Args: { uid: string }; Returns: Json }
       get_user_entitlements: { Args: { uid: string }; Returns: Json }
       is_active_admin: { Args: never; Returns: boolean }
+      is_active_paid_subscriber: { Args: { uid: string }; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
       is_billing_admin: { Args: never; Returns: boolean }
+      is_platform_admin: { Args: { uid: string }; Returns: boolean }
       reconcile_clickpesa_payment: {
         Args: {
           p_clickpesa_order_id: string
