@@ -698,6 +698,18 @@ export interface CounterpartyAlertEventRecord {
   created_at: string;
 }
 
+export interface UserNotificationRecord {
+  id: string;
+  user_id: string;
+  counterparty_id: string;
+  counterparty_name: string | null;
+  listing_id: string;
+  listing_type: 'opportunity' | 'service';
+  title: string;
+  is_read: boolean;
+  created_at: string;
+}
+
 type TableRow<T> = { [K in keyof T]: T[K] };
 
 export type Database = {
@@ -870,6 +882,24 @@ export type Database = {
         Update: {
           is_read?: boolean;
           email_dispatched?: boolean;
+        };
+        Relationships: [];
+      };
+      user_notifications: {
+        Row: TableRow<UserNotificationRecord>;
+        Insert: {
+          id?: string;
+          user_id: string;
+          counterparty_id: string;
+          counterparty_name?: string | null;
+          listing_id: string;
+          listing_type: 'opportunity' | 'service';
+          title: string;
+          is_read?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          is_read?: boolean;
         };
         Relationships: [];
       };

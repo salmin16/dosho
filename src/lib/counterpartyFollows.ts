@@ -5,8 +5,8 @@ import { sanitizeString } from './securityValidators'
 import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient'
 import { useAuthState, waitForAuthReady } from './supabaseAuth'
 import type {
-  CounterpartyAlertEventRecord,
   FollowedCounterpartyRecord,
+  UserNotificationRecord,
 } from '../types/database'
 
 export const FOLLOWS_UPDATED_EVENT = 'mineconnect:follows-updated'
@@ -56,8 +56,8 @@ export async function fetchMyFollowedCounterparties(): Promise<
   return data as FollowedCounterpartyRecord[]
 }
 
-export async function fetchMyCounterpartyAlertEvents(): Promise<
-  CounterpartyAlertEventRecord[]
+export async function fetchMyUserNotifications(): Promise<
+  UserNotificationRecord[]
 > {
   const session = await waitForAuthReady()
   if (!session || !isSupabaseConfigured()) return []
@@ -65,18 +65,18 @@ export async function fetchMyCounterpartyAlertEvents(): Promise<
   if (!supabase) return []
 
   const { data, error } = await supabase
-    .from('counterparty_alert_events')
+    .from('user_notifications')
     .select('*')
-    .eq('follower_id', session.user.id)
+    .eq('user_id', session.user.id)
     .order('created_at', { ascending: false })
     .limit(40)
 
   if (error || !data) return []
-  return data as CounterpartyAlertEventRecord[]
+  return data as UserNotificationRecord[]
 }
 
-export async function markCounterpartyAlertRead(
-  eventId: string,
+export async function markUserNotificationRead(
+  notificationId: string,
 ): Promise<{ ok: boolean; error?: string }> {
   const session = await waitForAuthReady()
   if (!session || !isSupabaseConfigured()) {
@@ -86,10 +86,10 @@ export async function markCounterpartyAlertRead(
   if (!supabase) return { ok: false, error: 'Database unavailable.' }
 
   const { error } = await supabase
-    .from('counterparty_alert_events')
+    .from('user_notifications')
     .update({ is_read: true })
-    .eq('id', eventId)
-    .eq('follower_id', session.user.id)
+    .eq('id', notificationId)
+    .eq('user_id', session.user.id)
 
   if (error) return { ok: false, error: error.message }
   notifyFollowsUpdated()

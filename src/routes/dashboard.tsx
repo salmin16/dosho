@@ -616,7 +616,7 @@ export function DashboardRouteComponent() {
           </Link>
         </div>
 
-        {/* Incoming RFQs & Inquiries + Saved Alerts Tabs (Isolated from live market/FX ticks) */}
+        {/* Incoming RFQs & Inquiries + Followed Counterparties Tabs (Isolated from live market/FX ticks) */}
         <div className="mt-6">
           <DashboardEngagementTabs />
         </div>

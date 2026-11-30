@@ -10,24 +10,19 @@ import {
   CheckCircle2,
   Inbox,
   Lock,
-  Plus,
   Send,
-  Trash2,
   UserCheck,
   UserMinus,
 } from 'lucide-react'
 import {
   ENGAGEMENT_UPDATED_EVENT,
-  deleteSavedSearchAlert,
   fetchMyListingInquiries,
-  fetchMySavedSearchAlerts,
-  toggleSavedSearchAlertInstant,
   updateListingInquiryStatus,
 } from '../lib/listingEngagement'
 import {
   FOLLOWS_UPDATED_EVENT,
-  fetchMyCounterpartyAlertEvents,
-  markCounterpartyAlertRead,
+  fetchMyUserNotifications,
+  markUserNotificationRead,
   toggleCounterpartyAlerts,
   unfollowCounterparty,
   useFollowedCounterparties,
@@ -35,16 +30,14 @@ import {
 import { useSubscription } from '../lib/subscriptions'
 import { useAuthState } from '../lib/supabaseAuth'
 import type {
-  CounterpartyAlertEventRecord,
   FollowedCounterpartyRecord,
   ListingInquiryRecord,
   ListingInquiryStatus,
-  SavedSearchAlertRecord,
+  UserNotificationRecord,
 } from '../types/database'
-import SaveSearchAlertModal from './SaveSearchAlertModal'
 import { VerifiedCounterpartyBadge } from './VerificationBadge'
 
-type EngagementTab = 'inquiries' | 'followed' | 'alerts'
+type EngagementTab = 'inquiries' | 'followed'
 
 const INQUIRY_STATUSES: readonly ListingInquiryStatus[] = [
   'New',
@@ -60,6 +53,19 @@ function statusPillClasses(status: ListingInquiryStatus): string {
       return 'border-[#DDD4C4] bg-[#F3EFE6] text-[#57534E]'
     default:
       return 'border-[#E6C57A] bg-[#FEF3C7] text-[#78350F]'
+  }
+}
+
+function formatCounterpartyKindLabel(kind?: string | null): string {
+  switch ((kind || '').toLowerCase()) {
+    case 'opportunity_issuer':
+      return 'Mine Operator / Opportunity Issuer'
+    case 'service_provider':
+      return 'Technical Service Provider'
+    case 'individual':
+      return 'Individual / Specialist'
+    default:
+      return 'Verified Counterparty'
   }
 }
 
@@ -81,30 +87,23 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
   const [activeTab, setActiveTab] = useState<EngagementTab>('inquiries')
   const [incomingInquiries, setIncomingInquiries] = useState<ListingInquiryRecord[]>([])
   const [sentInquiries, setSentInquiries] = useState<ListingInquiryRecord[]>([])
-  const [alerts, setAlerts] = useState<SavedSearchAlertRecord[]>([])
-  const [alertEvents, setAlertEvents] = useState<CounterpartyAlertEventRecord[]>([])
+  const [notifications, setNotifications] = useState<UserNotificationRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null,
   )
-  const [createAlertOpen, setCreateAlertOpen] = useState(false)
-  const [createAlertDir, setCreateAlertDir] = useState<'opportunities' | 'services'>(
-    'opportunities',
-  )
 
   const loadEngagement = useCallback(async () => {
     if (!userId) return
     try {
-      const [inquiriesRes, alertsRes, eventsRes] = await Promise.all([
+      const [inquiriesRes, notifRows] = await Promise.all([
         fetchMyListingInquiries(),
-        fetchMySavedSearchAlerts(),
-        fetchMyCounterpartyAlertEvents(),
+        fetchMyUserNotifications(),
       ])
       setIncomingInquiries(inquiriesRes.incoming)
       setSentInquiries(inquiriesRes.sent)
-      setAlerts(alertsRes)
-      setAlertEvents(eventsRes)
+      setNotifications(notifRows)
     } finally {
       setLoading(false)
     }
@@ -154,7 +153,7 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
     if (!canUseInstantAlerts && !follow.instant_alerts_enabled) {
       setFeedback({
         type: 'err',
-        text: 'Real-time alerts require an active Operator Pro or Institutional / JV Desk subscription.',
+        text: 'Instant workspace alerts require an active Operator Pro or Institutional / JV Desk subscription.',
       })
       return
     }
@@ -172,7 +171,7 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
       setFeedback({
         type: 'ok',
         text: !follow.instant_alerts_enabled
-          ? `Real-time alerts enabled for ${follow.counterparty_name}.`
+          ? `Instant workspace alerts enabled for ${follow.counterparty_name}.`
           : `Alerts paused for ${follow.counterparty_name}.`,
       })
     } finally {
@@ -196,13 +195,13 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
     }
   }
 
-  const handleMarkEventRead = async (eventId: string) => {
-    setUpdatingId(eventId)
+  const handleMarkNotificationRead = async (notificationId: string) => {
+    setUpdatingId(notificationId)
     try {
-      const res = await markCounterpartyAlertRead(eventId)
+      const res = await markUserNotificationRead(notificationId)
       if (res.ok) {
-        setAlertEvents((prev) =>
-          prev.map((ev) => (ev.id === eventId ? { ...ev, is_read: true } : ev)),
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === notificationId ? { ...n, is_read: true } : n)),
         )
       }
     } finally {
@@ -210,63 +209,85 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
     }
   }
 
-  const handleToggleAlert = async (alert: SavedSearchAlertRecord) => {
-    setFeedback(null)
-    if (!canUseInstantAlerts && !alert.instant_alerts_enabled) {
-      setFeedback({
-        type: 'err',
-        text: 'Instant alerts require an active Operator Pro or Institutional / JV Desk subscription.',
-      })
-      return
-    }
-    setUpdatingId(alert.id)
-    try {
-      const res = await toggleSavedSearchAlertInstant(
-        alert.id,
-        !alert.instant_alerts_enabled,
-      )
-      if (res.error) {
-        setFeedback({ type: 'err', text: res.error })
-        return
-      }
-      setAlerts((prev) =>
-        prev.map((a) =>
-          a.id === alert.id
-            ? { ...a, instant_alerts_enabled: !alert.instant_alerts_enabled }
-            : a,
-        ),
-      )
-    } finally {
-      setUpdatingId(null)
-    }
-  }
-
-  const handleDeleteAlert = async (alertId: string) => {
-    setFeedback(null)
-    setUpdatingId(alertId)
-    try {
-      const res = await deleteSavedSearchAlert(alertId)
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error || 'Unable to delete alert.' })
-        return
-      }
-      setAlerts((prev) => prev.filter((a) => a.id !== alertId))
-      setFeedback({ type: 'ok', text: 'Saved alert removed.' })
-    } finally {
-      setUpdatingId(null)
-    }
-  }
-
   const newIncomingCount = incomingInquiries.filter((i) => i.status === 'New').length
-  const unreadEventsCount = alertEvents.filter((ev) => !ev.is_read).length
+  const unreadNotifications = notifications.filter((n) => !n.is_read)
 
   return (
     <section className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] text-[#1C1917] shadow-2xs">
-      {/* Tab Navigation Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6DFD3] bg-[#F3EFE6] px-5 py-3.5 sm:px-6">
+      {/* Unread Workspace Alerts Banner (Always accessible when paid user has unread alerts) */}
+      {unreadNotifications.length > 0 && (
+        <div className="border-b border-[#E6DFD3] bg-[#F3EFE6] px-5 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Bell size={15} className="text-[#B85D19]" />
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#1C1917]">
+                Workspace Alerts · {unreadNotifications.length} Unread
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('followed')}
+              className="text-xs font-semibold text-[#B85D19] hover:underline"
+            >
+              Manage Followed Counterparties →
+            </button>
+          </div>
+          <ul className="mt-3 space-y-2">
+            {unreadNotifications.slice(0, 4).map((notif) => (
+              <li
+                key={notif.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-4 py-2.5 text-xs"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#B85D19]" aria-hidden="true" />
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
+                      New {notif.listing_type}
+                    </span>
+                    <span className="font-semibold text-[#1C1917]">
+                      {notif.counterparty_name || 'Verified Counterparty'}
+                    </span>
+                    <span className="font-mono text-[10px] text-[#57534E] tabular-nums">
+                      {new Date(notif.created_at).toLocaleDateString()}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 truncate text-sm font-medium text-[#1C1917]">
+                    {notif.title}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Link
+                    to={notif.listing_type === 'service' ? '/services' : '/opportunities'}
+                    search={
+                      notif.listing_type === 'opportunity'
+                        ? { q: notif.title }
+                        : undefined
+                    }
+                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-[#B85D19] px-3 py-1 text-[11px] font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
+                  >
+                    <span>View {notif.listing_type === 'service' ? 'Service' : 'Opportunity'}</span>
+                    <ArrowRight size={12} />
+                  </Link>
+                  <button
+                    type="button"
+                    disabled={updatingId === notif.id}
+                    onClick={() => void handleMarkNotificationRead(notif.id)}
+                    className="inline-flex min-h-[34px] items-center rounded-lg border border-[#DDD4C4] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] disabled:opacity-50"
+                  >
+                    Mark as read
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Unified 2-Tab Navigation Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6DFD3] bg-[#F3EFE6]/70 px-5 py-3.5 sm:px-6">
         <div
           role="tablist"
-          aria-label="Counterparty RFQs, Followed Counterparties, and Saved Alerts"
+          aria-label="Counterparty RFQs and Followed Counterparties"
           className="flex flex-wrap items-center gap-2"
         >
           <button
@@ -321,64 +342,12 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
               }`}
             >
               {follows.length}
-              {unreadEventsCount > 0 ? ` · ${unreadEventsCount} new` : ''}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'alerts'}
-            onClick={() => {
-              setActiveTab('alerts')
-              setFeedback(null)
-            }}
-            className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition ${
-              activeTab === 'alerts'
-                ? 'border-[#B85D19] bg-[#B85D19] text-[#FAF8F5]'
-                : 'border-[#DDD4C4] bg-[#FAF8F5] text-[#1C1917] hover:border-[#B85D19]/60 hover:text-[#B85D19]'
-            }`}
-          >
-            <Bell size={14} />
-            <span>Saved Alerts</span>
-            <span
-              className={`rounded-full px-2 py-0.5 font-mono text-[10px] tabular-nums ${
-                activeTab === 'alerts'
-                  ? 'bg-white/20 text-[#FAF8F5]'
-                  : 'bg-[#F3EFE6] text-[#1C1917]'
-              }`}
-            >
-              {alerts.length}
+              {unreadNotifications.length > 0
+                ? ` · ${unreadNotifications.length} unread`
+                : ''}
             </span>
           </button>
         </div>
-
-        {activeTab === 'alerts' && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setCreateAlertDir('opportunities')
-                setCreateAlertOpen(true)
-              }}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#B85D19]/45 bg-white px-3 py-1.5 text-xs font-semibold text-[#B85D19] transition hover:bg-[#B85D19] hover:text-[#FAF8F5]"
-            >
-              <Plus size={13} />
-              <span>Opportunity Alert</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setCreateAlertDir('services')
-                setCreateAlertOpen(true)
-              }}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
-            >
-              <Plus size={13} />
-              <span>Service Alert</span>
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Tab Panel Body */}
@@ -403,7 +372,7 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
 
         {loading && loadingFollows ? (
           <p className="py-6 text-sm text-[#57534E]">
-            Loading counterparty inquiries, followed profiles, and alerts...
+            Loading counterparty inquiries and followed profiles...
           </p>
         ) : activeTab === 'inquiries' ? (
           <div className="space-y-6">
@@ -562,9 +531,9 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
               </div>
             )}
           </div>
-        ) : activeTab === 'followed' ? (
-          /* Followed Counterparties Tab */
-          <div className="space-y-5">
+        ) : (
+          /* Unified Followed Counterparties & Workspace Alerts Tab */
+          <div className="space-y-6">
             {!canUseInstantAlerts && (
               <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] p-4 sm:flex-row sm:items-center">
                 <div className="flex items-start gap-2.5">
@@ -573,11 +542,11 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
                     <strong className="text-[#1C1917]">
                       Explorer Watchlist Preview ({Math.min(follows.length, 1)} / 1):
                     </strong>{' '}
-                    Follow up to 1 Verified Counterparty profile in your watchlist without
-                    real-time alerts. Upgrade to{' '}
+                    Bookmark 1 Verified Counterparty profile without instant alerts. Upgrade to{' '}
                     <strong className="text-[#1C1917]">Operator Pro</strong> or{' '}
                     <strong className="text-[#1C1917]">Institutional / JV Desk</strong> for
-                    unlimited followed profiles and instant publication alerts.
+                    unlimited follows and automatic workspace notifications whenever a followed
+                    verified profile publishes.
                   </p>
                 </div>
                 <Link
@@ -591,78 +560,6 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
               </div>
             )}
 
-            {/* Real-Time New Listing Alerts From Followed Counterparties */}
-            {alertEvents.length > 0 && (
-              <div className="rounded-xl border border-[#DDD4C4] bg-[#F3EFE6]/70 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Bell size={14} className="text-[#B85D19]" />
-                    <h3 className="font-display text-base font-medium text-[#1C1917]">
-                      New Publications from Followed Counterparties ({alertEvents.length})
-                    </h3>
-                  </div>
-                  {unreadEventsCount > 0 && (
-                    <span className="rounded-full border border-[#E6C57A] bg-[#FEF3C7] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#78350F]">
-                      {unreadEventsCount} unread
-                    </span>
-                  )}
-                </div>
-                <ul className="mt-3 space-y-2">
-                  {alertEvents.slice(0, 6).map((ev) => (
-                    <li
-                      key={ev.id}
-                      className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-xs ${
-                        ev.is_read
-                          ? 'border-[#E6DFD3] bg-[#FAF8F5]'
-                          : 'border-[#B85D19]/35 bg-white'
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {!ev.is_read && (
-                            <span
-                              className="h-2 w-2 shrink-0 rounded-full bg-[#B85D19]"
-                              aria-label="Unread alert"
-                            />
-                          )}
-                          <span className="font-mono text-[10px] font-semibold uppercase text-[#B85D19]">
-                            {ev.listing_type}
-                          </span>
-                          <span className="font-semibold text-[#1C1917]">
-                            {ev.counterparty_name || 'Verified Counterparty'}
-                          </span>
-                          <span className="font-mono text-[10px] text-[#57534E] tabular-nums">
-                            {new Date(ev.created_at).toLocaleDateString()}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 truncate text-sm font-medium text-[#1C1917]">
-                          {ev.listing_title}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <Link
-                          to={ev.listing_type === 'service' ? '/services' : '/opportunities'}
-                          className="font-semibold text-[#B85D19] hover:underline"
-                        >
-                          Inspect →
-                        </Link>
-                        {!ev.is_read && (
-                          <button
-                            type="button"
-                            disabled={updatingId === ev.id}
-                            onClick={() => void handleMarkEventRead(ev.id)}
-                            className="rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#1C1917] hover:border-[#B85D19] hover:text-[#B85D19]"
-                          >
-                            Mark Read
-                          </button>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
             {/* Followed Verified Counterparty Profiles Grid */}
             {follows.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[#DDD4C4] bg-[#F3EFE6]/60 px-5 py-8 text-center">
@@ -672,7 +569,7 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
                 <p className="mt-1 text-xs text-[#57534E]">
                   Click <strong className="text-[#1C1917]">Follow Profile</strong> on any
                   Opportunity card, Service card, Map inspector, or Listing Detail Modal to
-                  receive notifications when that counterparty publishes.
+                  receive workspace alerts when that verified profile publishes.
                 </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2.5">
                   <Link
@@ -722,11 +619,10 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
                       <h4 className="mt-2.5 font-display text-lg font-medium text-[#1C1917]">
                         {follow.counterparty_name}
                       </h4>
-                      {follow.counterparty_role && (
-                        <p className="mt-0.5 text-xs text-[#57534E]">
-                          {follow.counterparty_role}
-                        </p>
-                      )}
+                      <p className="mt-0.5 text-xs text-[#57534E]">
+                        {follow.counterparty_role ||
+                          formatCounterpartyKindLabel(follow.counterparty_kind)}
+                      </p>
                       <p className="mt-2 font-mono text-[10px] text-[#57534E] tabular-nums">
                         Following since {new Date(follow.created_at).toLocaleDateString()}
                       </p>
@@ -768,168 +664,81 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
                 ))}
               </div>
             )}
-          </div>
-        ) : (
-          /* Saved Alerts Tab */
-          <div className="space-y-4">
-            {!canUseInstantAlerts && (
-              <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] p-4 sm:flex-row sm:items-center">
-                <div className="flex items-start gap-2.5">
-                  <Lock size={15} className="mt-0.5 shrink-0 text-[#B85D19]" />
-                  <p className="text-xs leading-relaxed text-[#3F3F46]">
-                    <strong className="text-[#1C1917]">Explorer Watchlist Preview:</strong>{' '}
-                    Save 1 regional/commodity watchlist preview. Upgrade to{' '}
-                    <strong className="text-[#1C1917]">Operator Pro</strong> or{' '}
-                    <strong className="text-[#1C1917]">Institutional / JV Desk</strong> for
-                    unlimited alert rules and instant notifications.
-                  </p>
+
+            {/* Recent Workspace Notifications History */}
+            {notifications.length > 0 && (
+              <div className="border-t border-[#E6DFD3] pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Bell size={14} className="text-[#B85D19]" />
+                    <h3 className="font-display text-lg font-medium text-[#1C1917]">
+                      Workspace Alert History ({notifications.length})
+                    </h3>
+                  </div>
                 </div>
-                <Link
-                  to="/pricing"
-                  search={{ plan: 'pro', checkout: '1' } as unknown as undefined}
-                  className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
-                >
-                  <span>Upgrade Plan</span>
-                  <ArrowRight size={13} />
-                </Link>
-              </div>
-            )}
-
-            {alerts.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#DDD4C4] bg-[#F3EFE6]/60 px-5 py-8 text-center">
-                <p className="text-sm font-medium text-[#1C1917]">
-                  No saved commodity or region alerts yet.
-                </p>
-                <p className="mt-1 text-xs text-[#57534E]">
-                  Create a regional or commodity rule above to track new Opportunities or
-                  Services across Tanzania&apos;s regions and districts.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {alerts.map((alert) => (
-                  <article
-                    key={alert.id}
-                    className="flex flex-col justify-between rounded-xl border border-[#E6DFD3] bg-white p-4"
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
-                          {alert.directory_type === 'opportunities'
-                            ? 'Opportunities'
-                            : 'Services'}
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                            alert.instant_alerts_enabled
-                              ? 'border-[#B7D7C4] bg-[#E7F3EC] text-[#14532D]'
-                              : 'border-[#DDD4C4] bg-[#F3EFE6] text-[#57534E]'
-                          }`}
-                        >
-                          {alert.instant_alerts_enabled ? (
-                            <>
-                              <Bell size={10} /> Instant On
-                            </>
-                          ) : (
-                            <>
-                              <BellOff size={10} /> Watchlist Preview
-                            </>
+                <ul className="mt-3 space-y-2">
+                  {notifications.map((notif) => (
+                    <li
+                      key={notif.id}
+                      className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+                        notif.is_read
+                          ? 'border-[#E6DFD3] bg-[#F3EFE6]/50'
+                          : 'border-[#B85D19]/35 bg-white'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {!notif.is_read && (
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full bg-[#B85D19]"
+                              aria-label="Unread"
+                            />
                           )}
-                        </span>
+                          <span className="font-mono text-[10px] font-semibold uppercase text-[#B85D19]">
+                            {notif.listing_type}
+                          </span>
+                          <span className="font-semibold text-[#1C1917]">
+                            {notif.counterparty_name || 'Verified Counterparty'}
+                          </span>
+                          <span className="font-mono text-[10px] text-[#57534E] tabular-nums">
+                            {new Date(notif.created_at).toLocaleDateString()}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-sm font-medium text-[#1C1917]">
+                          {notif.title}
+                        </p>
                       </div>
-
-                      <h4 className="mt-2.5 font-display text-lg font-medium text-[#1C1917]">
-                        {alert.label || 'Saved Regional Watchlist'}
-                      </h4>
-
-                      <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
-                        {alert.commodity && (
-                          <span className="rounded-md border border-[#E6DFD3] bg-[#FAF8F5] px-2 py-0.5 text-[#3F3F46]">
-                            Commodity: <strong className="text-[#1C1917]">{alert.commodity}</strong>
-                          </span>
-                        )}
-                        {alert.category && (
-                          <span className="rounded-md border border-[#E6DFD3] bg-[#FAF8F5] px-2 py-0.5 text-[#3F3F46]">
-                            Category: <strong className="text-[#1C1917]">{alert.category}</strong>
-                          </span>
-                        )}
-                        {alert.region && (
-                          <span className="rounded-md border border-[#E6DFD3] bg-[#FAF8F5] px-2 py-0.5 text-[#3F3F46]">
-                            Region: <strong className="text-[#1C1917]">{alert.region}</strong>
-                            {alert.district ? ` · ${alert.district}` : ''}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFEAE0] pt-3">
-                      {alert.directory_type === 'opportunities' ? (
+                      <div className="flex shrink-0 items-center gap-2">
                         <Link
-                          to="/opportunities"
-                          search={{
-                            mineral: alert.commodity ?? undefined,
-                            type: alert.category ?? undefined,
-                            region:
-                              alert.region && alert.region !== 'Nationwide'
-                                ? alert.region
-                                : undefined,
-                          }}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#B85D19] hover:underline"
+                          to={notif.listing_type === 'service' ? '/services' : '/opportunities'}
+                          search={
+                            notif.listing_type === 'opportunity'
+                              ? { q: notif.title }
+                              : undefined
+                          }
+                          className="font-semibold text-[#B85D19] hover:underline"
                         >
-                          <span>Open Directory</span>
-                          <ArrowRight size={12} />
+                          View Listing →
                         </Link>
-                      ) : (
-                        <Link
-                          to="/services"
-                          search={{
-                            category: alert.category ?? undefined,
-                          }}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#B85D19] hover:underline"
-                        >
-                          <span>Open Directory</span>
-                          <ArrowRight size={12} />
-                        </Link>
-                      )}
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          disabled={updatingId === alert.id}
-                          onClick={() => void handleToggleAlert(alert)}
-                          className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-2.5 py-1 text-[11px] font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] disabled:opacity-50"
-                        >
-                          {alert.instant_alerts_enabled
-                            ? 'Pause Instant'
-                            : canUseInstantAlerts
-                              ? 'Enable Instant'
-                              : 'Unlock Instant'}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={updatingId === alert.id}
-                          onClick={() => void handleDeleteAlert(alert.id)}
-                          aria-label="Delete saved alert"
-                          className="inline-flex min-h-[34px] items-center justify-center rounded-lg border border-[#E5B4B4] bg-[#FEE2E2]/60 px-2 py-1 text-[#7F1D1D] transition hover:bg-[#FEE2E2] disabled:opacity-50"
-                        >
-                          <Trash2 size={13} />
-                        </button>
+                        {!notif.is_read && (
+                          <button
+                            type="button"
+                            disabled={updatingId === notif.id}
+                            onClick={() => void handleMarkNotificationRead(notif.id)}
+                            className="rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-2.5 py-1 text-[11px] font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] disabled:opacity-50"
+                          >
+                            Mark as read
+                          </button>
+                        )}
                       </div>
-                    </div>
-                  </article>
-                ))}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>
         )}
       </div>
-
-      <SaveSearchAlertModal
-        open={createAlertOpen}
-        onClose={() => setCreateAlertOpen(false)}
-        directoryType={createAlertDir}
-        onSaved={() => void loadEngagement()}
-      />
     </section>
   )
 })
