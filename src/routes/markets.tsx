@@ -1,10 +1,8 @@
 import { memo, useCallback } from 'react'
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { ArrowRight, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import IndicativeMineralPrices from '../components/IndicativeMineralPrices'
 import type { MarketTerminalView } from '../components/MineralPricesBoard'
 import { useI18n } from '../i18n'
-import { useAuthState } from '../lib/supabaseAuth'
 
 export const Route = createFileRoute('/markets')({
   validateSearch: (
@@ -22,12 +20,10 @@ export const Route = createFileRoute('/markets')({
   component: MarketsPageComponent,
 })
 
-const ThreeTierValuationSection = memo(function ThreeTierValuationSection({
+const MineralValuationSection = memo(function MineralValuationSection({
   language,
-  isAdmin,
 }: {
   language: string
-  isAdmin: boolean
 }) {
   const ui = (en: string, sw: string, es: string) =>
     language === 'sw' ? sw : language === 'es' ? es : en
@@ -49,9 +45,9 @@ const ThreeTierValuationSection = memo(function ThreeTierValuationSection({
     {
       numeral: '02',
       title: ui(
-        'Mineral Market (Soko la Madini)',
-        'Soko la Madini',
-        'Mercado Mineral (Soko la Madini)',
+        'Mineral Market Benchmark',
+        'Bei ya Soko la Madini',
+        'Referencia del Mercado Mineral',
       ),
       description: ui(
         'Indicative regional trading benchmark at licensed Mineral Markets across Geita, Mwanza, Kahama, Chunya, and Mererani, accounting for statutory royalty (6% metallic / 3% industrial) and 1% clearing inspection fee.',
@@ -62,9 +58,9 @@ const ThreeTierValuationSection = memo(function ThreeTierValuationSection({
     {
       numeral: '03',
       title: ui(
-        'Buying Centre (Kituo cha Ununuzi)',
-        'Kituo cha Ununuzi',
-        'Centro de Compra (Kituo cha Ununuzi)',
+        'Buying Centre Price',
+        'Bei ya Kituo cha Ununuzi',
+        'Precio en Centro de Compra',
       ),
       description: ui(
         'Operational commercial threshold for artisanal and small-scale miners (PML holders) selling unrefined doré or concentrate at licensed regional buying centres prior to smelting and refining.',
@@ -84,17 +80,17 @@ const ThreeTierValuationSection = memo(function ThreeTierValuationSection({
           <h2 className="mt-2.5 font-display text-3xl font-light leading-[1.08] text-[#1C1917] md:text-4xl">
             {language === 'sw' ? (
               <>
-                Jinsi Mfumo wa <em className="italic text-[#B85D19]">Ngazi Tatu</em> za Thamani ya
-                Madini Unavyofanya Kazi
+                Jinsi <em className="italic text-[#B85D19]">uthamini wa madini</em> unavyofanya
+                kazi
               </>
             ) : language === 'es' ? (
               <>
-                Cómo Funciona la Valoración Mineral de{' '}
-                <em className="italic text-[#B85D19]">Tres Niveles</em>
+                Cómo funciona la{' '}
+                <em className="italic text-[#B85D19]">valoración mineral</em>
               </>
             ) : (
               <>
-                How <em className="italic text-[#B85D19]">Three-Tier</em> Mineral Valuation Works
+                How <em className="italic text-[#B85D19]">mineral valuation</em> works
               </>
             )}
           </h2>
@@ -127,56 +123,6 @@ const ThreeTierValuationSection = memo(function ThreeTierValuationSection({
             </article>
           ))}
         </div>
-
-        <div className="mt-10 flex flex-col items-start justify-between gap-6 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 sm:flex-row sm:items-center lg:p-8">
-          <div className="flex items-start gap-4">
-            <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] text-[#B85D19]">
-              <ShieldCheck size={20} />
-            </div>
-            <div>
-              <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
-                {ui('Verified Market Governance', 'Usimamizi wa Soko la Madini', 'Gobernanza de Mercado Verificada')}
-              </span>
-              <h4 className="mt-1 font-display text-2xl font-medium text-[#1C1917]">
-                {ui(
-                  'Administrative Benchmark Governance',
-                  'Usimamizi wa Bei Elekezi za Madini',
-                  'Gobernanza Administrativa de Precios',
-                )}
-              </h4>
-              <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#3F3F46] lg:text-[15px]">
-                {ui(
-                  'Authorized administrators can update world market, local market, and buying centre rates or trigger a live LBMA/LME sync directly from the Master Control Console.',
-                  'Wasimamizi walioidhinishwa wanaweza kusasisha bei za soko la dunia, soko la madini na vituo vya ununuzi moja kwa moja kutoka kwenye Dashibodi ya Utawala.',
-                  'Los administradores autorizados pueden actualizar las tasas mundiales, locales y de centros de compra directamente desde la Consola de Control.',
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-3">
-            {isAdmin && (
-              <Link
-                to="/admin"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#B85D19] px-4 py-2.5 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
-              >
-                <SlidersHorizontal size={14} />
-                <span>
-                  {ui('Manage Prices in Admin Dashboard', 'Simamia Bei kwenye Utawala', 'Gestionar Precios en Admin')}
-                </span>
-              </Link>
-            )}
-            <Link
-              to="/opportunities"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#1C1917] bg-white px-4 py-2.5 text-xs font-semibold text-[#1C1917] transition hover:bg-[#1C1917] hover:text-[#FAF8F5]"
-            >
-              <span>
-                {ui('Browse Mineral Projects', 'Tazama Miradi ya Madini', 'Explorar Proyectos Mineros')}
-              </span>
-              <ArrowRight size={14} />
-            </Link>
-          </div>
-        </div>
       </div>
     </section>
   )
@@ -184,7 +130,6 @@ const ThreeTierValuationSection = memo(function ThreeTierValuationSection({
 
 function MarketsPageComponent() {
   const { lang } = useI18n()
-  const { isAdmin } = useAuthState()
   const navigate = useNavigate()
   const { view, symbol } = Route.useSearch()
 
@@ -215,7 +160,7 @@ function MarketsPageComponent() {
         onViewChange={handleViewChange}
       />
 
-      <ThreeTierValuationSection language={lang} isAdmin={isAdmin} />
+      <MineralValuationSection language={lang} />
     </div>
   )
 }
