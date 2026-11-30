@@ -1,5 +1,6 @@
 import type { ServiceProvider } from '../data/fixtures'
 import { TANZANIA_REGION_LIST } from '../data/tanzaniaDistricts'
+import { matchesDistrictFilter } from './tanzaniaCoordinates'
 import type { UserServiceRecord } from '../types/database'
 
 export const SERVICE_FILTER_CATEGORIES = [
@@ -217,6 +218,7 @@ export interface ServicesFilterState {
   q: string
   category: ServiceCategorySelection
   region: string
+  district: string
   rateModel: ServiceRateModelFilter
 }
 
@@ -224,6 +226,7 @@ export const DEFAULT_SERVICES_FILTER: ServicesFilterState = {
   q: '',
   category: 'ALL',
   region: 'ALL',
+  district: 'ALL',
   rateModel: 'ALL',
 }
 
@@ -251,6 +254,13 @@ export function matchesProviderFilters(
         .join(' ')
         .toLowerCase()
       if (!regionHaystack.includes(target) && !isProviderNationwide(provider)) {
+        return false
+      }
+      if (
+        filters.district !== 'ALL' &&
+        !isProviderNationwide(provider) &&
+        !matchesDistrictFilter(regionHaystack, filters.district)
+      ) {
         return false
       }
     }
@@ -301,6 +311,19 @@ export function matchesLiveServiceFilters(
       const cov = (srv.regional_coverage || '').toLowerCase()
       if (!cov.includes(target) && !isLiveServiceNationwide(srv)) {
         return false
+      }
+      if (filters.district !== 'ALL' && !isLiveServiceNationwide(srv)) {
+        const details =
+          srv.structured_details && typeof srv.structured_details === 'object'
+            ? (srv.structured_details as Record<string, unknown>)
+            : null
+        const distCandidate =
+          typeof details?.district === 'string' && details.district.trim()
+            ? details.district
+            : srv.regional_coverage || ''
+        if (!matchesDistrictFilter(distCandidate, filters.district)) {
+          return false
+        }
       }
     }
   }

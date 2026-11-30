@@ -14,7 +14,10 @@ import {
   X,
 } from 'lucide-react'
 import { SERVICE_CATEGORIES, type ServiceProvider } from '../data/fixtures'
-import { TANZANIA_REGION_LIST } from '../data/tanzaniaDistricts'
+import {
+  TANZANIA_REGION_LIST,
+  getDistrictsForRegion,
+} from '../data/tanzaniaDistricts'
 import { useI18n } from '../i18n'
 import { ServiceListingSkeletonGrid } from '../components/Skeletons'
 import TenementDossierGate from '../components/TenementDossierGate'
@@ -138,8 +141,17 @@ function Services() {
   const totalMatching = filteredLiveServices.length + filteredProviders.length
   const totalCatalog = liveApprovedServices.length + fixtures.serviceProviders.length
 
+  const availableDistricts = useMemo(
+    () =>
+      filters.region !== 'ALL' && filters.region !== 'NATIONWIDE'
+        ? getDistrictsForRegion(filters.region)
+        : [],
+    [filters.region],
+  )
+
   const secondaryFilterCount =
     (filters.region !== 'ALL' ? 1 : 0) +
+    (filters.district !== 'ALL' ? 1 : 0) +
     (filters.rateModel !== 'ALL' ? 1 : 0)
 
   const activeChips = useMemo(() => {
@@ -162,7 +174,18 @@ function Services() {
       chips.push({
         key: 'region',
         label: filters.region === 'NATIONWIDE' ? 'Nationwide' : filters.region,
-        clear: () => setFilters((prev) => ({ ...prev, region: 'ALL' })),
+        clear: () => setFilters((prev) => ({ ...prev, region: 'ALL', district: 'ALL' })),
+      })
+    }
+    if (
+      filters.region !== 'ALL' &&
+      filters.region !== 'NATIONWIDE' &&
+      filters.district !== 'ALL'
+    ) {
+      chips.push({
+        key: 'district',
+        label: filters.district,
+        clear: () => setFilters((prev) => ({ ...prev, district: 'ALL' })),
       })
     }
     if (filters.rateModel !== 'ALL') {
@@ -240,8 +263,8 @@ function Services() {
                 )}
               </div>
 
-              {/* Mobile row: Category + Filters(N) toggle | Desktop: 3 balanced selects */}
-              <div className="flex items-center gap-2 md:col-span-7 md:grid md:grid-cols-3 md:gap-2.5 lg:col-span-7">
+              {/* Mobile row: Category + Filters(N) toggle | Desktop: 4 balanced selects */}
+              <div className="flex items-center gap-2 md:col-span-7 md:grid md:grid-cols-4 md:gap-2 lg:col-span-7">
                 <div className="min-w-0 flex-1">
                   <label htmlFor="services-filter-category" className="sr-only">
                     Service Category
@@ -293,15 +316,45 @@ function Services() {
                     id="services-filter-region"
                     value={filters.region}
                     onChange={(e) =>
-                      setFilters((prev) => ({ ...prev, region: e.target.value }))
+                      setFilters((prev) => ({
+                        ...prev,
+                        region: e.target.value,
+                        district: 'ALL',
+                      }))
                     }
                     className="min-h-[44px] w-full rounded-xl border border-ink/15 bg-paper px-3 py-2 text-sm text-ink focus:border-ochre focus:bg-white focus:outline-none focus:ring-2 focus:ring-ochre/20"
                   >
-                    <option value="ALL">All Regions</option>
+                    <option value="ALL">All Regions (Mkoa)</option>
                     <option value="NATIONWIDE">Nationwide</option>
                     {TANZANIA_REGION_LIST.map((reg) => (
                       <option key={reg} value={reg}>
                         {reg}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="hidden md:block">
+                  <label htmlFor="services-filter-district" className="sr-only">
+                    District (Wilaya)
+                  </label>
+                  <select
+                    id="services-filter-district"
+                    value={filters.district}
+                    disabled={filters.region === 'ALL' || filters.region === 'NATIONWIDE'}
+                    onChange={(e) =>
+                      setFilters((prev) => ({ ...prev, district: e.target.value }))
+                    }
+                    className="min-h-[44px] w-full rounded-xl border border-ink/15 bg-paper px-3 py-2 text-sm text-ink focus:border-ochre focus:bg-white focus:outline-none focus:ring-2 focus:ring-ochre/20 disabled:cursor-not-allowed disabled:opacity-55"
+                  >
+                    <option value="ALL">
+                      {filters.region === 'ALL' || filters.region === 'NATIONWIDE'
+                        ? 'Select region first'
+                        : `All Districts (${filters.region})`}
+                    </option>
+                    {availableDistricts.map((dist) => (
+                      <option key={dist} value={dist}>
+                        {dist}
                       </option>
                     ))}
                   </select>
@@ -349,15 +402,48 @@ function Services() {
                     id="services-filter-region-mobile"
                     value={filters.region}
                     onChange={(e) =>
-                      setFilters((prev) => ({ ...prev, region: e.target.value }))
+                      setFilters((prev) => ({
+                        ...prev,
+                        region: e.target.value,
+                        district: 'ALL',
+                      }))
                     }
                     className="min-h-[44px] w-full rounded-xl border border-ink/15 bg-paper px-3 py-2 text-base text-ink focus:border-ochre focus:bg-white focus:outline-none"
                   >
-                    <option value="ALL">All Regions</option>
+                    <option value="ALL">All Regions (Mkoa)</option>
                     <option value="NATIONWIDE">Nationwide</option>
                     {TANZANIA_REGION_LIST.map((reg) => (
                       <option key={reg} value={reg}>
                         {reg}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="services-filter-district-mobile"
+                    className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-stone"
+                  >
+                    District (Wilaya)
+                  </label>
+                  <select
+                    id="services-filter-district-mobile"
+                    value={filters.district}
+                    disabled={filters.region === 'ALL' || filters.region === 'NATIONWIDE'}
+                    onChange={(e) =>
+                      setFilters((prev) => ({ ...prev, district: e.target.value }))
+                    }
+                    className="min-h-[44px] w-full rounded-xl border border-ink/15 bg-paper px-3 py-2 text-base text-ink focus:border-ochre focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-55"
+                  >
+                    <option value="ALL">
+                      {filters.region === 'ALL' || filters.region === 'NATIONWIDE'
+                        ? 'Select region first'
+                        : `All Districts (${filters.region})`}
+                    </option>
+                    {availableDistricts.map((dist) => (
+                      <option key={dist} value={dist}>
+                        {dist}
                       </option>
                     ))}
                   </select>

@@ -41,7 +41,8 @@ import {
   resolveMapCoordinatesForItems,
   type CoordinatePrecision,
 } from '../lib/tanzaniaCoordinates'
-import { useLocalization } from '../context/LocalizationContext'
+import { useI18n } from '../i18n'
+import { formatCurrencyFromUsd } from '../lib/currency'
 import type { UserListedProject, UserOpportunityRecord } from '../types/database'
 
 export const Route = createFileRoute('/map')({
@@ -260,7 +261,8 @@ function liveProjectToProject(proj: UserListedProject): {
 }
 
 function MapPage() {
-  const { t, tv, localizeProject, formatUsd } = useLocalization()
+  const { t, tv, localizeProject } = useI18n()
+  const formatUsd = formatCurrencyFromUsd
   const navigate = useNavigate()
 
   // Strictly isolated local GIS filter state — immune to live market/FX background ticks

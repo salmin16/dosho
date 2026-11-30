@@ -21,7 +21,7 @@ import TurnstileWidget, {
   type TurnstileWidgetHandle,
 } from '../components/TurnstileWidget'
 import {
-  PLAN_FEATURE_BULLETS,
+  buildDynamicPlanBullets,
   fetchAzamPayTransactionStatus,
   initiateAzamPayCheckout,
   normalizePlanId,
@@ -411,7 +411,7 @@ function Pricing() {
             const isInstitutional = planSlug === 'enterprise'
             const isCurrent =
               activePlanId === planSlug && (planSlug === 'free' || isPaidActive)
-            const bullets = PLAN_FEATURE_BULLETS[planSlug]
+            const bullets = buildDynamicPlanBullets(p)
             const priceLabel = formatPlanPrice(p.price_tzs, p.price_usd)
 
             const surfaceClasses = isHighlighted
@@ -502,25 +502,34 @@ function Pricing() {
 
                   <div className="flex items-center justify-between gap-3 py-2.5">
                     <dt className="text-sm font-medium text-[#57534E] lg:text-[15px]">
-                      {ui('Dossier & NDA', 'Faili na NDA', 'Expediente y NDA')}
+                      {ui('Data Room', 'Chumba cha Data', 'Sala de Datos')}
                     </dt>
                     <dd className="text-sm font-semibold text-[#1C1917] tabular-nums lg:text-[15px]">
                       {p.can_access_data_room
-                        ? ui('Full NDA room', 'Chumba kamili cha NDA', 'Sala NDA completa')
-                        : planSlug === 'pro'
-                          ? ui('Dossier & direct', 'Faili na mawasiliano', 'Expediente y directo')
-                          : ui('Preview only', 'Muhtasari pekee', 'Solo vista previa')}
+                        ? ui('Yes', 'Ndiyo', 'Sí')
+                        : ui('No', 'Hapana', 'No')}
                     </dd>
                   </div>
 
                   <div className="flex items-center justify-between gap-3 py-2.5">
                     <dt className="text-sm font-medium text-[#57534E] lg:text-[15px]">
-                      {ui('Market CSV export', 'Upakuaji wa CSV', 'Exportación CSV')}
+                      {ui('Exports', 'Upakuaji wa CSV', 'Exportaciones')}
                     </dt>
                     <dd className="text-sm font-semibold text-[#1C1917] tabular-nums lg:text-[15px]">
                       {p.can_export_markets
-                        ? ui('Included', 'Imejumuishwa', 'Incluido')
-                        : ui('Not included', 'Haijajumuishwa', 'No incluido')}
+                        ? ui('Yes', 'Ndiyo', 'Sí')
+                        : ui('No', 'Hapana', 'No')}
+                    </dd>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="text-sm font-medium text-[#57534E] lg:text-[15px]">
+                      {ui('Counterparty alerts', 'Taarifa za Washirika', 'Alertas')}
+                    </dt>
+                    <dd className="text-sm font-semibold text-[#1C1917] tabular-nums lg:text-[15px]">
+                      {planSlug === 'free'
+                        ? ui('1 preview · no instant alerts', 'Muhtasari 1 · bila arifa', '1 vista previa')
+                        : ui('Active instant alerts', 'Arifa za papo hapo', 'Alertas activas')}
                     </dd>
                   </div>
                 </dl>

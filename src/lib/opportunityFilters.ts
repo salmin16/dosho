@@ -1,5 +1,6 @@
 import type { Project } from '../data/fixtures'
 import { TANZANIA_REGION_LIST } from '../data/tanzaniaDistricts'
+import { matchesDistrictFilter } from './tanzaniaCoordinates'
 import {
   formatOpportunityCategory,
   isOthersOpportunity,
@@ -82,6 +83,7 @@ export interface OpportunitiesFilterState {
   category: OpportunityCategorySelection
   commodity: OpportunityCommoditySelection
   region: string
+  district: string
   tenementType: OpportunityTenementSelection
   dealStructure: OpportunityDealStructureSelection
   status: OpportunityStatusSelection
@@ -94,6 +96,7 @@ export const DEFAULT_OPPORTUNITIES_FILTER: OpportunitiesFilterState = {
   category: 'ALL',
   commodity: 'ALL',
   region: 'ALL',
+  district: 'ALL',
   tenementType: 'ALL',
   dealStructure: 'ALL',
   status: 'open',
@@ -416,6 +419,14 @@ export function filterAndSortProjects(
     }
 
     if (
+      filters.region !== 'ALL' &&
+      filters.district !== 'ALL' &&
+      !matchesDistrictFilter(p.district, filters.district)
+    ) {
+      return false
+    }
+
+    if (
       filters.tenementType !== 'ALL' &&
       !matchesTenementForProject(p, filters.tenementType)
     ) {
@@ -521,6 +532,14 @@ export function filterAndSortLiveOpportunities(
         .join(' ')
         .toLowerCase()
       if (!regionHay.includes(filters.region.toLowerCase())) return false
+
+      if (filters.district !== 'ALL') {
+        const distCandidate =
+          typeof details?.district === 'string' && details.district.trim()
+            ? details.district
+            : opp.location
+        if (!matchesDistrictFilter(distCandidate, filters.district)) return false
+      }
     }
 
     if (
@@ -618,6 +637,14 @@ export function filterAndSortLiveProjects(
     }
 
     if (
+      filters.region !== 'ALL' &&
+      filters.district !== 'ALL' &&
+      !matchesDistrictFilter(`${proj.region} ${proj.title} ${proj.summary}`, filters.district)
+    ) {
+      return false
+    }
+
+    if (
       filters.tenementType !== 'ALL' &&
       !matchesTenementForLiveProject(proj, filters.tenementType)
     ) {
@@ -670,6 +697,7 @@ export function countSecondaryOpportunityFilters(filters: OpportunitiesFilterSta
   return (
     (filters.commodity !== 'ALL' ? 1 : 0) +
     (filters.region !== 'ALL' ? 1 : 0) +
+    (filters.district !== 'ALL' ? 1 : 0) +
     (filters.tenementType !== 'ALL' ? 1 : 0) +
     (filters.dealStructure !== 'ALL' ? 1 : 0) +
     (filters.status !== DEFAULT_OPPORTUNITIES_FILTER.status ? 1 : 0) +

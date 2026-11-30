@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { PROJECTS, formatUsd } from '../data/fixtures'
+import { getDistrictsForRegion } from '../data/tanzaniaDistricts'
 import { useSavedProjects } from '../lib/saved'
 import { fetchApprovedPublicOpportunities } from '../lib/supabaseAuth'
 import { useI18n } from '../i18n'
@@ -173,6 +174,11 @@ function Opportunities() {
   const totalMatching =
     results.length + filteredLiveOpportunities.length + filteredLiveProjects.length
 
+  const availableDistricts = useMemo(
+    () => (filters.region !== 'ALL' ? getDistrictsForRegion(filters.region) : []),
+    [filters.region],
+  )
+
   const secondaryFilterCount = useMemo(
     () => countSecondaryOpportunityFilters(filters),
     [filters],
@@ -205,7 +211,14 @@ function Opportunities() {
       chips.push({
         key: 'region',
         label: filters.region,
-        clear: () => setFilters((prev) => ({ ...prev, region: 'ALL' })),
+        clear: () => setFilters((prev) => ({ ...prev, region: 'ALL', district: 'ALL' })),
+      })
+    }
+    if (filters.region !== 'ALL' && filters.district !== 'ALL') {
+      chips.push({
+        key: 'district',
+        label: filters.district,
+        clear: () => setFilters((prev) => ({ ...prev, district: 'ALL' })),
       })
     }
     if (filters.tenementType !== 'ALL') {
@@ -382,11 +395,15 @@ function Opportunities() {
                     id="opp-filter-region"
                     value={filters.region}
                     onChange={(e) =>
-                      setFilters((prev) => ({ ...prev, region: e.target.value }))
+                      setFilters((prev) => ({
+                        ...prev,
+                        region: e.target.value,
+                        district: 'ALL',
+                      }))
                     }
                     className="min-h-[44px] w-full rounded-xl border border-ink/15 bg-paper px-3 py-2 text-sm text-ink focus:border-ochre focus:bg-white focus:outline-none focus:ring-2 focus:ring-ochre/20"
                   >
-                    <option value="ALL">All Regions</option>
+                    <option value="ALL">All Regions (Mkoa)</option>
                     {OPPORTUNITY_REGIONS.map((reg) => (
                       <option key={reg} value={reg}>
                         {reg}
@@ -422,9 +439,35 @@ function Opportunities() {
               </div>
             </div>
 
-            {/* Row 2 (Desktop md+): Deal Structure, Status, Sort, Saved & View Mode */}
+            {/* Row 2 (Desktop md+): Dependent District (Wilaya), Deal Structure, Status, Sort, Saved & View Mode */}
             <div className="mt-2.5 hidden grid-cols-12 items-center gap-2.5 border-t border-ink/8 pt-2.5 md:grid">
               <div className="col-span-3">
+                <label htmlFor="opp-filter-district" className="sr-only">
+                  District (Wilaya)
+                </label>
+                <select
+                  id="opp-filter-district"
+                  value={filters.district}
+                  disabled={filters.region === 'ALL'}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, district: e.target.value }))
+                  }
+                  className="min-h-[40px] w-full rounded-xl border border-ink/15 bg-paper px-3 py-1.5 text-sm text-ink focus:border-ochre focus:bg-white focus:outline-none focus:ring-2 focus:ring-ochre/20 disabled:cursor-not-allowed disabled:opacity-55"
+                >
+                  <option value="ALL">
+                    {filters.region === 'ALL'
+                      ? 'Select region for District'
+                      : `All Districts (${filters.region})`}
+                  </option>
+                  {availableDistricts.map((dist) => (
+                    <option key={dist} value={dist}>
+                      {dist}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="col-span-2">
                 <label htmlFor="opp-filter-structure" className="sr-only">
                   Deal Structure
                 </label>
@@ -448,7 +491,7 @@ function Opportunities() {
                 </select>
               </div>
 
-              <div className="col-span-3">
+              <div className="col-span-2">
                 <label htmlFor="opp-filter-status" className="sr-only">
                   Opportunity Timeline Status
                 </label>
@@ -471,7 +514,7 @@ function Opportunities() {
                 </select>
               </div>
 
-              <div className="col-span-3">
+              <div className="col-span-2">
                 <label htmlFor="opp-filter-sort" className="sr-only">
                   Sort Opportunities
                 </label>
@@ -584,7 +627,11 @@ function Opportunities() {
                     id="opp-filter-region-mobile"
                     value={filters.region}
                     onChange={(e) =>
-                      setFilters((prev) => ({ ...prev, region: e.target.value }))
+                      setFilters((prev) => ({
+                        ...prev,
+                        region: e.target.value,
+                        district: 'ALL',
+                      }))
                     }
                     className="min-h-[44px] w-full rounded-xl border border-ink/15 bg-paper px-3 py-2 text-base text-ink focus:border-ochre focus:bg-white focus:outline-none"
                   >
@@ -592,6 +639,35 @@ function Opportunities() {
                     {OPPORTUNITY_REGIONS.map((reg) => (
                       <option key={reg} value={reg}>
                         {reg}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="opp-filter-district-mobile"
+                    className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-stone"
+                  >
+                    District (Wilaya)
+                  </label>
+                  <select
+                    id="opp-filter-district-mobile"
+                    value={filters.district}
+                    disabled={filters.region === 'ALL'}
+                    onChange={(e) =>
+                      setFilters((prev) => ({ ...prev, district: e.target.value }))
+                    }
+                    className="min-h-[44px] w-full rounded-xl border border-ink/15 bg-paper px-3 py-2 text-base text-ink focus:border-ochre focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-55"
+                  >
+                    <option value="ALL">
+                      {filters.region === 'ALL'
+                        ? 'Select region first'
+                        : `All Districts (${filters.region})`}
+                    </option>
+                    {availableDistricts.map((dist) => (
+                      <option key={dist} value={dist}>
+                        {dist}
                       </option>
                     ))}
                   </select>

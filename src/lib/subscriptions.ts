@@ -85,21 +85,58 @@ export const PLAN_FEATURE_BULLETS: Record<SubscriptionPlanId, string[]> = {
     'Live mineral price benchmarks and historical trend charts',
     'Interactive 31-region Tanzania mining and tenement map',
     'Public previews across opportunities and technical services',
-    'Upgrade anytime to publish listings or contact counterparties',
+    '1 followed counterparty watchlist preview (no instant alerts)',
   ],
   pro: [
     'Publish up to 3 active projects, opportunities, or services',
     'Send up to 25 quote and due-diligence requests each month',
-    'Unlock complete tenement dossiers and direct contacts',
+    'Unlock direct counterparty contacts & unlimited instant alerts',
     'Export live market valuation snapshots to CSV',
   ],
   enterprise: [
     'Publish unlimited projects, opportunities, and technical services',
     'Unlimited quote, information, and due-diligence requests',
-    'Full tenement dossiers, direct contacts, and NDA data room',
+    'Full NDA data room, direct contacts & unlimited instant alerts',
     'Multi-currency market valuation CSV exports for deal teams',
   ],
 };
+
+/**
+ * Generates dynamic, truthful plan feature bullets directly from the
+ * Admin-configurable `subscription_plans` row so pricing cards stay 100%
+ * synchronized whenever an Admin updates plan limits.
+ */
+export function buildDynamicPlanBullets(plan: SubscriptionPlanRecord): string[] {
+  const planSlug = normalizePlanId(plan.id);
+  if (planSlug === 'free') {
+    return [
+      'Live mineral price benchmarks and historical trend charts',
+      'Interactive 31-region Tanzania mining and tenement map',
+      'Public previews across opportunities and technical services',
+      '1 followed counterparty watchlist preview (no instant alerts)',
+    ];
+  }
+
+  const listingsBullet =
+    plan.max_active_listings < 0
+      ? 'Publish unlimited active projects, opportunities, and services'
+      : `Publish up to ${plan.max_active_listings} active ${plan.max_active_listings === 1 ? 'listing' : 'listings'} (opportunities or services)`;
+
+  const rfqBullet =
+    plan.max_monthly_rfqs < 0
+      ? 'Unlimited monthly RFQs, expressions of interest, and inquiries'
+      : `Send up to ${plan.max_monthly_rfqs} structured RFQs and inquiries each month`;
+
+  const dossierBullet = plan.can_access_data_room
+    ? 'Full NDA data room, direct counterparty contacts & active alerts'
+    : 'Direct counterparty contacts, dossier unlocks & active instant alerts';
+
+  const exportBullet = plan.can_export_markets
+    ? 'Export multi-currency mineral valuation benchmarks to CSV'
+    : 'View live mineral valuation benchmarks across supported currencies';
+
+  return [listingsBullet, rfqBullet, dossierBullet, exportBullet];
+}
 
 export function normalizePlanId(input?: string | null): SubscriptionPlanId {
   const clean = String(input ?? '').trim().toLowerCase();
@@ -595,9 +632,16 @@ export function getUserSubscriptionPayments(
   return paymentsCache.get(userId) ?? [];
 }
 
+const SUBSCRIPTION_SYNC_STORAGE_KEY = 'mineconnect:subscription-sync-ts';
+
 function broadcastSubscriptionUpdate(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(SUBSCRIPTION_UPDATED_EVENT));
+    try {
+      window.localStorage.setItem(SUBSCRIPTION_SYNC_STORAGE_KEY, String(Date.now()));
+    } catch {
+      // ignore storage quota/privacy restrictions
+    }
   }
 }
 
@@ -1505,9 +1549,9 @@ export async function adminOverrideUserPlan(params: {
   );
 
   if (error) return { ok: false, error: error.message };
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(SUBSCRIPTION_UPDATED_EVENT));
-  }
+  entitlementsCache.delete(params.targetUserId);
+  subscriptionCache.delete(params.targetUserId);
+  broadcastSubscriptionUpdate();
   return { ok: true };
 }
 
@@ -1550,6 +1594,7 @@ export async function adminUpdateSubscriptionPlan(
     return { ok: false, error: error.message };
   }
 
+  entitlementsCache.clear();
   await fetchSubscriptionPlans();
   broadcastSubscriptionUpdate();
   return { ok: true };
@@ -1637,11 +1682,57 @@ export function useSubscription() {
       void refreshSubscription({ silent: true });
     };
 
+    const handleStorageSync = (e: StorageEvent) => {
+      if (e.key === SUBSCRIPTION_SYNC_STORAGE_KEY) {
+        void refreshSubscription({ silent: true });
+      }
+    };
+
     window.addEventListener(SUBSCRIPTION_UPDATED_EVENT, handleSync);
+    window.addEventListener('storage', handleStorageSync);
+
+    // Real-time sync when Admin updates `subscription_plans` or overrides `user_subscriptions`
+    const supabase = getSupabaseClient();
+    const realtimeChannel = supabase
+      ? (() => {
+          const ch = supabase
+            .channel(`sub-sync-${userId ?? 'anon'}-${Math.random().toString(36).slice(2, 8)}`)
+            .on(
+              'postgres_changes',
+              { event: '*', schema: 'public', table: 'subscription_plans' },
+              () => {
+                entitlementsCache.clear();
+                void refreshSubscription({ silent: true });
+              },
+            );
+          if (userId) {
+            ch.on(
+              'postgres_changes',
+              {
+                event: '*',
+                schema: 'public',
+                table: 'user_subscriptions',
+                filter: `user_id=eq.${userId}`,
+              },
+              () => {
+                entitlementsCache.delete(userId);
+                subscriptionCache.delete(userId);
+                void refreshSubscription({ silent: true });
+              },
+            );
+          }
+          return ch.subscribe();
+        })()
+      : null;
+
     return () => {
       window.removeEventListener(SUBSCRIPTION_UPDATED_EVENT, handleSync);
+      window.removeEventListener('storage', handleStorageSync);
+      if (supabase && realtimeChannel) {
+        void supabase.removeChannel(realtimeChannel);
+      }
     };
-  }, [refreshSubscription]);
+  }, [refreshSubscription, userId]);
 
   const activePlan = useMemo(
     () =>
