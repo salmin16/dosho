@@ -172,6 +172,78 @@ export type Database = {
         }
         Relationships: []
       }
+      counterparty_alert_events: {
+        Row: {
+          counterparty_id: string
+          counterparty_name: string | null
+          created_at: string
+          email_dispatched: boolean
+          follower_id: string
+          id: string
+          is_read: boolean
+          listing_id: string
+          listing_title: string
+          listing_type: string
+        }
+        Insert: {
+          counterparty_id: string
+          counterparty_name?: string | null
+          created_at?: string
+          email_dispatched?: boolean
+          follower_id: string
+          id?: string
+          is_read?: boolean
+          listing_id: string
+          listing_title: string
+          listing_type: string
+        }
+        Update: {
+          counterparty_id?: string
+          counterparty_name?: string | null
+          created_at?: string
+          email_dispatched?: boolean
+          follower_id?: string
+          id?: string
+          is_read?: boolean
+          listing_id?: string
+          listing_title?: string
+          listing_type?: string
+        }
+        Relationships: []
+      }
+      followed_counterparties: {
+        Row: {
+          counterparty_id: string
+          counterparty_kind: string
+          counterparty_name: string
+          counterparty_role: string | null
+          created_at: string
+          follower_id: string
+          id: string
+          instant_alerts_enabled: boolean
+        }
+        Insert: {
+          counterparty_id: string
+          counterparty_kind?: string
+          counterparty_name: string
+          counterparty_role?: string | null
+          created_at?: string
+          follower_id: string
+          id?: string
+          instant_alerts_enabled?: boolean
+        }
+        Update: {
+          counterparty_id?: string
+          counterparty_kind?: string
+          counterparty_name?: string
+          counterparty_role?: string | null
+          created_at?: string
+          follower_id?: string
+          id?: string
+          instant_alerts_enabled?: boolean
+        }
+        Relationships: []
+      }
       listing_inquiries: {
         Row: {
           created_at: string
@@ -1378,6 +1450,10 @@ export type Database = {
       }
       can_create_listing: { Args: { uid: string }; Returns: boolean }
       can_create_saved_search_alert: {
+        Args: { p_instant_enabled: boolean; uid: string }
+        Returns: boolean
+      }
+      can_follow_counterparty: {
         Args: { p_instant_enabled: boolean; uid: string }
         Returns: boolean
       }
