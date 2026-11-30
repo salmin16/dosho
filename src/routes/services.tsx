@@ -18,7 +18,7 @@ import { TANZANIA_REGION_LIST } from '../data/tanzaniaDistricts'
 import { useI18n } from '../i18n'
 import { ServiceListingSkeletonGrid } from '../components/Skeletons'
 import TenementDossierGate from '../components/TenementDossierGate'
-import FollowCounterpartyButton from '../components/FollowCounterpartyButton'
+import CounterpartyAlertButton from '../components/CounterpartyAlertButton'
 import { buildCounterpartyProfileId } from '../lib/counterpartyFollows'
 import TurnstileWidget, {
   isTurnstileEnabled,
@@ -454,7 +454,7 @@ function Services() {
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <FollowCounterpartyButton
+                        <CounterpartyAlertButton
                           counterpartyId={buildCounterpartyProfileId({
                             ownerId: srv.user_id,
                             name: srv.provider_organization,
@@ -582,7 +582,7 @@ function Services() {
                       <p className="mt-1 text-sm text-[#B85D19]">{tv(s.category)}</p>
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         <VerifiedCounterpartyBadge size="sm" />
-                        <FollowCounterpartyButton
+                        <CounterpartyAlertButton
                           counterpartyId={buildCounterpartyProfileId({
                             fallbackKey: s.id,
                             name: s.name,
@@ -591,6 +591,7 @@ function Services() {
                           counterpartyRole={`${tv(s.category)} Specialist`}
                           counterpartyKind="service_provider"
                           size="xs"
+                          alignMenu="left"
                         />
                         <span className="rounded-full border border-[#DDD4C4] bg-white px-2 py-0.5 font-mono text-[10px] text-[#57534E]">
                           {rateLabel}

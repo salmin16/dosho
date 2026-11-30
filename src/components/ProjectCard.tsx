@@ -4,7 +4,7 @@ import { img } from '../lib/img'
 import { useI18n } from '../i18n'
 import { buildCounterpartyProfileId } from '../lib/counterpartyFollows'
 import { VerifiedCounterpartyBadge } from './VerificationBadge'
-import FollowCounterpartyButton from './FollowCounterpartyButton'
+import CounterpartyAlertButton from './CounterpartyAlertButton'
 
 /**
  * Resolves a cover photo URL for an opportunity or listed project:
@@ -73,7 +73,7 @@ export function EditorialOpportunityCard({
   })
 
   const cardClasses = [
-    'group w-full overflow-hidden rounded-xl border border-[#E5DFD5] bg-[#FAF8F5] text-left',
+    'group relative w-full rounded-xl border border-[#E5DFD5] bg-[#FAF8F5] text-left',
     'transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B85D19]/50 hover:shadow-[0_12px_28px_-12px_rgba(24,24,27,0.14)]',
     layout === 'row' ? 'grid sm:grid-cols-[260px_1fr]' : 'flex flex-col',
   ].join(' ')
@@ -82,8 +82,8 @@ export function EditorialOpportunityCard({
     <div
       className={
         layout === 'row'
-          ? 'aspect-[16/10] w-full overflow-hidden bg-[#EAE4DA] sm:aspect-auto sm:h-full'
-          : 'aspect-[16/10] w-full overflow-hidden bg-[#EAE4DA]'
+          ? 'aspect-[16/10] w-full overflow-hidden rounded-t-xl bg-[#EAE4DA] sm:aspect-auto sm:h-full sm:rounded-l-xl sm:rounded-tr-none'
+          : 'aspect-[16/10] w-full overflow-hidden rounded-t-xl bg-[#EAE4DA]'
       }
     >
       <img
@@ -138,7 +138,7 @@ export function EditorialOpportunityCard({
         <div className="flex flex-1 flex-col px-5 pb-4 pt-4">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <VerifiedCounterpartyBadge size="xs" />
-            <FollowCounterpartyButton
+            <CounterpartyAlertButton
               counterpartyId={resolvedCounterpartyId}
               counterpartyName={issuer}
               counterpartyRole={counterpartyRole || 'Verified Counterparty'}

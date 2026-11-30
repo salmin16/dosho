@@ -6,13 +6,11 @@ import {
   AlertCircle,
   ArrowRight,
   Bell,
-  BellOff,
   CheckCircle2,
   Inbox,
   Lock,
   Send,
   UserCheck,
-  UserMinus,
 } from 'lucide-react'
 import {
   ENGAGEMENT_UPDATED_EVENT,
@@ -23,18 +21,16 @@ import {
   FOLLOWS_UPDATED_EVENT,
   fetchMyUserNotifications,
   markUserNotificationRead,
-  toggleCounterpartyAlerts,
-  unfollowCounterparty,
   useFollowedCounterparties,
 } from '../lib/counterpartyFollows'
 import { useSubscription } from '../lib/subscriptions'
 import { useAuthState } from '../lib/supabaseAuth'
 import type {
-  FollowedCounterpartyRecord,
   ListingInquiryRecord,
   ListingInquiryStatus,
   UserNotificationRecord,
 } from '../types/database'
+import CounterpartyAlertButton from './CounterpartyAlertButton'
 import { VerifiedCounterpartyBadge } from './VerificationBadge'
 
 type EngagementTab = 'inquiries' | 'followed'
@@ -72,11 +68,7 @@ function formatCounterpartyKindLabel(kind?: string | null): string {
 const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
   const { session, isAdmin } = useAuthState()
   const { subscriptionTier, isPaidActive } = useSubscription()
-  const {
-    follows,
-    loading: loadingFollows,
-    refresh: refreshFollows,
-  } = useFollowedCounterparties()
+  const { follows, loading: loadingFollows } = useFollowedCounterparties()
 
   const userId = session?.user.id ?? null
   const canUseInstantAlerts =
@@ -143,53 +135,6 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
         ),
       )
       setFeedback({ type: 'ok', text: `Inquiry status updated to "${nextStatus}".` })
-    } finally {
-      setUpdatingId(null)
-    }
-  }
-
-  const handleToggleFollowAlert = async (follow: FollowedCounterpartyRecord) => {
-    setFeedback(null)
-    if (!canUseInstantAlerts && !follow.instant_alerts_enabled) {
-      setFeedback({
-        type: 'err',
-        text: 'Instant workspace alerts require an active Operator Pro or Institutional / JV Desk subscription.',
-      })
-      return
-    }
-    setUpdatingId(follow.id)
-    try {
-      const res = await toggleCounterpartyAlerts(
-        follow.id,
-        !follow.instant_alerts_enabled,
-      )
-      if (res.error) {
-        setFeedback({ type: 'err', text: res.error })
-        return
-      }
-      await refreshFollows(true)
-      setFeedback({
-        type: 'ok',
-        text: !follow.instant_alerts_enabled
-          ? `Instant workspace alerts enabled for ${follow.counterparty_name}.`
-          : `Alerts paused for ${follow.counterparty_name}.`,
-      })
-    } finally {
-      setUpdatingId(null)
-    }
-  }
-
-  const handleUnfollow = async (follow: FollowedCounterpartyRecord) => {
-    setFeedback(null)
-    setUpdatingId(follow.id)
-    try {
-      const res = await unfollowCounterparty(follow.counterparty_id)
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: res.error || 'Unable to unfollow profile.' })
-        return
-      }
-      await refreshFollows(true)
-      setFeedback({ type: 'ok', text: `Unfollowed ${follow.counterparty_name}.` })
     } finally {
       setUpdatingId(null)
     }
@@ -567,7 +512,7 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
                   You are not following any Verified Counterparty profiles yet.
                 </p>
                 <p className="mt-1 text-xs text-[#57534E]">
-                  Click <strong className="text-[#1C1917]">Follow Profile</strong> on any
+                  Click <strong className="text-[#1C1917]">Follow · Alerts On</strong> on any
                   Opportunity card, Service card, Map inspector, or Listing Detail Modal to
                   receive workspace alerts when that verified profile publishes.
                 </p>
@@ -597,26 +542,16 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <VerifiedCounterpartyBadge size="xs" />
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                            follow.instant_alerts_enabled
-                              ? 'border-[#B7D7C4] bg-[#E7F3EC] text-[#14532D]'
-                              : 'border-[#DDD4C4] bg-[#F3EFE6] text-[#57534E]'
-                          }`}
-                        >
-                          {follow.instant_alerts_enabled ? (
-                            <>
-                              <Bell size={10} /> Alerts On
-                            </>
-                          ) : (
-                            <>
-                              <BellOff size={10} /> Watchlist Preview
-                            </>
-                          )}
-                        </span>
+                        <CounterpartyAlertButton
+                          counterpartyId={follow.counterparty_id}
+                          counterpartyName={follow.counterparty_name}
+                          counterpartyRole={follow.counterparty_role}
+                          counterpartyKind={follow.counterparty_kind}
+                          size="xs"
+                        />
                       </div>
 
-                      <h4 className="mt-2.5 font-display text-lg font-medium text-[#1C1917]">
+                      <h4 className="mt-3 font-display text-lg font-medium text-[#1C1917]">
                         {follow.counterparty_name}
                       </h4>
                       <p className="mt-0.5 text-xs text-[#57534E]">
@@ -626,39 +561,6 @@ const DashboardEngagementTabs = memo(function DashboardEngagementTabs() {
                       <p className="mt-2 font-mono text-[10px] text-[#57534E] tabular-nums">
                         Following since {new Date(follow.created_at).toLocaleDateString()}
                       </p>
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFEAE0] pt-3">
-                      <button
-                        type="button"
-                        disabled={updatingId === follow.id}
-                        onClick={() => void handleToggleFollowAlert(follow)}
-                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-3 py-1 text-[11px] font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] disabled:opacity-50"
-                      >
-                        {follow.instant_alerts_enabled ? (
-                          <>
-                            <BellOff size={12} /> Pause Alerts
-                          </>
-                        ) : canUseInstantAlerts ? (
-                          <>
-                            <Bell size={12} className="text-[#B85D19]" /> Enable Alerts
-                          </>
-                        ) : (
-                          <>
-                            <Lock size={12} className="text-[#B85D19]" /> Unlock Alerts
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={updatingId === follow.id}
-                        onClick={() => void handleUnfollow(follow)}
-                        className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#E5B4B4] bg-[#FEE2E2]/60 px-2.5 py-1 text-[11px] font-semibold text-[#7F1D1D] transition hover:bg-[#FEE2E2] disabled:opacity-50"
-                      >
-                        <UserMinus size={12} />
-                        <span>Unfollow</span>
-                      </button>
                     </div>
                   </article>
                 ))}

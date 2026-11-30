@@ -25,7 +25,7 @@ import { resolveRegionMetadata } from '../data/tanzaniaRegionsGeoJson'
 import TanzaniaMap, { MapLegend } from '../components/TanzaniaMap'
 import TenementDossierGate from '../components/TenementDossierGate'
 import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
-import FollowCounterpartyButton from '../components/FollowCounterpartyButton'
+import CounterpartyAlertButton from '../components/CounterpartyAlertButton'
 import { buildCounterpartyProfileId } from '../lib/counterpartyFollows'
 import {
   buildLiveOpportunityDossier,
@@ -556,11 +556,11 @@ function MapPage() {
             )}
 
             {current && currentItem ? (
-              <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-paper/12 bg-ink-2">
+              <div className="min-w-0 max-w-full rounded-xl border border-paper/12 bg-ink-2">
                 <img
                   src={img(current.image, 720)}
                   alt={current.title}
-                  className="aspect-[16/9] w-full object-cover"
+                  className="aspect-[16/9] w-full rounded-t-xl object-cover"
                 />
                 <div className="min-w-0 p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -569,7 +569,7 @@ function MapPage() {
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <VerifiedCounterpartyBadge size="sm" />
-                      <FollowCounterpartyButton
+                      <CounterpartyAlertButton
                         counterpartyId={
                           currentItem.liveDossier?.counterpartyId ||
                           buildCounterpartyProfileId({ name: current.owner.name })

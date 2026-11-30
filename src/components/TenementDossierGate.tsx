@@ -37,7 +37,7 @@ import {
   VerifiedCounterpartyBadge,
   VerificationLimitsNotice,
 } from './VerificationBadge'
-import FollowCounterpartyButton from './FollowCounterpartyButton'
+import CounterpartyAlertButton from './CounterpartyAlertButton'
 
 export interface TenementDossierGateProps {
   dossier: CounterpartyDossierData
@@ -228,16 +228,16 @@ export default function TenementDossierGate({
         )
 
   const body = (
-    <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] text-[#1C1917] shadow-xl">
+    <div className="min-w-0 max-w-full rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] text-[#1C1917] shadow-xl">
       {/* Header Bar */}
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E6DFD3] bg-[#F3EFE6] px-4 py-4 sm:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 rounded-t-2xl border-b border-[#E6DFD3] bg-[#F3EFE6] px-4 py-4 sm:px-6">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded bg-[#1C1917] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#F3EFE6]">
               {dossier.recordCode}
             </span>
             <VerifiedCounterpartyBadge size="sm" />
-            <FollowCounterpartyButton
+            <CounterpartyAlertButton
               counterpartyId={dossier.counterpartyId}
               counterpartyName={dossier.counterpartyName}
               counterpartyRole={dossier.counterpartyRole}
@@ -247,6 +247,7 @@ export default function TenementDossierGate({
                   : 'opportunity_issuer'
               }
               size="xs"
+              alignMenu="left"
             />
             {hasUnlockedTier && (
               <span className="inline-flex items-center gap-1 rounded-full border border-[#B7D7C4] bg-[#E7F3EC] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#14532D]">
