@@ -31,13 +31,15 @@ BEGIN
     ALTER TABLE public.opportunities
       ADD CONSTRAINT chk_opportunities_mode
       CHECK (opportunity_mode IN ('asset_jv_offtake', 'procurement_tender'));
+
+    ALTER TABLE public.opportunities ENABLE ROW LEVEL SECURITY;
   END IF;
 END $$;
 
 CREATE INDEX IF NOT EXISTS idx_opportunities_mode_deadline
   ON public.opportunities (opportunity_mode, submission_deadline);
 
--- Backfill submission_deadline from valid YYYY-MM-DD deadline strings
+-- Backfill submission_deadline safely from `deadline` (DATE column)
 DO $$
 BEGIN
   IF to_regclass('public.opportunities') IS NOT NULL THEN
@@ -49,8 +51,10 @@ BEGIN
         ELSE opportunity_mode
       END,
       submission_deadline = CASE
-        WHEN submission_deadline IS NULL AND deadline ~ '^\d{4}-\d{2}-\d{2}$'
-          THEN (deadline || 'T23:59:59Z')::TIMESTAMPTZ
+        WHEN submission_deadline IS NULL
+             AND deadline IS NOT NULL
+             AND deadline::TEXT ~ '^\d{4}-\d{2}-\d{2}'
+          THEN (left(deadline::TEXT, 10) || 'T23:59:59Z')::TIMESTAMPTZ
         ELSE submission_deadline
       END
     WHERE submission_deadline IS NULL
@@ -74,8 +78,10 @@ BEGIN
     END;
   END IF;
 
-  IF NEW.submission_deadline IS NULL AND coalesce(NEW.deadline, '') ~ '^\d{4}-\d{2}-\d{2}$' THEN
-    NEW.submission_deadline := (NEW.deadline || 'T23:59:59Z')::TIMESTAMPTZ;
+  IF NEW.submission_deadline IS NULL
+     AND NEW.deadline IS NOT NULL
+     AND NEW.deadline::TEXT ~ '^\d{4}-\d{2}-\d{2}' THEN
+    NEW.submission_deadline := (left(NEW.deadline::TEXT, 10) || 'T23:59:59Z')::TIMESTAMPTZ;
   END IF;
 
   IF NEW.opportunity_mode = 'procurement_tender'
@@ -147,6 +153,7 @@ DECLARE
   v_active_listings INTEGER := 0;
   v_monthly_rfqs INTEGER := 0;
   v_tmp_count INTEGER := 0;
+  v_has_sub BOOLEAN := FALSE;
   v_has_paid_history BOOLEAN := FALSE;
   v_is_paid_active BOOLEAN := FALSE;
   v_effective_plan_id TEXT := 'free';
@@ -309,6 +316,7 @@ BEGIN
   FROM public.user_subscriptions us
   WHERE us.user_id = uid
   LIMIT 1;
+  v_has_sub := FOUND;
 
   SELECT EXISTS (
     SELECT 1 FROM public.subscription_payments sp
@@ -317,7 +325,7 @@ BEGIN
       AND sp.status IN ('approved', 'settled')
   ) INTO v_has_paid_history;
 
-  IF FOUND THEN
+  IF v_has_sub THEN
     v_effective_status := v_sub.status;
     IF v_sub.status = 'active' AND v_sub.expires_at > NOW() AND v_sub.plan_id <> 'free' THEN
       v_is_paid_active := TRUE;
@@ -367,8 +375,8 @@ BEGIN
     'account_state', v_account_state,
     'is_paid_active', v_is_paid_active,
     'can_publish_directly', v_can_publish_directly,
-    'starts_at', v_sub.starts_at,
-    'expires_at', v_sub.expires_at,
+    'starts_at', CASE WHEN v_has_sub THEN v_sub.starts_at ELSE NULL END,
+    'expires_at', CASE WHEN v_has_sub THEN v_sub.expires_at ELSE NULL END,
     'max_active_listings', v_max_listings,
     'max_monthly_rfqs', CASE WHEN v_is_paid_active THEN coalesce(v_plan.max_monthly_rfqs, 0) ELSE 0 END,
     'active_listings_count', v_active_listings,
@@ -379,19 +387,24 @@ BEGIN
 END;
 $$;
 
+-- Ensure `anon` can safely evaluate RLS helper functions returning FALSE when uid IS NULL
+GRANT EXECUTE ON FUNCTION public.is_platform_admin(UUID) TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.is_active_paid_subscriber(UUID) TO anon, authenticated, service_role;
+
 -- 3. Strict Direct-Table RLS on `public.opportunities`
 -- Prevents `anon` and `explorer` callers from EVER querying raw `procurement_tender` rows via PostgREST!
 DO $$
 BEGIN
   IF to_regclass('public.opportunities') IS NOT NULL THEN
+    ALTER TABLE public.opportunities ENABLE ROW LEVEL SECURITY;
     DROP POLICY IF EXISTS "opportunities_select_approved_own_or_admin" ON public.opportunities;
     CREATE POLICY "opportunities_select_approved_own_or_admin"
       ON public.opportunities
       FOR SELECT
       TO anon, authenticated
       USING (
-        auth.uid() = user_id
-        OR public.is_platform_admin(auth.uid())
+        (auth.uid() IS NOT NULL AND auth.uid() = user_id)
+        OR (auth.uid() IS NOT NULL AND public.is_platform_admin(auth.uid()))
         OR (
           coalesce(approved, FALSE) = TRUE
           AND lower(coalesce(status, '')) IN ('active', 'approved')
@@ -403,7 +416,7 @@ BEGIN
           )
           AND (
             opportunity_mode <> 'procurement_tender'
-            OR public.is_active_paid_subscriber(auth.uid())
+            OR (auth.uid() IS NOT NULL AND public.is_active_paid_subscriber(auth.uid()))
           )
         )
       );
@@ -762,6 +775,8 @@ BEGIN
     LOOP
       EXECUTE format('ALTER TABLE public.listing_inquiries DROP CONSTRAINT IF EXISTS %I', v_con_name);
     END LOOP;
+
+    ALTER TABLE public.listing_inquiries ENABLE ROW LEVEL SECURITY;
 
     ALTER TABLE public.listing_inquiries
       ADD CONSTRAINT chk_listing_inquiries_type
