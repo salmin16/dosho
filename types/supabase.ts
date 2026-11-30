@@ -633,14 +633,19 @@ export type Database = {
       }
       profiles: {
         Row: {
+          applicant_type: string | null
           company_name: string | null
           created_at: string | null
           email: string | null
           full_name: string | null
           id: string
+          operating_district: string | null
+          operating_region: string | null
           phone: string | null
           preferred_currency: string | null
+          public_summary: string | null
           role: string | null
+          slug: string | null
           status: string | null
           terms_accepted_at: string | null
           terms_version: string | null
@@ -652,14 +657,19 @@ export type Database = {
           verified_by: string | null
         }
         Insert: {
+          applicant_type?: string | null
           company_name?: string | null
           created_at?: string | null
           email?: string | null
           full_name?: string | null
           id: string
+          operating_district?: string | null
+          operating_region?: string | null
           phone?: string | null
           preferred_currency?: string | null
+          public_summary?: string | null
           role?: string | null
+          slug?: string | null
           status?: string | null
           terms_accepted_at?: string | null
           terms_version?: string | null
@@ -671,14 +681,19 @@ export type Database = {
           verified_by?: string | null
         }
         Update: {
+          applicant_type?: string | null
           company_name?: string | null
           created_at?: string | null
           email?: string | null
           full_name?: string | null
           id?: string
+          operating_district?: string | null
+          operating_region?: string | null
           phone?: string | null
           preferred_currency?: string | null
+          public_summary?: string | null
           role?: string | null
+          slug?: string | null
           status?: string | null
           terms_accepted_at?: string | null
           terms_version?: string | null
@@ -1207,6 +1222,7 @@ export type Database = {
           phone: string | null
           preferred_currency: string
           role: string
+          slug: string | null
           status: string
           updated_at: string
           verification_notes: string | null
@@ -1223,6 +1239,7 @@ export type Database = {
           phone?: string | null
           preferred_currency?: string
           role?: string
+          slug?: string | null
           status?: string
           updated_at?: string
           verification_notes?: string | null
@@ -1239,6 +1256,7 @@ export type Database = {
           phone?: string | null
           preferred_currency?: string
           role?: string
+          slug?: string | null
           status?: string
           updated_at?: string
           verification_notes?: string | null
@@ -1495,6 +1513,11 @@ export type Database = {
       }
       can_submit_listing_inquiry: { Args: { uid: string }; Returns: boolean }
       can_submit_rfq: { Args: { uid: string }; Returns: boolean }
+      ensure_my_public_profile_slug: { Args: never; Returns: Json }
+      generate_unique_profile_slug: {
+        Args: { p_name: string; p_uid: string }
+        Returns: string
+      }
       get_accounts_billing_ledger: {
         Args: never
         Returns: {
@@ -1510,6 +1533,10 @@ export type Database = {
           total_payments: number
           user_id: string
         }[]
+      }
+      get_public_counterparty_profile: {
+        Args: { p_slug: string }
+        Returns: Json
       }
       get_user_entitlement: { Args: { uid: string }; Returns: Json }
       get_user_entitlements: { Args: { uid: string }; Returns: Json }
@@ -1541,6 +1568,15 @@ export type Database = {
         }
         Returns: Json
       }
+      resolve_verified_counterparty_slugs: {
+        Args: { p_user_ids: string[] }
+        Returns: {
+          display_name: string
+          slug: string
+          user_id: string
+        }[]
+      }
+      slugify_counterparty_name: { Args: { p_raw: string }; Returns: string }
       upsert_live_mineral_spot: {
         Args: {
           p_feed_source?: string
