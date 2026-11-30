@@ -481,3 +481,100 @@ export async function deleteSavedSearchAlert(
   notifyEngagementUpdated()
   return { ok: true }
 }
+
+export async function ownerSetListingStatus(input: {
+  listingType: 'opportunity' | 'service'
+  listingId: string
+  action: 'pause' | 'resume' | 'close'
+}): Promise<{ ok: boolean; status?: string; approved?: boolean; error?: string }> {
+  const session = await waitForAuthReady()
+  if (!session || !isSupabaseConfigured()) {
+    return { ok: false, error: 'Authentication required.' }
+  }
+  const supabase = getSupabaseClient()
+  if (!supabase) return { ok: false, error: 'Database unavailable.' }
+
+  const { data, error } = await supabase.rpc('owner_set_listing_status', {
+    p_listing_type: input.listingType,
+    p_listing_id: input.listingId,
+    p_action: input.action,
+  })
+
+  if (error) {
+    return { ok: false, error: error.message }
+  }
+
+  const res = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
+  if (!res.ok) {
+    return {
+      ok: false,
+      error:
+        typeof res.error === 'string'
+          ? res.error
+          : 'Unable to update listing status.',
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(SUBSCRIPTION_UPDATED_EVENT))
+  }
+  notifyEngagementUpdated()
+
+  return {
+    ok: true,
+    status: typeof res.status === 'string' ? res.status : undefined,
+    approved: typeof res.approved === 'boolean' ? res.approved : undefined,
+  }
+}
+
+export async function ownerUpdateListingDetails(input: {
+  listingType: 'opportunity' | 'service'
+  listingId: string
+  title: string
+  description: string
+  location: string
+}): Promise<{ ok: boolean; error?: string }> {
+  const session = await waitForAuthReady()
+  if (!session || !isSupabaseConfigured()) {
+    return { ok: false, error: 'Authentication required.' }
+  }
+  const supabase = getSupabaseClient()
+  if (!supabase) return { ok: false, error: 'Database unavailable.' }
+
+  const cleanTitle = sanitizeString(input.title, 200)
+  const cleanDescription = sanitizeString(input.description, 4000)
+  const cleanLocation = sanitizeString(input.location, 160)
+
+  if (cleanTitle.length < 3) {
+    return { ok: false, error: 'Title must be at least 3 characters.' }
+  }
+  if (cleanDescription.length < 10) {
+    return { ok: false, error: 'Description must be at least 10 characters.' }
+  }
+
+  const { data, error } = await supabase.rpc('owner_update_listing_details', {
+    p_listing_type: input.listingType,
+    p_listing_id: input.listingId,
+    p_title: cleanTitle,
+    p_description: cleanDescription,
+    p_location: cleanLocation,
+  })
+
+  if (error) {
+    return { ok: false, error: error.message }
+  }
+
+  const res = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
+  if (!res.ok) {
+    return {
+      ok: false,
+      error:
+        typeof res.error === 'string'
+          ? res.error
+          : 'Unable to save listing changes.',
+    }
+  }
+
+  notifyEngagementUpdated()
+  return { ok: true }
+}

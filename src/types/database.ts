@@ -1498,6 +1498,24 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: AdminAccountLedgerRow[];
       };
+      owner_set_listing_status: {
+        Args: {
+          p_listing_type: 'opportunity' | 'service';
+          p_listing_id: string;
+          p_action: 'pause' | 'resume' | 'close';
+        };
+        Returns: Json;
+      };
+      owner_update_listing_details: {
+        Args: {
+          p_listing_type: 'opportunity' | 'service';
+          p_listing_id: string;
+          p_title: string;
+          p_description: string;
+          p_location: string;
+        };
+        Returns: Json;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

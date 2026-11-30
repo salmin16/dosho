@@ -3,242 +3,266 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   ArrowRight,
+  Bell,
   Briefcase,
+  CheckCircle2,
   Compass,
-  FileText,
+  Crosshair,
+  Edit3,
+  Inbox,
   Lock,
   LogOut,
-  Pickaxe,
-  PlusCircle,
-  Search,
+  MapPin,
+  PauseCircle,
+  PlayCircle,
+  Send,
   ShieldCheck,
-  SlidersHorizontal,
-  Trash2,
+  UserCheck,
+  UserCircle2,
   Wrench,
   X,
 } from 'lucide-react'
 import {
-  createGroundedDocument,
-  deleteGroundedDocument,
   fetchGroundedUserData,
   fetchMyLatestVerificationSubmission,
   signOutUser,
   useAuthState,
   type MyLatestVerificationSubmission,
 } from '../lib/supabaseAuth'
-import { useSavedProjects } from '../lib/saved'
-import { PROJECTS } from '../data/fixtures'
-import { useLocalization } from '../context/LocalizationContext'
-import PriceDisplay from '../components/PriceDisplay'
-import ProjectCard, {
-  EditorialOpportunityCard,
-  resolveOpportunityCoverUrl,
-} from '../components/ProjectCard'
-import SubscriptionQuotaBar from '../components/SubscriptionQuotaBar'
-import DashboardEngagementTabs from '../components/DashboardEngagementTabs'
-import { AccountVerificationStatusPill } from '../components/OneTimeVerificationGate'
-import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
+import { useI18n } from '../i18n'
 import { DashboardWorkspaceSkeleton } from '../components/Skeletons'
+import { AccountVerificationStatusPill } from '../components/OneTimeVerificationGate'
+import CounterpartyAlertButton from '../components/CounterpartyAlertButton'
+import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
 import {
-  APPLICANT_VERIFICATION_PROFILES,
   getSubscriptionTierLabel,
   resolveAccountPublishingGate,
 } from '../lib/accountEntitlement'
 import { useSubscription } from '../lib/subscriptions'
+import {
+  ENGAGEMENT_UPDATED_EVENT,
+  fetchMyListingInquiries,
+  ownerSetListingStatus,
+  ownerUpdateListingDetails,
+  updateListingInquiryStatus,
+} from '../lib/listingEngagement'
+import {
+  FOLLOWS_UPDATED_EVENT,
+  fetchMyUserNotifications,
+  markUserNotificationRead,
+  useFollowedCounterparties,
+} from '../lib/counterpartyFollows'
 import { formatOpportunityCategory } from '../lib/opportunityCategories'
-import {
-  DEFAULT_OPPORTUNITIES_FILTER,
-  OPPORTUNITY_COMMODITIES,
-  OPPORTUNITY_DEAL_STRUCTURES,
-  OPPORTUNITY_FILTER_CATEGORIES,
-  OPPORTUNITY_REGIONS,
-  OPPORTUNITY_SORT_OPTIONS,
-  OPPORTUNITY_STATUS_OPTIONS,
-  OPPORTUNITY_TENEMENT_TYPES,
-  countSecondaryOpportunityFilters,
-  filterAndSortLiveOpportunities,
-  type OpportunitiesFilterState,
-  type OpportunityCategorySelection,
-  type OpportunityCommoditySelection,
-  type OpportunityDealStructureSelection,
-  type OpportunitySortSelection,
-  type OpportunityStatusSelection,
-  type OpportunityTenementSelection,
-} from '../lib/opportunityFilters'
-import {
-  DEFAULT_SERVICES_FILTER,
-  SERVICE_FILTER_CATEGORIES,
-  formatServiceCategory,
-  matchesLiveServiceFilters,
-  type ServiceCategorySelection,
-} from '../lib/serviceCategories'
+import { formatServiceCategory } from '../lib/serviceCategories'
+import { parseAndValidateTanzaniaCoordinates } from '../lib/tanzaniaCoordinates'
 import { mergeRecordsById, mergeSingleRecord } from '../lib/mergeRecords'
 import type {
-  DocumentClassification,
-  QuoteRequestRecord,
-  UserDocument,
-  UserListedProject,
+  ListingInquiryRecord,
+  ListingInquiryStatus,
+  UserNotificationRecord,
   UserOpportunityRecord,
   UserProfile,
   UserServiceRecord,
 } from '../types/database'
 
 export const Route = createFileRoute('/dashboard')({
+  head: () => ({ meta: [{ title: 'Workspace Dashboard — MineConnect' }] }),
   component: DashboardRouteComponent,
 })
 
+type WorkspaceTab = 'listings' | 'rfqs_alerts' | 'followed' | 'account'
+type ListingDisplayStatus = 'Live' | 'Paused' | 'Closed'
+
+interface UnifiedListingRow {
+  id: string
+  type: 'opportunity' | 'service'
+  title: string
+  description: string
+  referenceCode: string
+  categoryLabel: string
+  commodityLabel: string | null
+  regionLabel: string
+  districtLabel: string | null
+  rawLocation: string
+  precision: 'Exact GPS' | 'District-level'
+  status: ListingDisplayStatus
+  inquiryCount: number
+  createdAt: string
+}
+
+const INQUIRY_STATUSES: readonly ListingInquiryStatus[] = [
+  'New',
+  'Responded',
+  'Archived',
+]
+
+function resolveListingStatus(
+  rawStatus?: string | null,
+  approved?: boolean,
+): ListingDisplayStatus {
+  const s = String(rawStatus ?? '').trim().toLowerCase()
+  if (s === 'archived' || s === 'rejected' || s === 'closed') return 'Closed'
+  if (s === 'hidden' || s === 'paused' || s === 'suspended') return 'Paused'
+  if (approved || s === 'active' || s === 'approved') return 'Live'
+  return 'Paused'
+}
+
+function listingStatusBadgeClasses(status: ListingDisplayStatus): string {
+  switch (status) {
+    case 'Live':
+      return 'border-[#B7D7C4] bg-[#E7F3EC] text-[#14532D]'
+    case 'Paused':
+      return 'border-[#E6C57A] bg-[#FEF3C7] text-[#78350F]'
+    default:
+      return 'border-[#D6CEC0] bg-[#EFEAE0] text-[#57534E]'
+  }
+}
+
+function inquiryStatusPillClasses(status: ListingInquiryStatus): string {
+  switch (status) {
+    case 'Responded':
+      return 'border-[#B7D7C4] bg-[#E7F3EC] text-[#14532D]'
+    case 'Archived':
+      return 'border-[#DDD4C4] bg-[#F3EFE6] text-[#57534E]'
+    default:
+      return 'border-[#E6C57A] bg-[#FEF3C7] text-[#78350F]'
+  }
+}
+
+function formatCounterpartyKindLabel(kind?: string | null): string {
+  switch ((kind || '').toLowerCase()) {
+    case 'opportunity_issuer':
+      return 'Mine Operator / Licence Holder'
+    case 'service_provider':
+      return 'Company / Service Provider'
+    case 'individual':
+      return 'Individual / Specialist'
+    default:
+      return 'Verified Counterparty'
+  }
+}
+
+function parseLocationAndPrecision(
+  structuredDetails: unknown,
+  fallbackLocation: string,
+): {
+  regionLabel: string
+  districtLabel: string | null
+  precision: 'Exact GPS' | 'District-level'
+} {
+  const details =
+    structuredDetails && typeof structuredDetails === 'object'
+      ? (structuredDetails as Record<string, unknown>)
+      : null
+
+  const parts = fallbackLocation
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean)
+
+  const regionFromDetails =
+    typeof details?.region === 'string' && details.region.trim()
+      ? details.region.trim()
+      : parts.length > 1
+        ? parts[parts.length - 1]
+        : parts[0] || 'Tanzania'
+
+  const districtFromDetails =
+    typeof details?.district === 'string' && details.district.trim()
+      ? details.district.trim()
+      : parts.length > 1
+        ? parts[0]
+        : null
+
+  let hasExactGps = false
+  if (
+    typeof details?.latitude === 'number' &&
+    typeof details?.longitude === 'number'
+  ) {
+    hasExactGps = parseAndValidateTanzaniaCoordinates(
+      `${details.latitude}, ${details.longitude}`,
+    ).ok
+  } else if (
+    typeof details?.coordinates === 'string' &&
+    details.coordinates.trim()
+  ) {
+    hasExactGps = parseAndValidateTanzaniaCoordinates(details.coordinates).ok
+  }
+
+  return {
+    regionLabel: regionFromDetails,
+    districtLabel:
+      districtFromDetails &&
+      districtFromDetails.toLowerCase() !== regionFromDetails.toLowerCase()
+        ? districtFromDetails
+        : null,
+    precision: hasExactGps ? 'Exact GPS' : 'District-level',
+  }
+}
+
 export function DashboardRouteComponent() {
   const navigate = useNavigate()
+  const { lang } = useI18n()
   const { session, isAdmin, loading: authLoading } = useAuthState()
-  const { planId, isPaidActive, entitlements } = useSubscription()
-  const { saved: savedProjectIds } = useSavedProjects()
   const {
-    currency,
-    language,
-    convertText,
-    localizeProject,
-    ui,
-  } = useLocalization()
+    planId,
+    isPaidActive,
+    entitlements,
+    refreshSubscription,
+  } = useSubscription()
+  const { follows } = useFollowedCounterparties()
+
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('listings')
+  const [listingFilter, setListingFilter] = useState<'all' | 'opportunity' | 'service'>(
+    'all',
+  )
 
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [latestVerificationSubmission, setLatestVerificationSubmission] =
     useState<MyLatestVerificationSubmission | null>(null)
-  const [documents, setDocuments] = useState<UserDocument[]>([])
-  const [listedProjects, setListedProjects] = useState<UserListedProject[]>([])
-  const [quoteRequests, setQuoteRequests] = useState<QuoteRequestRecord[]>([])
   const [userOpportunities, setUserOpportunities] = useState<UserOpportunityRecord[]>([])
   const [userServices, setUserServices] = useState<UserServiceRecord[]>([])
-  const [oppFilters, setOppFilters] = useState<OpportunitiesFilterState>(
-    DEFAULT_OPPORTUNITIES_FILTER,
-  )
-  const [oppMobileFiltersOpen, setOppMobileFiltersOpen] = useState(false)
-  const [selectedOpportunityDetail, setSelectedOpportunityDetail] =
-    useState<UserOpportunityRecord | null>(null)
-  const [serviceCategoryFilter, setServiceCategoryFilter] =
-    useState<ServiceCategorySelection>('ALL')
-  const [serviceSearchQuery, setServiceSearchQuery] = useState<string>('')
-
-  const filteredUserOpportunities = useMemo(
-    () => filterAndSortLiveOpportunities(userOpportunities, oppFilters),
-    [userOpportunities, oppFilters],
-  )
-
-  const oppSecondaryCount = useMemo(
-    () => countSecondaryOpportunityFilters(oppFilters),
-    [oppFilters],
-  )
-
-  const oppActiveChips = useMemo(() => {
-    const chips: Array<{ key: string; label: string; clear: () => void }> = []
-    if (oppFilters.q.trim()) {
-      chips.push({
-        key: 'q',
-        label: `Search: "${oppFilters.q.trim()}"`,
-        clear: () => setOppFilters((prev) => ({ ...prev, q: '' })),
-      })
-    }
-    if (oppFilters.category !== 'ALL') {
-      chips.push({
-        key: 'category',
-        label: oppFilters.category,
-        clear: () => setOppFilters((prev) => ({ ...prev, category: 'ALL' })),
-      })
-    }
-    if (oppFilters.commodity !== 'ALL') {
-      chips.push({
-        key: 'commodity',
-        label: oppFilters.commodity,
-        clear: () => setOppFilters((prev) => ({ ...prev, commodity: 'ALL' })),
-      })
-    }
-    if (oppFilters.region !== 'ALL') {
-      chips.push({
-        key: 'region',
-        label: oppFilters.region,
-        clear: () => setOppFilters((prev) => ({ ...prev, region: 'ALL' })),
-      })
-    }
-    if (oppFilters.tenementType !== 'ALL') {
-      chips.push({
-        key: 'tenementType',
-        label: oppFilters.tenementType,
-        clear: () => setOppFilters((prev) => ({ ...prev, tenementType: 'ALL' })),
-      })
-    }
-    if (oppFilters.dealStructure !== 'ALL') {
-      chips.push({
-        key: 'dealStructure',
-        label: oppFilters.dealStructure,
-        clear: () => setOppFilters((prev) => ({ ...prev, dealStructure: 'ALL' })),
-      })
-    }
-    if (oppFilters.status !== DEFAULT_OPPORTUNITIES_FILTER.status) {
-      const label =
-        OPPORTUNITY_STATUS_OPTIONS.find((s) => s.value === oppFilters.status)?.label ??
-        oppFilters.status
-      chips.push({
-        key: 'status',
-        label: `Status: ${label}`,
-        clear: () =>
-          setOppFilters((prev) => ({ ...prev, status: DEFAULT_OPPORTUNITIES_FILTER.status })),
-      })
-    }
-    if (oppFilters.sort !== DEFAULT_OPPORTUNITIES_FILTER.sort) {
-      const label =
-        OPPORTUNITY_SORT_OPTIONS.find((s) => s.value === oppFilters.sort)?.label ??
-        oppFilters.sort
-      chips.push({
-        key: 'sort',
-        label: `Sort: ${label}`,
-        clear: () =>
-          setOppFilters((prev) => ({ ...prev, sort: DEFAULT_OPPORTUNITIES_FILTER.sort })),
-      })
-    }
-    return chips
-  }, [oppFilters])
-
-  const filteredUserServices = useMemo(
-    () =>
-      userServices.filter((srv) =>
-        matchesLiveServiceFilters(srv, {
-          ...DEFAULT_SERVICES_FILTER,
-          q: serviceSearchQuery,
-          category: serviceCategoryFilter,
-        }),
-      ),
-    [userServices, serviceSearchQuery, serviceCategoryFilter],
-  )
-
-  const [title, setTitle] = useState('')
-  const [classification, setClassification] =
-    useState<DocumentClassification>('CONFIDENTIAL')
-  const [content, setContent] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
+  const [incomingInquiries, setIncomingInquiries] = useState<ListingInquiryRecord[]>([])
+  const [sentInquiries, setSentInquiries] = useState<ListingInquiryRecord[]>([])
+  const [notifications, setNotifications] = useState<UserNotificationRecord[]>([])
   const [initialDataLoading, setInitialDataLoading] = useState(true)
 
+  // Interactive isolated state (edit modal, inquiry drawer, action feedback)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [actionBanner, setActionBanner] = useState<{
+    type: 'ok' | 'err'
+    text: string
+  } | null>(null)
+  const [editingListing, setEditingListing] = useState<UnifiedListingRow | null>(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [editDescription, setEditDescription] = useState('')
+  const [editLocation, setEditLocation] = useState('')
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
+  const [inspectingInquiry, setInspectingInquiry] =
+    useState<ListingInquiryRecord | null>(null)
+
   const currentUserId = session?.user.id ?? null
-  const currentUserIdRef = useRef<string | null>(currentUserId)
   const loadedUserIdRef = useRef<string | null>(null)
   const hasLoadedOnceRef = useRef(false)
 
-  useEffect(() => {
-    currentUserIdRef.current = currentUserId
-  }, [currentUserId])
-
-  const loadData = useCallback(async () => {
+  const loadWorkspaceData = useCallback(async () => {
     try {
-      const [data, latestVerif] = await Promise.all([
+      const [grounded, latestVerif, inquiriesRes, notifRows] = await Promise.all([
         fetchGroundedUserData(),
         fetchMyLatestVerificationSubmission(),
+        fetchMyListingInquiries(),
+        fetchMyUserNotifications(),
       ])
-      setProfile((prev) => mergeSingleRecord(prev, data.profile))
+      setProfile((prev) => mergeSingleRecord(prev, grounded.profile))
       setLatestVerificationSubmission(latestVerif)
-      setDocuments((prev) => mergeRecordsById(prev, data.documents))
-      setListedProjects((prev) => mergeRecordsById(prev, data.listedProjects))
-      setQuoteRequests((prev) => mergeRecordsById(prev, data.quoteRequests))
-      setUserOpportunities((prev) => mergeRecordsById(prev, data.userOpportunities))
-      setUserServices((prev) => mergeRecordsById(prev, data.userServices))
+      setUserOpportunities((prev) =>
+        mergeRecordsById(prev, grounded.userOpportunities),
+      )
+      setUserServices((prev) => mergeRecordsById(prev, grounded.userServices))
+      setIncomingInquiries(inquiriesRes.incoming)
+      setSentInquiries(inquiriesRes.sent)
+      setNotifications(notifRows)
       hasLoadedOnceRef.current = true
     } finally {
       setInitialDataLoading(false)
@@ -250,17 +274,128 @@ export function DashboardRouteComponent() {
     if (!currentUserId) {
       loadedUserIdRef.current = null
       hasLoadedOnceRef.current = false
-      navigate({ to: '/login' })
+      void navigate({ to: '/login' })
       return
     }
-    if (loadedUserIdRef.current === currentUserId) {
-      return
-    }
+    if (loadedUserIdRef.current === currentUserId) return
     loadedUserIdRef.current = currentUserId
-    void loadData()
-  }, [authLoading, currentUserId, navigate, loadData])
+    void loadWorkspaceData()
+  }, [authLoading, currentUserId, navigate, loadWorkspaceData])
 
-  if ((authLoading && !hasLoadedOnceRef.current) || (currentUserId && initialDataLoading && !hasLoadedOnceRef.current && !profile)) {
+  useEffect(() => {
+    if (!currentUserId) return
+    const onRefresh = () => {
+      void loadWorkspaceData()
+    }
+    window.addEventListener(ENGAGEMENT_UPDATED_EVENT, onRefresh)
+    window.addEventListener(FOLLOWS_UPDATED_EVENT, onRefresh)
+    return () => {
+      window.removeEventListener(ENGAGEMENT_UPDATED_EVENT, onRefresh)
+      window.removeEventListener(FOLLOWS_UPDATED_EVENT, onRefresh)
+    }
+  }, [currentUserId, loadWorkspaceData])
+
+  const inquiryCountsByListingId = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const inq of incomingInquiries) {
+      map.set(inq.listing_id, (map.get(inq.listing_id) ?? 0) + 1)
+    }
+    return map
+  }, [incomingInquiries])
+
+  const unifiedListings = useMemo<UnifiedListingRow[]>(() => {
+    const oppRows: UnifiedListingRow[] = userOpportunities.map((opp) => {
+      const details =
+        opp.structured_details && typeof opp.structured_details === 'object'
+          ? (opp.structured_details as Record<string, unknown>)
+          : null
+      const commodity =
+        typeof details?.primaryCommodity === 'string' && details.primaryCommodity.trim()
+          ? details.primaryCommodity.trim()
+          : typeof details?.commodity === 'string' && details.commodity.trim()
+            ? details.commodity.trim()
+            : null
+      const loc = parseLocationAndPrecision(opp.structured_details, opp.location)
+      return {
+        id: opp.id,
+        type: 'opportunity',
+        title: opp.title,
+        description: opp.description,
+        referenceCode: opp.reference_code,
+        categoryLabel: formatOpportunityCategory(opp),
+        commodityLabel: commodity,
+        regionLabel: loc.regionLabel,
+        districtLabel: loc.districtLabel,
+        rawLocation: opp.location,
+        precision: loc.precision,
+        status: resolveListingStatus(opp.status, opp.approved),
+        inquiryCount: inquiryCountsByListingId.get(opp.id) ?? 0,
+        createdAt: opp.created_at,
+      }
+    })
+
+    const srvRows: UnifiedListingRow[] = userServices.map((srv) => {
+      const loc = parseLocationAndPrecision(
+        srv.structured_details,
+        srv.regional_coverage,
+      )
+      return {
+        id: srv.id,
+        type: 'service',
+        title: srv.service_name,
+        description: srv.scope_description,
+        referenceCode: srv.reference_code,
+        categoryLabel: formatServiceCategory(srv),
+        commodityLabel: null,
+        regionLabel: loc.regionLabel,
+        districtLabel: loc.districtLabel,
+        rawLocation: srv.regional_coverage,
+        precision: loc.precision,
+        status: resolveListingStatus(srv.status, srv.approved),
+        inquiryCount: inquiryCountsByListingId.get(srv.id) ?? 0,
+        createdAt: srv.created_at,
+      }
+    })
+
+    return [...oppRows, ...srvRows].sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt),
+    )
+  }, [userOpportunities, userServices, inquiryCountsByListingId])
+
+  const filteredListings = useMemo(() => {
+    if (listingFilter === 'all') return unifiedListings
+    return unifiedListings.filter((item) => item.type === listingFilter)
+  }, [unifiedListings, listingFilter])
+
+  const liveListingsCount = useMemo(
+    () => unifiedListings.filter((item) => item.status === 'Live').length,
+    [unifiedListings],
+  )
+
+  const verificationGate = useMemo(
+    () =>
+      resolveAccountPublishingGate({
+        planId,
+        isPaidActive,
+        isAdmin,
+        profile,
+        activeListingsCount: entitlements.active_listings_count,
+        maxActiveListings: entitlements.max_active_listings,
+      }),
+    [
+      planId,
+      isPaidActive,
+      isAdmin,
+      profile,
+      entitlements.active_listings_count,
+      entitlements.max_active_listings,
+    ],
+  )
+
+  if (
+    (authLoading && !hasLoadedOnceRef.current) ||
+    (currentUserId && initialDataLoading && !hasLoadedOnceRef.current && !profile)
+  ) {
     return <DashboardWorkspaceSkeleton />
   }
 
@@ -268,1401 +403,1191 @@ export function DashboardRouteComponent() {
     return null
   }
 
-  const savedProjects = PROJECTS.filter((p) => savedProjectIds.includes(p.id)).map((p) =>
-    localizeProject(p),
-  )
-
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError(null)
-    setSaving(true)
-    try {
-      const res = await createGroundedDocument({
-        title,
-        content,
-        classification,
-      })
-      if (res.error) {
-        setError(res.error)
-      } else {
-        setTitle('')
-        setContent('')
-        setClassification('CONFIDENTIAL')
-        await loadData()
-      }
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleDelete = async (id: string) => {
-    await deleteGroundedDocument(id)
-    await loadData()
-  }
-
-  const handleSignOut = async () => {
-    await signOutUser()
-    navigate({ to: '/login' })
-  }
-
-  const verificationGate = resolveAccountPublishingGate({
-    planId,
-    isPaidActive,
-    isAdmin,
-    profile,
-    activeListingsCount: entitlements.active_listings_count,
-    maxActiveListings: entitlements.max_active_listings,
-  })
-  const activeTierLabel = getSubscriptionTierLabel(
-    verificationGate.subscription_tier,
-  )
-  const activeQuotaLabel =
-    verificationGate.subscription_tier === 'explorer'
-      ? '0 active listings · View-Only'
-      : verificationGate.maxActiveListings < 0
-        ? `${verificationGate.activeListingsCount} / Unlimited listings`
-        : `${verificationGate.activeListingsCount} / ${verificationGate.maxActiveListings} active listings`
-  const submittedApplicantLabel = latestVerificationSubmission
-    ? APPLICANT_VERIFICATION_PROFILES[
-        latestVerificationSubmission.applicant_type
-      ].label
-    : null
+  const tierLabel = getSubscriptionTierLabel(verificationGate.subscription_tier)
+  const newIncomingCount = incomingInquiries.filter((i) => i.status === 'New').length
+  const unreadNotifications = notifications.filter((n) => !n.is_read)
+  const rfqAlertBadgeCount = newIncomingCount + unreadNotifications.length
   const verificationClarificationNote =
     latestVerificationSubmission?.reviewer_notes ||
     (verificationGate.verification_status === 'rejected'
       ? profile?.verification_notes || null
       : null)
 
+  const handleSignOut = async () => {
+    await signOutUser()
+    void navigate({ to: '/login' })
+  }
+
+  const handlePauseResume = async (row: UnifiedListingRow) => {
+    setActionBanner(null)
+    const action: 'pause' | 'resume' = row.status === 'Live' ? 'pause' : 'resume'
+
+    if (action === 'resume' && !isAdmin) {
+      if (verificationGate.subscription_tier === 'explorer') {
+        setActionBanner({
+          type: 'err',
+          text: 'Explorer accounts include 0 active listings. Upgrade to Operator Pro or Institutional / JV Desk to publish or resume listings.',
+        })
+        return
+      }
+      if (verificationGate.verification_status !== 'verified') {
+        setActionBanner({
+          type: 'err',
+          text: 'Complete one-time account verification before resuming listings live.',
+        })
+        return
+      }
+      if (
+        verificationGate.maxActiveListings >= 0 &&
+        liveListingsCount >= verificationGate.maxActiveListings
+      ) {
+        setActionBanner({
+          type: 'err',
+          text: `Active listing limit reached (${liveListingsCount} / ${verificationGate.maxActiveListings} on Operator Pro). Pause another listing or upgrade to Institutional / JV Desk.`,
+        })
+        return
+      }
+    }
+
+    setBusyId(row.id)
+    try {
+      const res = await ownerSetListingStatus({
+        listingType: row.type,
+        listingId: row.id,
+        action,
+      })
+      if (!res.ok) {
+        setActionBanner({
+          type: 'err',
+          text: res.error || 'Unable to update listing status.',
+        })
+        return
+      }
+      setActionBanner({
+        type: 'ok',
+        text:
+          action === 'pause'
+            ? `"${row.title}" has been paused and removed from public directories.`
+            : `"${row.title}" is now Live in public directories.`,
+      })
+      await Promise.all([loadWorkspaceData(), refreshSubscription()])
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const openEditModal = (row: UnifiedListingRow) => {
+    setEditingListing(row)
+    setEditTitle(row.title)
+    setEditDescription(row.description)
+    setEditLocation(row.rawLocation)
+    setEditError(null)
+  }
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingListing) return
+    setEditError(null)
+    setSavingEdit(true)
+    try {
+      const res = await ownerUpdateListingDetails({
+        listingType: editingListing.type,
+        listingId: editingListing.id,
+        title: editTitle,
+        description: editDescription,
+        location: editLocation,
+      })
+      if (!res.ok) {
+        setEditError(res.error || 'Unable to save changes.')
+        return
+      }
+      setActionBanner({
+        type: 'ok',
+        text: `Updated "${editTitle.trim()}".`,
+      })
+      setEditingListing(null)
+      await loadWorkspaceData()
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
+  const handleInquiryStatusChange = async (
+    inquiryId: string,
+    nextStatus: ListingInquiryStatus,
+  ) => {
+    setActionBanner(null)
+    setBusyId(inquiryId)
+    try {
+      const res = await updateListingInquiryStatus(inquiryId, nextStatus)
+      if (res.error) {
+        setActionBanner({ type: 'err', text: res.error })
+        return
+      }
+      setIncomingInquiries((prev) =>
+        prev.map((item) =>
+          item.id === inquiryId ? { ...item, status: nextStatus } : item,
+        ),
+      )
+      setInspectingInquiry((prev) =>
+        prev && prev.id === inquiryId ? { ...prev, status: nextStatus } : prev,
+      )
+      setActionBanner({
+        type: 'ok',
+        text: `Inquiry marked as "${nextStatus}".`,
+      })
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleMarkNotificationRead = async (notificationId: string) => {
+    setBusyId(notificationId)
+    try {
+      const res = await markUserNotificationRead(notificationId)
+      if (res.ok) {
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === notificationId ? { ...n, is_read: true } : n)),
+        )
+      }
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const tabs: Array<{
+    id: WorkspaceTab
+    label: string
+    icon: typeof Briefcase
+    badge?: string
+  }> = [
+    {
+      id: 'listings',
+      label: 'My Listings',
+      icon: Briefcase,
+      badge: String(unifiedListings.length),
+    },
+    {
+      id: 'rfqs_alerts',
+      label: 'RFQs & Alerts',
+      icon: Inbox,
+      badge: rfqAlertBadgeCount > 0 ? `${rfqAlertBadgeCount} new` : undefined,
+    },
+    {
+      id: 'followed',
+      label: 'Followed Counterparties',
+      icon: UserCheck,
+      badge: String(follows.length),
+    },
+    {
+      id: 'account',
+      label: 'Account & Plan',
+      icon: UserCircle2,
+    },
+  ]
+
   return (
     <div
-      data-currency={currency}
-      data-language={language}
-      className="min-h-[100dvh] overflow-x-hidden bg-paper pb-24 pt-24 text-ink sm:pt-28"
+      data-language={lang}
+      className="min-h-[100dvh] overflow-x-hidden bg-[#F3EFE6] pb-20 pt-[88px] text-[#1C1917] sm:pt-24"
     >
       <div className="mx-auto w-full max-w-[1920px] px-4 sm:px-6 lg:px-8 xl:px-10">
-        {/* Clean Workspace Welcome Header */}
-        <div className="flex flex-col justify-between gap-5 rounded-xl border border-ink/10 bg-ink p-5 text-paper sm:flex-row sm:items-center sm:p-6 lg:p-8">
+        {/* Clean Editorial Workspace Header */}
+        <header className="flex flex-col justify-between gap-4 border-b border-[#E4DDD0] pb-6 sm:flex-row sm:items-end">
           <div className="min-w-0">
-            <h1 className="font-display text-2xl font-semibold sm:text-3xl">
-              {ui('Welcome,', 'Karibu,', 'Bienvenido,')}{' '}
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
+              Workspace Dashboard
+            </p>
+            <h1 className="mt-1.5 font-display text-3xl font-light text-[#1C1917] sm:text-4xl">
               {profile?.full_name || session.user.fullName}
             </h1>
-            <p className="mt-1 truncate text-sm text-paper/75">
+            <p className="mt-0.5 truncate font-sans text-sm text-[#57534E]">
               {session.user.email}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-2.5">
             {isAdmin && (
               <Link
                 to="/admin"
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-gold/50 bg-moss/30 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-gold transition hover:bg-moss/40"
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#B85D19]/45 bg-[#FDF6EE] px-4 py-2 text-xs font-semibold text-[#9A470E] transition hover:bg-[#B85D19] hover:text-[#FAF8F5]"
               >
                 <ShieldCheck size={15} />
-                {ui('Admin Dashboard', 'Dashibodi ya Utawala', 'Panel Admin')}
+                <span>Admin Console</span>
               </Link>
             )}
-            <Link to="/list-a-project" className="btn-primary !min-h-[42px] !py-2 !px-4 text-xs">
-              {ui('+ List a Project', '+ Sajili Mradi', '+ Publicar Proyecto')}
-            </Link>
             <button
               type="button"
               onClick={handleSignOut}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-paper/20 bg-paper/10 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-paper transition hover:bg-paper/20"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-4 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917] hover:bg-white"
             >
-              <LogOut size={15} />
-              {ui('Sign Out', 'Ondoka', 'Cerrar Sesión')}
+              <LogOut size={14} />
+              <span>Sign Out</span>
             </button>
           </div>
-        </div>
+        </header>
 
-        {/* 12-Column Desktop Workspace Grid: Entitlements + Verification Status */}
-        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-          {/* Live Subscription & Quota Telemetry Strip */}
-          <div className="min-w-0 lg:col-span-5 xl:col-span-4">
-            <SubscriptionQuotaBar
-              contextLabel={ui('Workspace Entitlements', 'Haki za Dashibodi', 'Permisos del Panel')}
-              projectsUsed={listedProjects.length}
-              quotesUsedThisMonth={
-                quoteRequests.filter((q) => {
-                  const d = new Date(q.created_at)
-                  const now = new Date()
-                  return (
-                    d.getUTCFullYear() === now.getUTCFullYear() &&
-                    d.getUTCMonth() === now.getUTCMonth()
-                  )
-                }).length
-              }
-            />
-          </div>
-
-          {/* Verify-Once, Publish-Freely Account Standing Dashboard Card */}
-          <section className="flex min-w-0 flex-col justify-between gap-4 rounded-xl border border-[#E4DDD0] bg-[#FAF8F5] p-5 text-[#1C1917] shadow-2xs sm:p-6 lg:col-span-7 xl:col-span-8">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-              <div className="min-w-0 space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-lg font-semibold text-[#1C1917] sm:text-xl">
-                    {ui(
-                      'Account Verification Standing',
-                      'Hali ya Uthibitisho wa Akaunti',
-                      'Estado de Verificación de Cuenta',
-                    )}
-                  </h2>
-                  <AccountVerificationStatusPill
-                    status={verificationGate.verification_status}
-                  />
-                  <span className="inline-flex items-center rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#1C1917] tabular-nums">
-                    {activeTierLabel} · {activeQuotaLabel}
+        {/* Clean 4-Tab Navigation Bar */}
+        <nav
+          role="tablist"
+          aria-label="User Dashboard Sections"
+          className="mt-6 flex items-center gap-2 overflow-x-auto pb-1"
+        >
+          {tabs.map((tab) => {
+            const Icon = tab.icon
+            const isActive = activeTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  setActiveTab(tab.id)
+                  setActionBanner(null)
+                }}
+                className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+                  isActive
+                    ? 'border-[#B85D19] bg-[#B85D19] text-[#FAF8F5] shadow-2xs'
+                    : 'border-[#DDD4C4] bg-[#FAF8F5] text-[#1C1917] hover:border-[#B85D19]/60 hover:text-[#B85D19]'
+                }`}
+              >
+                <Icon size={15} />
+                <span>{tab.label}</span>
+                {tab.badge && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                      isActive
+                        ? 'bg-white/20 text-[#FAF8F5]'
+                        : 'bg-[#F3EFE6] text-[#57534E]'
+                    }`}
+                  >
+                    {tab.badge}
                   </span>
-                </div>
-
-                {verificationGate.verification_status === 'verified' ? (
-                  <p className="text-xs leading-relaxed text-[#44403C] sm:text-sm">
-                    One-time account credibility approved.{' '}
-                    {verificationGate.isPaidActive ? (
-                      <>
-                        Direct publishing is active on{' '}
-                        <strong className="font-semibold text-[#1C1917]">
-                          {activeTierLabel}
-                        </strong>{' '}
-                        (
-                        {verificationGate.maxActiveListings < 0
-                          ? 'unlimited active listings'
-                          : `up to ${verificationGate.maxActiveListings} active listings`}
-                        ) with zero per-listing delays.
-                      </>
-                    ) : (
-                      <>
-                        Activate <strong className="text-[#1C1917]">Operator Pro</strong> (3
-                        active listings) or{' '}
-                        <strong className="text-[#1C1917]">
-                          Institutional / JV Desk
-                        </strong>{' '}
-                        (unlimited) to resume direct publishing.
-                      </>
-                    )}
-                  </p>
-                ) : verificationGate.verification_status === 'pending_review' ? (
-                  <div className="space-y-1.5">
-                    <p className="text-xs leading-relaxed text-[#44403C] sm:text-sm">
-                      Your one-time verification packet is in the Admin Assessment Queue.
-                      {submittedApplicantLabel ? (
-                        <>
-                          {' '}
-                          Applicant profile:{' '}
-                          <strong className="font-semibold text-[#1C1917]">
-                            {submittedApplicantLabel}
-                          </strong>
-                          .
-                        </>
-                      ) : null}{' '}
-                      Active plan:{' '}
-                      <strong className="font-semibold text-[#1C1917]">
-                        {activeTierLabel}
-                      </strong>
-                      .
-                    </p>
-                  </div>
-                ) : verificationGate.verification_status === 'rejected' ? (
-                  <p className="text-xs leading-relaxed text-[#44403C] sm:text-sm">
-                    Clarification was requested on your one-time verification submission
-                    {submittedApplicantLabel ? ` (${submittedApplicantLabel})` : ''}. Review
-                    the administrator note below and update your supporting documents.
-                  </p>
-                ) : verificationGate.requiresPaidUpgrade ? (
-                  <p className="text-xs leading-relaxed text-[#44403C] sm:text-sm">
-                    <strong className="font-semibold text-[#1C1917]">Explorer</strong>{' '}
-                    accounts are view-only. Upgrade to{' '}
-                    <strong className="font-semibold text-[#1C1917]">
-                      Operator Pro
-                    </strong>{' '}
-                    (up to 3 active listings) or{' '}
-                    <strong className="font-semibold text-[#1C1917]">
-                      Institutional / JV Desk
-                    </strong>{' '}
-                    (unlimited listings), verify your account once, and publish freely.
-                  </p>
-                ) : (
-                  <p className="text-xs leading-relaxed text-[#44403C] sm:text-sm">
-                    Your <strong className="font-semibold text-[#1C1917]">{activeTierLabel}</strong>{' '}
-                    plan is active. Complete one-time credibility verification once to unlock
-                    immediate direct publishing across Opportunities and Technical Services.
-                  </p>
                 )}
+              </button>
+            )
+          })}
+        </nav>
 
-                {verificationClarificationNote && (
-                  <div
-                    role="alert"
-                    className="mt-2 flex items-start gap-2 rounded-lg border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger"
-                  >
-                    <AlertCircle size={14} className="mt-0.5 shrink-0" />
-                    <div className="min-w-0">
-                      <span className="font-semibold">Admin Clarification Note: </span>
-                      <span className="text-[#1C1917]">
-                        {verificationClarificationNote}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end">
-                {verificationGate.requiresPaidUpgrade ? (
-                  <>
-                    <Link
-                      to="/pricing"
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
-                    >
-                      <span>{ui('Upgrade to Publish', 'Pandisha Mpango', 'Actualizar Plan')}</span>
-                      <ArrowRight size={14} />
-                    </Link>
-                    <Link
-                      to="/verification"
-                      className="inline-flex min-h-[36px] items-center rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] px-3.5 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
-                    >
-                      {ui('Verification Details →', 'Maelezo ya Uthibitisho →', 'Detalles de Verificación →')}
-                    </Link>
-                  </>
-                ) : (
-                  <Link
-                    to="/verification"
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
-                  >
-                    <span>
-                      {verificationGate.verification_status === 'verified'
-                        ? ui('Verification Standing', 'Hali ya Uthibitisho', 'Estado Verificado')
-                        : verificationGate.verification_status === 'pending_review'
-                          ? ui('Review Submission Status', 'Fuatilia Uhakiki', 'Ver Estado de Revisión')
-                          : verificationGate.verification_status === 'rejected'
-                            ? ui('Update Verification', 'Sasisha Uthibitisho', 'Actualizar Verificación')
-                            : ui('Complete Verification', 'Kamilisha Uthibitisho', 'Completar Verificación')}
-                    </span>
-                    <ArrowRight size={14} />
-                  </Link>
-                )}
-              </div>
-            </div>
-          </section>
-        </div>
-
-        {/* Guided Publishing Module Quick-Access Banner */}
-        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Link
-            to="/dashboard/opportunities"
-            className="group flex min-w-0 max-w-full flex-col items-start justify-between gap-4 overflow-hidden rounded-xl border border-ink/15 bg-ink p-5 text-paper shadow-md transition hover:border-gold/60 sm:flex-row sm:items-center sm:p-6 md:flex-col md:items-start xl:flex-row xl:items-center contours"
+        {/* Action Feedback Banner */}
+        {actionBanner && (
+          <div
+            role={actionBanner.type === 'err' ? 'alert' : 'status'}
+            className={`mt-5 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs sm:text-sm ${
+              actionBanner.type === 'err'
+                ? 'border-[#E5B4B4] bg-[#FEE2E2] text-[#7F1D1D]'
+                : 'border-[#B7D7C4] bg-[#E7F3EC] text-[#14532D]'
+            }`}
           >
-            <div className="w-full min-w-0 flex-1">
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[11px] font-semibold uppercase tracking-wider text-gold">
-                <Compass size={13} className="shrink-0" />
-                {ui(
-                  '3-Step Guided Wizard',
-                  'Mfumo wa Hatua 3',
-                  'Asistente de 3 Pasos',
-                )}
-              </span>
-              <h2 className="mt-1.5 font-display text-xl font-semibold leading-snug text-paper transition group-hover:text-gold sm:text-2xl">
-                {ui(
-                  'Publish Mining Opportunity →',
-                  'Chapisha Fursa ya Madini →',
-                  'Publicar Oportunidad Minera →',
-                )}
-              </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-paper/75 sm:text-xs">
-                {ui(
-                  `Submit tenders, consultancies, exploration grants, JVs, or internships (${userOpportunities.length} submitted).`,
-                  `Wasilisha zabuni, ushauri, ruzuku za utafutaji au mafunzo (${userOpportunities.length} zimewasilishwa).`,
-                  `Envíe licitaciones, consultorías, subvenciones o pasantías (${userOpportunities.length} enviadas).`,
-                )}
-              </p>
-            </div>
-            <span className="inline-flex w-full shrink-0 items-center justify-between gap-2 rounded-lg border border-gold/40 bg-gold/15 px-3.5 py-2.5 font-mono text-xs font-semibold text-gold transition group-hover:bg-gold/25 sm:w-auto sm:justify-center sm:py-2 md:w-full md:justify-between xl:w-auto xl:justify-center">
-              <span className="truncate">/dashboard/opportunities</span>
-              <span className="sm:hidden md:inline xl:hidden" aria-hidden="true">→</span>
-            </span>
-          </Link>
-
-          <Link
-            to="/dashboard/services"
-            className="group flex min-w-0 max-w-full flex-col items-start justify-between gap-4 overflow-hidden rounded-xl border border-ink/15 bg-ink p-5 text-paper shadow-md transition hover:border-gold/60 sm:flex-row sm:items-center sm:p-6 md:flex-col md:items-start xl:flex-row xl:items-center contours"
-          >
-            <div className="w-full min-w-0 flex-1">
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[11px] font-semibold uppercase tracking-wider text-gold">
-                <Wrench size={13} className="shrink-0" />
-                {ui(
-                  '3-Step Guided Wizard',
-                  'Mfumo wa Hatua 3',
-                  'Asistente de 3 Pasos',
-                )}
-              </span>
-              <h2 className="mt-1.5 font-display text-xl font-semibold leading-snug text-paper transition group-hover:text-gold sm:text-2xl">
-                {ui(
-                  'Publish Technical Service →',
-                  'Chapisha Huduma ya Kitaalamu →',
-                  'Publicar Servicio Técnico →',
-                )}
-              </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-paper/75 sm:text-xs">
-                {ui(
-                  `Register accredited drilling, geological, assay, legal, or ESIA services (${userServices.length} submitted).`,
-                  `Sajili huduma za uchorongaji, jiolojia, maabara, sheria au mazingira (${userServices.length} zimewasilishwa).`,
-                  `Registre servicios acreditados de perforación, geología, laboratorio o legales (${userServices.length} enviados).`,
-                )}
-              </p>
-            </div>
-            <span className="inline-flex w-full shrink-0 items-center justify-between gap-2 rounded-lg border border-gold/40 bg-gold/15 px-3.5 py-2.5 font-mono text-xs font-semibold text-gold transition group-hover:bg-gold/25 sm:w-auto sm:justify-center sm:py-2 md:w-full md:justify-between xl:w-auto xl:justify-center">
-              <span className="truncate">/dashboard/services</span>
-              <span className="sm:hidden md:inline xl:hidden" aria-hidden="true">→</span>
-            </span>
-          </Link>
-        </div>
-
-        {/* Incoming RFQs & Inquiries + Followed Counterparties Tabs (Isolated from live market/FX ticks) */}
-        <div className="mt-6">
-          <DashboardEngagementTabs />
-        </div>
-
-        {/* Main Vault Grid (12-Column Desktop Split) */}
-        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Create Grounded Record */}
-          <section className="min-w-0 rounded-xl border border-ink/10 bg-paper-2/70 p-6 lg:col-span-4">
-            <div className="flex items-center gap-2 text-ochre">
-              <PlusCircle size={18} />
-              <h2 className="font-display text-xl font-semibold text-ink">
-                {ui('New Grounded Record', 'Rekodi Mpya ya Hifadhi', 'Nuevo Registro en Bóveda')}
-              </h2>
-            </div>
-            <p className="mt-1 text-xs text-stone">
-              {ui(
-                'Private due-diligence notes accessible only to your account.',
-                'Maelezo binafsi ya uhakiki yanayoweza kuonekana na akaunti yako pekee.',
-                'Notas privadas de debida diligencia visibles solo para su cuenta.',
+            <div className="flex items-start gap-2">
+              {actionBanner.type === 'err' ? (
+                <AlertCircle size={16} className="mt-0.5 shrink-0" />
+              ) : (
+                <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
               )}
-            </p>
+              <span>{actionBanner.text}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActionBanner(null)}
+              aria-label="Dismiss notification"
+              className="shrink-0 rounded p-0.5 opacity-70 hover:opacity-100"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
 
-            {error && (
-              <div className="mt-4 rounded-md border border-danger/30 bg-danger/10 p-3 text-xs text-danger">
-                {error}
+        {/* TAB 1 — MY LISTINGS */}
+        {activeTab === 'listings' && (
+          <section className="mt-6 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 sm:p-7">
+            <div className="flex flex-col justify-between gap-4 border-b border-[#E6DFD3] pb-5 lg:flex-row lg:items-center">
+              <div>
+                <h2 className="font-display text-2xl font-medium text-[#1C1917] sm:text-3xl">
+                  My Listings
+                </h2>
+                <p className="mt-1 font-sans text-sm text-[#57534E]">
+                  Manage your published Mining Opportunities and Technical Services, pause or
+                  resume availability, and monitor incoming inquiry volume.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Link
+                  to="/dashboard/opportunities"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#B85D19] px-4 py-2.5 text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] sm:text-sm"
+                >
+                  <Compass size={15} />
+                  <span>Publish Opportunity</span>
+                </Link>
+                <Link
+                  to="/dashboard/services"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#1C1917] bg-white px-4 py-2.5 text-xs font-semibold text-[#1C1917] transition hover:bg-[#1C1917] hover:text-[#FAF8F5] sm:text-sm"
+                >
+                  <Wrench size={15} />
+                  <span>Publish Service</span>
+                </Link>
+              </div>
+            </div>
+
+            {/* Entitlement / Quota Notice when relevant */}
+            {verificationGate.subscription_tier === 'explorer' && (
+              <div className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] p-4 sm:flex-row sm:items-center">
+                <div className="flex items-start gap-2.5">
+                  <Lock size={15} className="mt-0.5 shrink-0 text-[#B85D19]" />
+                  <p className="text-xs leading-relaxed text-[#3F3F46] sm:text-sm">
+                    <strong className="text-[#1C1917]">Explorer</strong> accounts are
+                    view-only (0 active listings). Activate{' '}
+                    <strong className="text-[#1C1917]">Operator Pro</strong> (up to 3 active
+                    listings) or{' '}
+                    <strong className="text-[#1C1917]">Institutional / JV Desk</strong>{' '}
+                    (unlimited) to publish directly.
+                  </p>
+                </div>
+                <Link
+                  to="/pricing"
+                  className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
+                >
+                  <span>Upgrade Plan</span>
+                  <ArrowRight size={13} />
+                </Link>
               </div>
             )}
 
-            <form onSubmit={handleCreate} className="mt-5 space-y-4">
-              <div>
-                <label htmlFor="doc-title" className="label">
-                  {ui('Document / Dossier Title', 'Kichwa cha Hati / Jalada', 'Título del Documento')}
-                </label>
-                <input
-                  id="doc-title"
-                  type="text"
-                  required
-                  maxLength={200}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder={ui(
-                    'e.g., Kahama Drill Core Assay Verification',
-                    'mf., Uthibitisho wa Sampuli za Uchorongaji Kahama',
-                    'ej., Verificación de Muestras de Perforación Kahama',
-                  )}
-                  className="field"
-                />
+            {/* Type Filter Strip */}
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    ['all', `All (${unifiedListings.length})`],
+                    ['opportunity', `Opportunities (${userOpportunities.length})`],
+                    ['service', `Services (${userServices.length})`],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setListingFilter(key)}
+                    className={`min-h-[36px] rounded-full border px-3.5 py-1 text-xs font-semibold transition ${
+                      listingFilter === key
+                        ? 'border-[#1C1917] bg-[#1C1917] text-[#FAF8F5]'
+                        : 'border-[#DDD4C4] bg-white text-[#57534E] hover:border-[#B85D19] hover:text-[#1C1917]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
-
-              <div>
-                <label htmlFor="doc-class" className="label">
-                  {ui('Security Classification', 'Daraja la Usalama', 'Clasificación de Seguridad')}
-                </label>
-                <select
-                  id="doc-class"
-                  value={classification}
-                  onChange={(e) =>
-                    setClassification(e.target.value as DocumentClassification)
-                  }
-                  className="field"
-                >
-                  <option value="PUBLIC">PUBLIC</option>
-                  <option value="INTERNAL">INTERNAL</option>
-                  <option value="CONFIDENTIAL">CONFIDENTIAL</option>
-                  <option value="RESTRICTED">RESTRICTED</option>
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="doc-content" className="label">
-                  {ui(
-                    'Grounded Notes & Due-Diligence Payload',
-                    'Maelezo ya Kina na Uhakiki (Due Diligence)',
-                    'Notas y Datos de Debida Diligencia',
-                  )}
-                </label>
-                <textarea
-                  id="doc-content"
-                  rows={4}
-                  required
-                  maxLength={10000}
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  placeholder={ui(
-                    'Enter private geological findings, license numbers, or term-sheet notes...',
-                    'Ingiza taarifa za jiolojia, namba za leseni au maelezo ya mkataba...',
-                    'Ingrese hallazgos geológicos privados, números de licencia o notas...',
-                  )}
-                  className="field"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={saving}
-                className="btn-primary w-full disabled:opacity-50"
-              >
-                <Lock size={15} />
-                {saving
-                  ? ui('Encrypting & Saving...', 'Inahifadhi kwa Usalama...', 'Cifrando y Guardando...')
-                  : ui('Save to Grounded Vault', 'Hifadhi kwenye Vault', 'Guardar en Bóveda')}
-              </button>
-            </form>
-          </section>
-
-          {/* Grounded Documents, Listed Projects & Quote Requests */}
-          <section className="min-w-0 space-y-6 lg:col-span-8">
-            {/* Grounded Documents List */}
-            <div className="rounded-xl border border-ink/10 bg-paper-2/50 p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <FileText size={18} className="text-ochre" />
-                  <h2 className="font-display text-xl font-semibold text-ink">
-                    {ui(
-                      `Your Grounded Documents (${documents.length})`,
-                      `Hati Zako Zilizohifadhiwa (${documents.length})`,
-                      `Sus Documentos en Bóveda (${documents.length})`,
-                    )}
-                  </h2>
-                </div>
-                <span className="rounded bg-moss-light px-2.5 py-1 font-mono text-[11px] text-moss">
-                  {ui('Private Workspace', 'Hifadhi Binafsi', 'Espacio Privado')}
+              {verificationGate.subscription_tier === 'operator_pro' && (
+                <span className="font-sans text-xs font-medium text-[#57534E] tabular-nums">
+                  {liveListingsCount} of 3 active listing slots used on Operator Pro
                 </span>
+              )}
+            </div>
+
+            {/* Listings List */}
+            {filteredListings.length === 0 ? (
+              <div className="mt-6 rounded-2xl border border-dashed border-[#DDD4C4] bg-[#F3EFE6]/60 px-6 py-12 text-center">
+                <h3 className="font-display text-2xl font-light text-[#1C1917]">
+                  No listings published yet
+                </h3>
+                <p className="mx-auto mt-2 max-w-md text-sm text-[#57534E]">
+                  Use the guided Opportunity or Technical Service wizards above to publish
+                  verified listings onto MineConnect&apos;s marketplace and regional GIS map.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-5 divide-y divide-[#E6DFD3] rounded-xl border border-[#E6DFD3] bg-white">
+                {filteredListings.map((row) => {
+                  const isBusy = busyId === row.id
+                  return (
+                    <article
+                      key={`${row.type}-${row.id}`}
+                      className="flex flex-col justify-between gap-4 p-4 sm:p-5 lg:flex-row lg:items-center"
+                    >
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${listingStatusBadgeClasses(row.status)}`}
+                          >
+                            {row.status}
+                          </span>
+                          <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#1C1917]">
+                            {row.type === 'opportunity' ? 'Opportunity' : 'Service'}
+                          </span>
+                          <span className="font-sans text-xs font-medium text-[#B85D19]">
+                            {row.categoryLabel}
+                            {row.commodityLabel ? ` · ${row.commodityLabel}` : ''}
+                          </span>
+                          <span className="font-mono text-[10.5px] text-[#57534E]">
+                            {row.referenceCode}
+                          </span>
+                        </div>
+
+                        <h3 className="font-display text-xl font-medium leading-snug text-[#1C1917]">
+                          {row.title}
+                        </h3>
+
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#57534E]">
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin size={13} className="shrink-0 text-[#B85D19]" />
+                            <strong className="font-medium text-[#1C1917]">
+                              {row.regionLabel}
+                            </strong>
+                            {row.districtLabel ? ` · ${row.districtLabel}` : ''}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                              row.precision === 'Exact GPS'
+                                ? 'border-[#B7D7C4] bg-[#E7F3EC] text-[#14532D]'
+                                : 'border-[#DDD4C4] bg-[#F3EFE6] text-[#57534E]'
+                            }`}
+                          >
+                            <Crosshair size={10} />
+                            {row.precision}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('rfqs_alerts')}
+                            className="inline-flex items-center gap-1 font-medium text-[#3F3F46] hover:text-[#B85D19] hover:underline tabular-nums"
+                          >
+                            <Inbox size={12} className="text-[#B85D19]" />
+                            <span>
+                              {row.inquiryCount}{' '}
+                              {row.inquiryCount === 1 ? 'inquiry' : 'inquiries'}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        {row.status !== 'Closed' && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handlePauseResume(row)}
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] disabled:opacity-50"
+                          >
+                            {row.status === 'Live' ? (
+                              <>
+                                <PauseCircle size={14} />
+                                <span>Pause</span>
+                              </>
+                            ) : (
+                              <>
+                                <PlayCircle size={14} className="text-[#B85D19]" />
+                                <span>Resume</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(row)}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917] hover:bg-[#F3EFE6]"
+                        >
+                          <Edit3 size={13} />
+                          <span>Edit</span>
+                        </button>
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* TAB 2 — RFQs & ALERTS */}
+        {activeTab === 'rfqs_alerts' && (
+          <section className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
+            {/* Incoming RFQs & Expressions of Interest */}
+            <div className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 sm:p-7 xl:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] pb-4">
+                <div>
+                  <h2 className="font-display text-2xl font-medium text-[#1C1917]">
+                    Incoming RFQs &amp; Inquiries
+                  </h2>
+                  <p className="mt-1 text-xs text-[#57534E] sm:text-sm">
+                    Review incoming buyer and partner inquiries and update their status.
+                  </p>
+                </div>
+                {newIncomingCount > 0 && (
+                  <span className="rounded-full border border-[#E6C57A] bg-[#FEF3C7] px-3 py-1 font-mono text-[10.5px] font-semibold text-[#78350F] tabular-nums">
+                    {newIncomingCount} new
+                  </span>
+                )}
               </div>
 
-              {documents.length === 0 ? (
-                <div className="mt-6 rounded-lg border border-dashed border-ink/15 p-10 text-center text-sm text-stone">
-                  {ui(
-                    'No grounded documents found for your account yet. Add your first record on the left.',
-                    'Hakuna hati zilizohifadhiwa bado. Ongeza rekodi yako ya kwanza upande wa kushoto.',
-                    'Aún no hay documentos en su cuenta. Agregue su primer registro a la izquierda.',
-                  )}
+              {incomingInquiries.length === 0 ? (
+                <div className="mt-5 rounded-xl border border-dashed border-[#DDD4C4] bg-[#F3EFE6]/60 px-5 py-10 text-center">
+                  <p className="text-sm font-medium text-[#1C1917]">
+                    No incoming inquiries yet
+                  </p>
+                  <p className="mt-1 text-xs text-[#57534E]">
+                    RFQs and Expressions of Interest sent to your published opportunities and
+                    services will appear here.
+                  </p>
                 </div>
               ) : (
                 <div className="mt-5 space-y-3">
-                  {documents.map((doc) => (
+                  {incomingInquiries.map((inq) => (
                     <article
-                      key={doc.id}
-                      className="rounded-lg border border-ink/10 bg-paper p-5 shadow-2xs"
+                      key={inq.id}
+                      className="rounded-xl border border-[#E6DFD3] bg-white p-4"
                     >
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
+                      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded bg-ochre/15 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-ochre">
-                              {doc.classification}
+                            <span
+                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${inquiryStatusPillClasses(inq.status)}`}
+                            >
+                              {inq.status}
                             </span>
-                            <h3 className="font-display text-lg font-semibold text-ink">
-                              {convertText(doc.title)}
-                            </h3>
+                            <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1C1917]">
+                              {inq.inquiry_type}
+                            </span>
+                            <span className="font-mono text-[10.5px] text-[#57534E] tabular-nums">
+                              {new Date(inq.created_at).toLocaleString()}
+                            </span>
                           </div>
-                          <p className="mt-2 whitespace-pre-wrap text-sm text-ink-3">
-                            {convertText(doc.content)}
+
+                          <h3 className="mt-2 font-display text-lg font-medium text-[#1C1917]">
+                            {inq.subject}
+                          </h3>
+                          {inq.listing_title && (
+                            <p className="mt-0.5 text-xs text-[#57534E]">
+                              Listing:{' '}
+                              <strong className="font-medium text-[#1C1917]">
+                                {inq.listing_title}
+                              </strong>
+                            </p>
+                          )}
+                          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[#3F3F46]">
+                            {inq.message}
                           </p>
-                          <div className="mt-3 flex flex-wrap items-center gap-4 font-mono text-[11px] text-stone">
+                          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#57534E]">
                             <span>
-                              {ui('Created:', 'Imeundwa:', 'Creado:')}{' '}
-                              {new Date(doc.created_at).toLocaleString()}
+                              From:{' '}
+                              <strong className="text-[#1C1917]">
+                                {inq.requester_name || 'Verified Member'}
+                              </strong>
                             </span>
+                            {inq.requester_email && (
+                              <a
+                                href={`mailto:${inq.requester_email}?subject=${encodeURIComponent(`Re: ${inq.subject}`)}`}
+                                className="font-medium text-[#B85D19] hover:underline"
+                              >
+                                {inq.requester_email}
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setInspectingInquiry(inq)}
+                              className="font-semibold text-[#1C1917] underline hover:text-[#B85D19]"
+                            >
+                              Read full message
+                            </button>
                           </div>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(doc.id)}
-                          aria-label="Delete document"
-                          className="rounded-md border border-danger/25 p-2 text-danger transition hover:bg-danger/10"
-                        >
-                          <Trash2 size={15} />
-                        </button>
+                        <div className="flex shrink-0 flex-wrap gap-1.5 sm:flex-col sm:items-end">
+                          {INQUIRY_STATUSES.map((st) => {
+                            const active = inq.status === st
+                            return (
+                              <button
+                                key={st}
+                                type="button"
+                                disabled={busyId === inq.id || active}
+                                onClick={() => void handleInquiryStatusChange(inq.id, st)}
+                                className={`min-h-[32px] rounded-lg border px-2.5 py-1 font-mono text-[10px] font-semibold transition ${
+                                  active
+                                    ? 'border-[#B85D19] bg-[#B85D19] text-[#FAF8F5]'
+                                    : 'border-[#DDD4C4] bg-[#FAF8F5] text-[#1C1917] hover:border-[#B85D19] hover:text-[#B85D19]'
+                                }`}
+                              >
+                                {st}
+                              </button>
+                            )
+                          })}
+                        </div>
                       </div>
                     </article>
                   ))}
                 </div>
               )}
+
+              {/* Sent Inquiries Sub-Section */}
+              {sentInquiries.length > 0 && (
+                <div className="mt-6 border-t border-[#E6DFD3] pt-5">
+                  <div className="flex items-center gap-2">
+                    <Send size={14} className="text-[#B85D19]" />
+                    <h3 className="font-display text-lg font-medium text-[#1C1917]">
+                      Sent Inquiries ({sentInquiries.length})
+                    </h3>
+                  </div>
+                  <div className="mt-3 space-y-2.5">
+                    {sentInquiries.map((inq) => (
+                      <div
+                        key={inq.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E6DFD3] bg-[#F3EFE6]/60 px-4 py-3 text-xs"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-semibold text-[#1C1917]">
+                            {inq.subject}
+                          </p>
+                          <p className="mt-0.5 truncate text-[#57534E]">
+                            {inq.inquiry_type}
+                            {inq.listing_title ? ` · ${inq.listing_title}` : ''}
+                          </p>
+                        </div>
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${inquiryStatusPillClasses(inq.status)}`}
+                        >
+                          {inq.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Guided Opportunities & Services */}
-            <div className="rounded-xl border border-ink/10 bg-paper-2/50 p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Compass size={18} className="text-ochre" />
-                  <h2 className="font-display text-xl font-semibold text-ink">
-                    {ui(
-                      `Your Guided Opportunities & Services (${userOpportunities.length + userServices.length})`,
-                      `Fursa na Huduma Ulizowasilisha (${userOpportunities.length + userServices.length})`,
-                      `Sus Oportunidades y Servicios (${userOpportunities.length + userServices.length})`,
-                    )}
+            {/* Workspace Alerts from Followed Counterparties (`user_notifications`) */}
+            <div className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 sm:p-7 xl:col-span-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] pb-4">
+                <div>
+                  <h2 className="font-display text-2xl font-medium text-[#1C1917]">
+                    Followed Counterparty Alerts
                   </h2>
+                  <p className="mt-1 text-xs text-[#57534E] sm:text-sm">
+                    New Opportunities and Services published by verified profiles with Alerts
+                    On.
+                  </p>
                 </div>
-                <div className="flex items-center gap-3">
-                  <Link
-                    to="/dashboard/opportunities"
-                    className="text-xs font-semibold text-ochre hover:underline"
-                  >
-                    {ui('+ New Opportunity →', '+ Fursa Mpya →', '+ Nueva Oportunidad →')}
-                  </Link>
-                  <Link
-                    to="/dashboard/services"
-                    className="text-xs font-semibold text-ochre hover:underline"
-                  >
-                    {ui('+ New Service →', '+ Huduma Mpya →', '+ Nuevo Servicio →')}
-                  </Link>
-                </div>
+                {unreadNotifications.length > 0 && (
+                  <span className="rounded-full border border-[#B85D19]/40 bg-[#FDF6EE] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#9A470E] tabular-nums">
+                    {unreadNotifications.length} unread
+                  </span>
+                )}
               </div>
 
-              {userOpportunities.length === 0 && userServices.length === 0 ? (
-                <p className="mt-3 text-sm text-stone">
-                  {ui(
-                    'No opportunities or technical services published yet. Launch the ',
-                    'Bado hujachapisha fursa au huduma za kitaalamu. Fungua ',
-                    'Aún no se han publicado oportunidades o servicios. Inicie el ',
-                  )}
-                  <Link to="/dashboard/opportunities" className="text-ochre underline">
-                    {ui('Opportunity Wizard', 'Mfumo wa Fursa', 'Asistente de Oportunidades')}
-                  </Link>{' '}
-                  {ui('or', 'au', 'o')}{' '}
-                  <Link to="/dashboard/services" className="text-ochre underline">
-                    {ui('Service Wizard', 'Mfumo wa Huduma', 'Asistente de Servicios')}
-                  </Link>
-                  .
-                </p>
+              {notifications.length === 0 ? (
+                <div className="mt-5 rounded-xl border border-dashed border-[#DDD4C4] bg-[#F3EFE6]/60 px-5 py-10 text-center">
+                  <Bell size={20} className="mx-auto text-[#B85D19]" />
+                  <p className="mt-2 text-sm font-medium text-[#1C1917]">
+                    No workspace alerts yet
+                  </p>
+                  <p className="mt-1 text-xs text-[#57534E]">
+                    Follow Verified Counterparties with{' '}
+                    <strong className="text-[#1C1917]">Alerts On</strong> to be notified here
+                    whenever they publish new listings.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('followed')}
+                    className="mt-4 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-white px-4 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
+                  >
+                    <span>View Followed Counterparties</span>
+                    <ArrowRight size={13} />
+                  </button>
+                </div>
               ) : (
-                <div className="mt-4 space-y-5">
-                  {userOpportunities.length > 0 && (
-                    <div className="space-y-3">
+                <ul className="mt-5 space-y-2.5">
+                  {notifications.map((notif) => (
+                    <li
+                      key={notif.id}
+                      className={`rounded-xl border p-4 text-xs ${
+                        notif.is_read
+                          ? 'border-[#E6DFD3] bg-[#F3EFE6]/50'
+                          : 'border-[#B85D19]/35 bg-white'
+                      }`}
+                    >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-stone tabular-nums">
-                          Showing {filteredUserOpportunities.length}{' '}
-                          {filteredUserOpportunities.length === 1 ? 'opportunity' : 'opportunities'}
+                        <div className="flex items-center gap-2">
+                          {!notif.is_read && (
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full bg-[#B85D19]"
+                              aria-label="Unread alert"
+                            />
+                          )}
+                          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
+                            New {notif.listing_type}
+                          </span>
+                        </div>
+                        <span className="font-mono text-[10px] text-[#57534E] tabular-nums">
+                          {new Date(notif.created_at).toLocaleDateString()}
                         </span>
-                        {oppActiveChips.length > 0 && (
+                      </div>
+
+                      <p className="mt-1.5 font-display text-base font-medium text-[#1C1917]">
+                        {notif.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#57534E]">
+                        Published by{' '}
+                        <strong className="font-medium text-[#1C1917]">
+                          {notif.counterparty_name || 'Verified Counterparty'}
+                        </strong>
+                      </p>
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFEAE0] pt-2.5">
+                        <Link
+                          to={
+                            notif.listing_type === 'service'
+                              ? '/services'
+                              : '/opportunities'
+                          }
+                          search={
+                            notif.listing_type === 'opportunity'
+                              ? { q: notif.title }
+                              : undefined
+                          }
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#B85D19] hover:underline"
+                        >
+                          <span>View Listing</span>
+                          <ArrowRight size={12} />
+                        </Link>
+                        {!notif.is_read && (
                           <button
                             type="button"
-                            onClick={() => setOppFilters(DEFAULT_OPPORTUNITIES_FILTER)}
-                            className="font-mono text-[10.5px] font-semibold text-ochre hover:underline"
+                            disabled={busyId === notif.id}
+                            onClick={() => void handleMarkNotificationRead(notif.id)}
+                            className="rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-2.5 py-1 text-[11px] font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] disabled:opacity-50"
                           >
-                            Clear all
+                            Mark as read
                           </button>
                         )}
                       </div>
-
-                      {/* Custom Scoped Opportunities Filter Bar */}
-                      <div className="rounded-xl border border-ink/12 bg-paper p-3 space-y-2.5">
-                        <div className="grid grid-cols-1 gap-2 md:grid-cols-12">
-                          <div className="relative md:col-span-5">
-                            <Search
-                              size={14}
-                              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone"
-                            />
-                            <input
-                              id="dashboard-opp-search"
-                              type="text"
-                              aria-label="Search your submitted opportunities"
-                              value={oppFilters.q}
-                              onChange={(e) =>
-                                setOppFilters((prev) => ({ ...prev, q: e.target.value }))
-                              }
-                              placeholder="Search title, issuer, PML/PL ref, district, or scope..."
-                              className="min-h-[42px] w-full rounded-lg border border-ink/15 bg-white pl-8 pr-8 text-base text-ink placeholder-stone/70 focus:border-ochre focus:outline-none md:text-sm"
-                            />
-                            {oppFilters.q && (
-                              <button
-                                type="button"
-                                aria-label="Clear opportunity search"
-                                onClick={() => setOppFilters((prev) => ({ ...prev, q: '' }))}
-                                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-stone hover:text-ink"
-                              >
-                                <X size={13} />
-                              </button>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-2 md:col-span-7 md:grid md:grid-cols-3">
-                            <div className="min-w-0 flex-1">
-                              <label htmlFor="dashboard-opp-category" className="sr-only">
-                                Opportunity Category
-                              </label>
-                              <select
-                                id="dashboard-opp-category"
-                                value={oppFilters.category}
-                                onChange={(e) =>
-                                  setOppFilters((prev) => ({
-                                    ...prev,
-                                    category: e.target.value as OpportunityCategorySelection,
-                                  }))
-                                }
-                                className="min-h-[42px] w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-base text-ink focus:border-ochre focus:outline-none md:text-sm"
-                              >
-                                <option value="ALL">All Categories</option>
-                                {OPPORTUNITY_FILTER_CATEGORIES.map((cat) => (
-                                  <option key={cat} value={cat}>
-                                    {cat}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-
-                            <button
-                              type="button"
-                              aria-expanded={oppMobileFiltersOpen}
-                              aria-controls="dashboard-opp-mobile-filters"
-                              onClick={() => setOppMobileFiltersOpen((v) => !v)}
-                              className={`inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition md:hidden ${
-                                oppMobileFiltersOpen || oppSecondaryCount > 0
-                                  ? 'border-ink bg-ink text-paper'
-                                  : 'border-ink/15 bg-white text-ink'
-                              }`}
-                            >
-                              <SlidersHorizontal size={13} />
-                              <span>
-                                Filters{oppSecondaryCount > 0 ? ` (${oppSecondaryCount})` : ''}
-                              </span>
-                            </button>
-
-                            <div className="hidden md:block">
-                              <label htmlFor="dashboard-opp-commodity" className="sr-only">
-                                Primary Commodity
-                              </label>
-                              <select
-                                id="dashboard-opp-commodity"
-                                value={oppFilters.commodity}
-                                onChange={(e) =>
-                                  setOppFilters((prev) => ({
-                                    ...prev,
-                                    commodity: e.target.value as OpportunityCommoditySelection,
-                                  }))
-                                }
-                                className="min-h-[42px] w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-sm text-ink focus:border-ochre focus:outline-none"
-                              >
-                                <option value="ALL">All Commodities</option>
-                                {OPPORTUNITY_COMMODITIES.map((c) => (
-                                  <option key={c} value={c}>
-                                    {c}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-
-                            <div className="hidden md:block">
-                              <label htmlFor="dashboard-opp-region" className="sr-only">
-                                Region (Mkoa)
-                              </label>
-                              <select
-                                id="dashboard-opp-region"
-                                value={oppFilters.region}
-                                onChange={(e) =>
-                                  setOppFilters((prev) => ({ ...prev, region: e.target.value }))
-                                }
-                                className="min-h-[42px] w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-sm text-ink focus:border-ochre focus:outline-none"
-                              >
-                                <option value="ALL">All Regions</option>
-                                {OPPORTUNITY_REGIONS.map((reg) => (
-                                  <option key={reg} value={reg}>
-                                    {reg}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Desktop Row 2: Tenement Type, Deal Structure, Status, Sort */}
-                        <div className="hidden grid-cols-4 gap-2 md:grid">
-                          <select
-                            aria-label="Mineral Right or Tenement Type"
-                            value={oppFilters.tenementType}
-                            onChange={(e) =>
-                              setOppFilters((prev) => ({
-                                ...prev,
-                                tenementType: e.target.value as OpportunityTenementSelection,
-                              }))
-                            }
-                            className="min-h-[38px] w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1 text-xs text-ink focus:border-ochre focus:outline-none"
-                          >
-                            <option value="ALL">All Right Types</option>
-                            {OPPORTUNITY_TENEMENT_TYPES.map((rt) => (
-                              <option key={rt} value={rt}>
-                                {rt}
-                              </option>
-                            ))}
-                          </select>
-
-                          <select
-                            aria-label="Deal Structure"
-                            value={oppFilters.dealStructure}
-                            onChange={(e) =>
-                              setOppFilters((prev) => ({
-                                ...prev,
-                                dealStructure: e.target.value as OpportunityDealStructureSelection,
-                              }))
-                            }
-                            className="min-h-[38px] w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1 text-xs text-ink focus:border-ochre focus:outline-none"
-                          >
-                            <option value="ALL">All Structures</option>
-                            {OPPORTUNITY_DEAL_STRUCTURES.map((ds) => (
-                              <option key={ds} value={ds}>
-                                {ds}
-                              </option>
-                            ))}
-                          </select>
-
-                          <select
-                            aria-label="Timeline Status"
-                            value={oppFilters.status}
-                            onChange={(e) =>
-                              setOppFilters((prev) => ({
-                                ...prev,
-                                status: e.target.value as OpportunityStatusSelection,
-                              }))
-                            }
-                            className="min-h-[38px] w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1 text-xs text-ink focus:border-ochre focus:outline-none"
-                          >
-                            {OPPORTUNITY_STATUS_OPTIONS.map((st) => (
-                              <option key={st.value} value={st.value}>
-                                {st.label}
-                              </option>
-                            ))}
-                          </select>
-
-                          <select
-                            aria-label="Sort Opportunities"
-                            value={oppFilters.sort}
-                            onChange={(e) =>
-                              setOppFilters((prev) => ({
-                                ...prev,
-                                sort: e.target.value as OpportunitySortSelection,
-                              }))
-                            }
-                            className="min-h-[38px] w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1 text-xs text-ink focus:border-ochre focus:outline-none"
-                          >
-                            {OPPORTUNITY_SORT_OPTIONS.map((s) => (
-                              <option key={s.value} value={s.value}>
-                                Sort: {s.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        {/* Mobile Collapsible Panel */}
-                        {oppMobileFiltersOpen && (
-                          <div
-                            id="dashboard-opp-mobile-filters"
-                            className="grid grid-cols-1 gap-2 border-t border-ink/10 pt-2.5 md:hidden"
-                          >
-                            <select
-                              aria-label="Primary Commodity"
-                              value={oppFilters.commodity}
-                              onChange={(e) =>
-                                setOppFilters((prev) => ({
-                                  ...prev,
-                                  commodity: e.target.value as OpportunityCommoditySelection,
-                                }))
-                              }
-                              className="min-h-[42px] w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-base text-ink"
-                            >
-                              <option value="ALL">All Commodities</option>
-                              {OPPORTUNITY_COMMODITIES.map((c) => (
-                                <option key={c} value={c}>
-                                  {c}
-                                </option>
-                              ))}
-                            </select>
-
-                            <select
-                              aria-label="Region (Mkoa)"
-                              value={oppFilters.region}
-                              onChange={(e) =>
-                                setOppFilters((prev) => ({ ...prev, region: e.target.value }))
-                              }
-                              className="min-h-[42px] w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-base text-ink"
-                            >
-                              <option value="ALL">All Regions</option>
-                              {OPPORTUNITY_REGIONS.map((reg) => (
-                                <option key={reg} value={reg}>
-                                  {reg}
-                                </option>
-                              ))}
-                            </select>
-
-                            <select
-                              aria-label="Mineral Right or Tenement Type"
-                              value={oppFilters.tenementType}
-                              onChange={(e) =>
-                                setOppFilters((prev) => ({
-                                  ...prev,
-                                  tenementType: e.target.value as OpportunityTenementSelection,
-                                }))
-                              }
-                              className="min-h-[42px] w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-base text-ink"
-                            >
-                              <option value="ALL">All Right Types</option>
-                              {OPPORTUNITY_TENEMENT_TYPES.map((rt) => (
-                                <option key={rt} value={rt}>
-                                  {rt}
-                                </option>
-                              ))}
-                            </select>
-
-                            <select
-                              aria-label="Deal Structure"
-                              value={oppFilters.dealStructure}
-                              onChange={(e) =>
-                                setOppFilters((prev) => ({
-                                  ...prev,
-                                  dealStructure: e.target
-                                    .value as OpportunityDealStructureSelection,
-                                }))
-                              }
-                              className="min-h-[42px] w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-base text-ink"
-                            >
-                              <option value="ALL">All Structures</option>
-                              {OPPORTUNITY_DEAL_STRUCTURES.map((ds) => (
-                                <option key={ds} value={ds}>
-                                  {ds}
-                                </option>
-                              ))}
-                            </select>
-
-                            <div className="grid grid-cols-2 gap-2">
-                              <select
-                                aria-label="Timeline Status"
-                                value={oppFilters.status}
-                                onChange={(e) =>
-                                  setOppFilters((prev) => ({
-                                    ...prev,
-                                    status: e.target.value as OpportunityStatusSelection,
-                                  }))
-                                }
-                                className="min-h-[42px] w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-base text-ink"
-                              >
-                                {OPPORTUNITY_STATUS_OPTIONS.map((st) => (
-                                  <option key={st.value} value={st.value}>
-                                    {st.label}
-                                  </option>
-                                ))}
-                              </select>
-
-                              <select
-                                aria-label="Sort Opportunities"
-                                value={oppFilters.sort}
-                                onChange={(e) =>
-                                  setOppFilters((prev) => ({
-                                    ...prev,
-                                    sort: e.target.value as OpportunitySortSelection,
-                                  }))
-                                }
-                                className="min-h-[42px] w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-base text-ink"
-                              >
-                                {OPPORTUNITY_SORT_OPTIONS.map((s) => (
-                                  <option key={s.value} value={s.value}>
-                                    {s.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          </div>
-                        )}
-
-                        {oppActiveChips.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1.5 border-t border-ink/10 pt-2">
-                            {oppActiveChips.map((chip) => (
-                              <button
-                                key={chip.key}
-                                type="button"
-                                onClick={chip.clear}
-                                className="inline-flex items-center gap-1 rounded-full border border-ochre/35 bg-ochre/10 px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-ink hover:border-ochre"
-                              >
-                                <span>{chip.label}</span>
-                                <X size={11} className="text-ochre" />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      {filteredUserOpportunities.length === 0 ? (
-                        <p className="rounded-lg border border-dashed border-ink/15 bg-paper px-4 py-5 text-center text-xs text-stone">
-                          No submitted opportunities match the current filters.
-                        </p>
-                      ) : (
-                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                          {filteredUserOpportunities.map((opp) => {
-                            const details =
-                              opp.structured_details && typeof opp.structured_details === 'object'
-                                ? (opp.structured_details as Record<string, unknown>)
-                                : null
-                            const coverUrl = resolveOpportunityCoverUrl({
-                              coverUrl:
-                                typeof details?.coverImageUrl === 'string'
-                                  ? details.coverImageUrl
-                                  : null,
-                              commodity:
-                                typeof details?.commodity === 'string'
-                                  ? details.commodity
-                                  : opp.category,
-                              title: opp.title,
-                            })
-                            return (
-                              <EditorialOpportunityCard
-                                key={opp.id}
-                                imageSrc={coverUrl}
-                                title={convertText(opp.title)}
-                                issuer={opp.organization}
-                                onClick={() => setSelectedOpportunityDetail(opp)}
-                              />
-                            )
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {userServices.length > 0 && (
-                    <div className="space-y-3 border-t border-ink/10 pt-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-stone tabular-nums">
-                          {ui(
-                            `Submitted Services (${filteredUserServices.length} of ${userServices.length})`,
-                            `Huduma Ulizowasilisha (${filteredUserServices.length} kati ya ${userServices.length})`,
-                            `Servicios Enviados (${filteredUserServices.length} de ${userServices.length})`,
-                          )}
-                        </span>
-                        {(serviceCategoryFilter !== 'ALL' || serviceSearchQuery.trim()) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setServiceCategoryFilter('ALL')
-                              setServiceSearchQuery('')
-                            }}
-                            className="font-mono text-[10.5px] font-semibold text-ochre hover:underline"
-                          >
-                            Clear filter
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                        <div className="relative sm:col-span-7">
-                          <Search
-                            size={14}
-                            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone"
-                          />
-                          <input
-                            id="dashboard-services-search"
-                            type="text"
-                            aria-label="Search your submitted services"
-                            value={serviceSearchQuery}
-                            onChange={(e) => setServiceSearchQuery(e.target.value)}
-                            placeholder="Search service title, discipline, certification, or region..."
-                            className="min-h-[40px] w-full rounded-lg border border-ink/15 bg-paper pl-8 pr-8 text-base text-ink placeholder-stone/70 focus:border-ochre focus:bg-white focus:outline-none sm:text-sm"
-                          />
-                          {serviceSearchQuery && (
-                            <button
-                              type="button"
-                              aria-label="Clear service search"
-                              onClick={() => setServiceSearchQuery('')}
-                              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-stone hover:text-ink"
-                            >
-                              <X size={13} />
-                            </button>
-                          )}
-                        </div>
-                        <div className="sm:col-span-5">
-                          <label htmlFor="dashboard-services-category" className="sr-only">
-                            Filter your services by category
-                          </label>
-                          <select
-                            id="dashboard-services-category"
-                            value={serviceCategoryFilter}
-                            onChange={(e) =>
-                              setServiceCategoryFilter(e.target.value as ServiceCategorySelection)
-                            }
-                            className="min-h-[40px] w-full rounded-lg border border-ink/15 bg-paper px-3 py-1.5 text-base text-ink focus:border-ochre focus:bg-white focus:outline-none sm:text-sm"
-                          >
-                            <option value="ALL">All Services</option>
-                            {SERVICE_FILTER_CATEGORIES.map((cat) => (
-                              <option key={cat} value={cat}>
-                                {cat}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      {filteredUserServices.length === 0 ? (
-                        <p className="rounded-lg border border-dashed border-ink/15 bg-paper px-4 py-5 text-center text-xs text-stone">
-                          No submitted services match the selected category or search query.
-                        </p>
-                      ) : (
-                        filteredUserServices.map((srv) => (
-                          <div
-                            key={srv.id}
-                            className="rounded-lg border border-ink/10 bg-paper p-4"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-mono text-[10px] uppercase tracking-wider text-ochre">
-                                SERVICE · {formatServiceCategory(srv)} · {srv.regional_coverage} ({srv.reference_code})
-                              </span>
-                              <span className="rounded bg-gold/20 px-2 py-0.5 font-mono text-[10px] uppercase text-ink">
-                                {srv.status}
-                              </span>
-                            </div>
-                            <h3 className="mt-1 font-display text-base font-semibold text-ink">
-                              {convertText(srv.service_name)}
-                            </h3>
-                            <p className="mt-1 text-xs text-stone">
-                              {srv.provider_organization} · {ui('Rate', 'Gharama', 'Tarifa')} ({currency}):{' '}
-                              {convertText(srv.rate_or_pricing_model)} (
-                              <strong className="font-mono text-ochre tabular-nums">
-                                <PriceDisplay amountInUSD={srv.estimated_rate_usd} />
-                              </strong>
-                              )
-                            </p>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Grounded Listed Projects */}
-            <div className="rounded-xl border border-ink/10 bg-paper-2/50 p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Pickaxe size={18} className="text-ochre" />
-                  <h2 className="font-display text-xl font-semibold text-ink">
-                    {ui(
-                      `Your Submitted Projects (${listedProjects.length})`,
-                      `Miradi Yako Iliyowasilishwa (${listedProjects.length})`,
-                      `Sus Proyectos Enviados (${listedProjects.length})`,
-                    )}
-                  </h2>
-                </div>
-                <Link
-                  to="/list-a-project"
-                  className="text-xs font-semibold text-ochre hover:underline"
-                >
-                  {ui('+ List Another Project →', '+ Sajili Mradi Mwingine →', '+ Publicar Otro Proyecto →')}
-                </Link>
-              </div>
-
-              {listedProjects.length === 0 ? (
-                <p className="mt-3 text-sm text-stone">
-                  {ui(
-                    "You haven't submitted any projects yet. Use the ",
-                    'Bado hujawasilisha mradi wowote. Tumia ukurasa wa ',
-                    'Aún no ha enviado proyectos. Utilice el flujo de ',
-                  )}
-                  <Link to="/list-a-project" className="text-ochre underline">
-                    {ui('List a Project', 'Sajili Mradi', 'Publicar un Proyecto')}
-                  </Link>
-                  .
-                </p>
-              ) : (
-                <div className="mt-4 space-y-3">
-                  {listedProjects.map((proj) => (
-                    <div
-                      key={proj.id}
-                      className="rounded-lg border border-ink/10 bg-paper p-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-ochre">
-                          {proj.mineral} · {proj.region} · {proj.licence_type} ({proj.licence_reference})
-                        </span>
-                        <span className="rounded bg-moss-light px-2 py-0.5 font-mono text-[10px] text-moss">
-                          {proj.status}
-                        </span>
-                      </div>
-                      <h3 className="mt-1 font-display text-lg font-semibold text-ink">
-                        {convertText(proj.title)}
-                      </h3>
-                      <p className="mt-1 text-xs text-stone">{convertText(proj.summary)}</p>
-                      <p className="mt-2 font-mono text-xs font-semibold text-ink">
-                        {ui('Seeking Investment', 'Uwekezaji Unaohitajika', 'Inversión Solicitada')} ({currency}):{' '}
-                        <span className="text-ochre">
-                          <PriceDisplay amountInUSD={proj.investment_usd} />
-                        </span>
-                      </p>
-                    </div>
+                    </li>
                   ))}
-                </div>
-              )}
-            </div>
-
-            {/* Grounded Quote Requests */}
-            <div className="rounded-xl border border-ink/10 bg-paper-2/50 p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Briefcase size={18} className="text-ochre" />
-                  <h2 className="font-display text-xl font-semibold text-ink">
-                    {ui(
-                      `Your Service Quote Requests (${quoteRequests.length})`,
-                      `Maombi Yako ya Bei za Huduma (${quoteRequests.length})`,
-                      `Sus Solicitudes de Cotización (${quoteRequests.length})`,
-                    )}
-                  </h2>
-                </div>
-                <Link
-                  to="/services"
-                  className="text-xs font-semibold text-ochre hover:underline"
-                >
-                  {ui('Request Another Quote →', 'Omba Bei Nyingine →', 'Solicitar Otra Cotización →')}
-                </Link>
-              </div>
-
-              {quoteRequests.length === 0 ? (
-                <p className="mt-3 text-sm text-stone">
-                  {ui(
-                    'No service quotes requested yet. Visit the ',
-                    'Bado hujaomba bei ya huduma. Tembelea ',
-                    'Aún no ha solicitado cotizaciones. Visite el ',
-                  )}
-                  <Link to="/services" className="text-ochre underline">
-                    {ui('Mining Services Marketplace', 'Soko la Huduma za Madini', 'Mercado de Servicios Mineros')}
-                  </Link>{' '}
-                  ({currency}).
-                </p>
-              ) : (
-                <div className="mt-4 space-y-3">
-                  {quoteRequests.map((q) => (
-                    <div
-                      key={q.id}
-                      className="rounded-lg border border-ink/10 bg-paper p-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-ochre">
-                          {ui('Provider:', 'Mtoa Huduma:', 'Proveedor:')} {q.provider_name}
-                        </span>
-                        <span className="rounded bg-gold/20 px-2 py-0.5 font-mono text-[10px] text-ink">
-                          {q.status}
-                        </span>
-                      </div>
-                      <h3 className="mt-1 font-display text-base font-semibold text-ink">
-                        {convertText(q.service_requested)}
-                      </h3>
-                      <p className="mt-1 text-xs text-stone">{convertText(q.scope_notes)}</p>
-                      <p className="mt-2 font-mono text-xs font-semibold text-ink">
-                        {ui('Estimated Budget', 'Makadirio ya Bajeti', 'Presupuesto Estimado')} ({currency}):{' '}
-                        <span className="text-ochre">
-                          <PriceDisplay amountInUSD={q.estimated_budget_usd} />
-                        </span>
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Bookmarked Mining Opportunities */}
-            <div className="rounded-xl border border-ink/10 bg-paper-2/50 p-6">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-xl font-semibold text-ink">
-                  {ui(
-                    `Saved Mining Opportunities (${savedProjects.length})`,
-                    `Fursa za Madini Ulizohifadhi (${savedProjects.length})`,
-                    `Oportunidades Mineras Guardadas (${savedProjects.length})`,
-                  )}
-                </h2>
-                <Link
-                  to="/opportunities"
-                  className="text-xs font-semibold text-ochre hover:underline"
-                >
-                  {ui('Browse All Streams →', 'Tazama Fursa Zote →', 'Explorar Oportunidades →')}
-                </Link>
-              </div>
-
-              {savedProjects.length === 0 ? (
-                <p className="mt-3 text-sm text-stone">
-                  {ui(
-                    "You haven't bookmarked any mining licenses or tenders yet. Visit the ",
-                    'Bado hujahifadhi leseni au zabuni yoyote. Tembelea ',
-                    'Aún no ha guardado licencias o licitaciones. Visite el ',
-                  )}
-                  <Link to="/opportunities" className="text-ochre underline">
-                    {ui('Opportunities Hub', 'Kituo cha Fursa', 'Centro de Oportunidades')}
-                  </Link>
-                  .
-                </p>
-              ) : (
-                <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                  {savedProjects.map((proj) => (
-                    <ProjectCard key={proj.id} project={proj} />
-                  ))}
-                </div>
+                </ul>
               )}
             </div>
           </section>
-        </div>
-      </div>
+        )}
 
-      {/* Submitted Opportunity Detail Modal */}
-      {selectedOpportunityDetail && (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="dashboard-opp-detail-title"
-        >
-          <div
-            className="absolute inset-0 bg-ink/60 backdrop-blur-xs"
-            onClick={() => setSelectedOpportunityDetail(null)}
-          />
-          <div className="relative z-10 max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E5DFD5] bg-[#FAF8F5] shadow-2xl">
-            <div className="aspect-[16/9] w-full overflow-hidden bg-[#EAE4DA]">
-              <img
-                src={resolveOpportunityCoverUrl({
-                  coverUrl:
-                    selectedOpportunityDetail.structured_details &&
-                    typeof selectedOpportunityDetail.structured_details === 'object' &&
-                    typeof (selectedOpportunityDetail.structured_details as Record<string, unknown>)
-                      .coverImageUrl === 'string'
-                      ? String(
-                          (
-                            selectedOpportunityDetail.structured_details as Record<
-                              string,
-                              unknown
-                            >
-                          ).coverImageUrl,
-                        )
-                      : null,
-                  commodity:
-                    selectedOpportunityDetail.structured_details &&
-                    typeof selectedOpportunityDetail.structured_details === 'object' &&
-                    typeof (selectedOpportunityDetail.structured_details as Record<string, unknown>)
-                      .commodity === 'string'
-                      ? String(
-                          (
-                            selectedOpportunityDetail.structured_details as Record<
-                              string,
-                              unknown
-                            >
-                          ).commodity,
-                        )
-                      : selectedOpportunityDetail.category,
-                  title: selectedOpportunityDetail.title,
-                })}
-                alt={selectedOpportunityDetail.title}
-                className="h-full w-full object-cover"
-              />
-            </div>
-
-            <div className="p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded bg-ink px-2 py-0.5 font-mono text-[10px] font-semibold text-gold">
-                      {selectedOpportunityDetail.reference_code}
-                    </span>
-                    <VerifiedCounterpartyBadge size="sm" />
-                    <span className="rounded bg-ochre/15 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-ochre">
-                      {formatOpportunityCategory(selectedOpportunityDetail)}
-                    </span>
-                    <span className="rounded bg-gold/20 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-ink">
-                      {selectedOpportunityDetail.status}
-                    </span>
-                  </div>
-                  <h3
-                    id="dashboard-opp-detail-title"
-                    className="mt-3 text-xl font-bold leading-snug text-[#18181B]"
-                  >
-                    {convertText(selectedOpportunityDetail.title)}
-                  </h3>
-                  <p className="mt-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#6B665E]">
-                    {selectedOpportunityDetail.organization}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedOpportunityDetail(null)}
-                  aria-label="Close opportunity details"
-                  className="rounded-lg border border-ink/15 bg-white p-2 text-stone transition hover:border-ink/35 hover:text-ink"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-
-              <dl className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-[#EAE4DA] bg-white/75 p-4 text-xs sm:grid-cols-3">
-                <div>
-                  <dt className="font-mono text-[10px] uppercase tracking-wider text-stone">
-                    Location
-                  </dt>
-                  <dd className="mt-0.5 font-semibold text-ink">
-                    {selectedOpportunityDetail.location}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-mono text-[10px] uppercase tracking-wider text-stone">
-                    {ui('Deadline', 'Mwisho', 'Fecha límite')}
-                  </dt>
-                  <dd className="mt-0.5 font-semibold text-ink tabular-nums">
-                    {selectedOpportunityDetail.deadline}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-mono text-[10px] uppercase tracking-wider text-stone">
-                    {ui('Indicative Value', 'Thamani', 'Valor')} ({currency})
-                  </dt>
-                  <dd className="mt-0.5 font-mono font-semibold text-[#B85D19] tabular-nums">
-                    {selectedOpportunityDetail.compensation_usd > 0 ? (
-                      <PriceDisplay amountInUSD={selectedOpportunityDetail.compensation_usd} />
-                    ) : (
-                      ui('Per Tender Schedule', 'Kulingana na Zabuni', 'Según Licitación')
-                    )}
-                  </dd>
-                </div>
-              </dl>
-
-              <div className="mt-5">
-                <h4 className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-stone">
-                  Scope &amp; Technical Summary
-                </h4>
-                <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink-3">
-                  {convertText(selectedOpportunityDetail.description)}
+        {/* TAB 3 — FOLLOWED COUNTERPARTIES */}
+        {activeTab === 'followed' && (
+          <section className="mt-6 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 sm:p-7">
+            <div className="flex flex-col justify-between gap-3 border-b border-[#E6DFD3] pb-5 sm:flex-row sm:items-end">
+              <div>
+                <h2 className="font-display text-2xl font-medium text-[#1C1917] sm:text-3xl">
+                  Followed Counterparties
+                </h2>
+                <p className="mt-1 text-sm text-[#57534E]">
+                  Manage Verified Counterparty profiles in your watchlist and control alert
+                  delivery from one place.
                 </p>
               </div>
-
-              {selectedOpportunityDetail.requirements?.length > 0 && (
-                <div className="mt-5">
-                  <h4 className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-stone">
-                    Counterparty Requirements
-                  </h4>
-                  <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs text-ink-3">
-                    {selectedOpportunityDetail.requirements.map((req, idx) => (
-                      <li key={idx}>{req}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-[#EAE4DA] pt-4">
+              <div className="flex flex-wrap gap-2">
                 <Link
-                  to="/dashboard/opportunities"
-                  onClick={() => setSelectedOpportunityDetail(null)}
-                  className="btn-ghost !py-2 text-xs"
+                  to="/opportunities"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
                 >
-                  Manage in Opportunities Wizard →
+                  <span>Explore Opportunities</span>
+                  <ArrowRight size={12} />
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => setSelectedOpportunityDetail(null)}
-                  className="btn-primary !py-2 text-xs"
+                <Link
+                  to="/services"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
                 >
-                  Close
-                </button>
+                  <span>Explore Services</span>
+                  <ArrowRight size={12} />
+                </Link>
               </div>
+            </div>
+
+            {verificationGate.subscription_tier === 'explorer' && (
+              <div className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] p-4 sm:flex-row sm:items-center">
+                <div className="flex items-start gap-2.5">
+                  <Lock size={15} className="mt-0.5 shrink-0 text-[#B85D19]" />
+                  <p className="text-xs leading-relaxed text-[#3F3F46] sm:text-sm">
+                    <strong className="text-[#1C1917]">Explorer</strong> includes 1 followed
+                    counterparty preview without instant alerts. Upgrade to{' '}
+                    <strong className="text-[#1C1917]">Operator Pro</strong> or{' '}
+                    <strong className="text-[#1C1917]">Institutional / JV Desk</strong> for
+                    unlimited follows and active workspace alerts.
+                  </p>
+                </div>
+                <Link
+                  to="/pricing"
+                  search={{ plan: 'pro', checkout: '1' } as unknown as undefined}
+                  className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
+                >
+                  <span>Upgrade Plan</span>
+                  <ArrowRight size={13} />
+                </Link>
+              </div>
+            )}
+
+            {follows.length === 0 ? (
+              <div className="mt-6 rounded-2xl border border-dashed border-[#DDD4C4] bg-[#F3EFE6]/60 px-6 py-12 text-center">
+                <h3 className="font-display text-2xl font-light text-[#1C1917]">
+                  No followed counterparties yet
+                </h3>
+                <p className="mx-auto mt-2 max-w-md text-sm text-[#57534E]">
+                  Click <strong className="text-[#1C1917]">Follow · Alerts On</strong> on any
+                  Opportunity card, Service card, Map inspector, or Listing Detail Modal to
+                  track new verified listings here.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {follows.map((follow) => (
+                  <article
+                    key={follow.id}
+                    className="flex flex-col justify-between rounded-xl border border-[#E6DFD3] bg-white p-5"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <VerifiedCounterpartyBadge size="xs" />
+                        <CounterpartyAlertButton
+                          counterpartyId={follow.counterparty_id}
+                          counterpartyName={follow.counterparty_name}
+                          counterpartyRole={follow.counterparty_role}
+                          counterpartyKind={follow.counterparty_kind}
+                          size="xs"
+                        />
+                      </div>
+
+                      <h3 className="mt-3 font-display text-xl font-medium text-[#1C1917]">
+                        {follow.counterparty_name}
+                      </h3>
+                      <p className="mt-0.5 font-sans text-xs text-[#57534E]">
+                        {follow.counterparty_role ||
+                          formatCounterpartyKindLabel(follow.counterparty_kind)}
+                      </p>
+                      <p className="mt-2.5 font-sans text-[11px] text-[#57534E] tabular-nums">
+                        Followed {new Date(follow.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* TAB 4 — ACCOUNT & PLAN */}
+        {activeTab === 'account' && (
+          <section className="mt-6 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 sm:p-8">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#E6DFD3] pb-4">
+              <AccountVerificationStatusPill
+                status={verificationGate.verification_status}
+              />
+              <p className="font-sans text-sm font-semibold text-[#1C1917]">
+                {tierLabel}
+              </p>
+            </div>
+
+            <div className="mt-5 flex flex-col justify-between gap-6 lg:flex-row lg:items-start">
+              <div className="max-w-2xl space-y-4">
+                <div>
+                  <h2 className="font-display text-2xl font-medium text-[#1C1917] sm:text-3xl">
+                    {verificationGate.verification_status === 'verified'
+                      ? 'Account verified for direct publishing'
+                      : verificationGate.verification_status === 'pending_review'
+                        ? 'One-time verification under review'
+                        : verificationGate.verification_status === 'rejected'
+                          ? 'Verification clarification needed'
+                          : 'Account standing & subscription'}
+                  </h2>
+                  <p className="mt-2 font-sans text-sm leading-relaxed text-[#3F3F46] lg:text-[15px]">
+                    {verificationGate.verification_status === 'verified'
+                      ? 'Your one-time credibility review is complete. You can publish mining opportunities and services directly with no per-listing approval queue.'
+                      : verificationGate.verification_status === 'pending_review'
+                        ? 'Your one-time credibility submission is currently being reviewed by the compliance desk. Once approved, your opportunities and services publish immediately.'
+                        : verificationGate.verification_status === 'rejected'
+                          ? 'Our compliance desk requested clarification on your verification details. Review the note below and update your submission.'
+                          : verificationGate.subscription_tier === 'explorer'
+                            ? 'Explorer accounts can explore benchmarks, the regional GIS map, and public listings. Upgrade to Operator Pro or Institutional / JV Desk to verify once and publish directly.'
+                            : 'Your paid subscription is active. Complete one-time credibility verification once to unlock direct publishing across Opportunities and Technical Services.'}
+                  </p>
+                </div>
+
+                {verificationClarificationNote && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-[#E5B4B4] bg-[#FEE2E2] p-3.5 text-xs text-[#7F1D1D]"
+                  >
+                    <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                    <div>
+                      <span className="font-semibold">Administrator Clarification Note: </span>
+                      <span>{verificationClarificationNote}</span>
+                    </div>
+                  </div>
+                )}
+
+                <dl className="grid grid-cols-1 gap-4 border-t border-[#E6DFD3] pt-4 text-sm sm:grid-cols-3">
+                  <div>
+                    <dt className="text-xs font-medium text-[#57534E]">Account Holder</dt>
+                    <dd className="mt-0.5 font-sans font-semibold text-[#1C1917]">
+                      {profile?.full_name || session.user.fullName}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium text-[#57534E]">Email</dt>
+                    <dd className="mt-0.5 truncate font-sans font-medium text-[#1C1917]">
+                      {session.user.email}
+                    </dd>
+                  </div>
+                  {profile?.company_name && (
+                    <div>
+                      <dt className="text-xs font-medium text-[#57534E]">Organization</dt>
+                      <dd className="mt-0.5 truncate font-sans font-semibold text-[#1C1917]">
+                        {profile.company_name}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              </div>
+
+              <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row lg:flex-col">
+                <Link
+                  to="/pricing"
+                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12]"
+                >
+                  <span>Manage / Renew Plan</span>
+                  <ArrowRight size={15} />
+                </Link>
+                {verificationGate.verification_status !== 'verified' && (
+                  <Link
+                    to="/verification"
+                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#1C1917] bg-white px-5 py-2.5 text-sm font-semibold text-[#1C1917] transition hover:bg-[#1C1917] hover:text-[#FAF8F5]"
+                  >
+                    <span>
+                      {verificationGate.verification_status === 'pending_review'
+                        ? 'View Verification Status'
+                        : 'Complete Verification'}
+                    </span>
+                  </Link>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* Edit Listing Modal (Isolated from background FX ticks) */}
+      {editingListing && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Edit ${editingListing.title}`}
+          className="fixed inset-0 z-[75] flex items-end justify-center p-0 sm:items-center sm:p-4"
+        >
+          <div
+            className="absolute inset-0 bg-[#1C1917]/60 backdrop-blur-xs"
+            onClick={() => setEditingListing(null)}
+          />
+          <form
+            onSubmit={handleSaveEdit}
+            className="relative z-10 w-full max-w-xl rounded-t-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 text-[#1C1917] shadow-2xl sm:rounded-2xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#E6DFD3] pb-4">
+              <div>
+                <p className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#B85D19]">
+                  Edit {editingListing.type === 'opportunity' ? 'Opportunity' : 'Service'} ·{' '}
+                  {editingListing.referenceCode}
+                </p>
+                <h3 className="mt-1 font-display text-2xl font-medium text-[#1C1917]">
+                  Update Listing Details
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingListing(null)}
+                aria-label="Close edit dialog"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#DDD4C4] bg-white text-[#57534E] hover:border-[#1C1917] hover:text-[#1C1917]"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {editError && (
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-2 rounded-xl border border-[#E5B4B4] bg-[#FEE2E2] p-3 text-xs text-[#7F1D1D]"
+              >
+                <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                <span>{editError}</span>
+              </div>
+            )}
+
+            <div className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="edit-listing-title"
+                  className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]"
+                >
+                  Listing Title *
+                </label>
+                <input
+                  id="edit-listing-title"
+                  type="text"
+                  required
+                  maxLength={200}
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-2 text-sm text-[#1C1917] focus:border-[#B85D19] focus:outline-none focus:ring-2 focus:ring-[#B85D19]/20"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="edit-listing-location"
+                  className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]"
+                >
+                  Region / Coverage Location *
+                </label>
+                <input
+                  id="edit-listing-location"
+                  type="text"
+                  required
+                  maxLength={160}
+                  value={editLocation}
+                  onChange={(e) => setEditLocation(e.target.value)}
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-2 text-sm text-[#1C1917] focus:border-[#B85D19] focus:outline-none focus:ring-2 focus:ring-[#B85D19]/20"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="edit-listing-description"
+                  className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]"
+                >
+                  Scope &amp; Technical Summary *
+                </label>
+                <textarea
+                  id="edit-listing-description"
+                  rows={4}
+                  required
+                  maxLength={4000}
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-2.5 text-sm text-[#1C1917] focus:border-[#B85D19] focus:outline-none focus:ring-2 focus:ring-[#B85D19]/20"
+                />
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap justify-end gap-2.5 border-t border-[#E6DFD3] pt-4">
+              <button
+                type="button"
+                onClick={() => setEditingListing(null)}
+                className="min-h-[42px] rounded-xl border border-[#DDD4C4] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] hover:border-[#1C1917]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="min-h-[42px] rounded-xl bg-[#B85D19] px-5 py-2 text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] disabled:opacity-50"
+              >
+                {savingEdit ? 'Saving Changes...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Full Inquiry Inspection Drawer / Modal (Isolated from live FX ticks) */}
+      {inspectingInquiry && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={inspectingInquiry.subject}
+          className="fixed inset-0 z-[75] flex items-end justify-center p-0 sm:items-center sm:p-4"
+        >
+          <div
+            className="absolute inset-0 bg-[#1C1917]/60 backdrop-blur-xs"
+            onClick={() => setInspectingInquiry(null)}
+          />
+          <div className="relative z-10 w-full max-w-xl rounded-t-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 text-[#1C1917] shadow-2xl sm:rounded-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-[#E6DFD3] pb-4">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${inquiryStatusPillClasses(inspectingInquiry.status)}`}
+                  >
+                    {inspectingInquiry.status}
+                  </span>
+                  <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1C1917]">
+                    {inspectingInquiry.inquiry_type}
+                  </span>
+                </div>
+                <h3 className="mt-2 font-display text-2xl font-medium text-[#1C1917]">
+                  {inspectingInquiry.subject}
+                </h3>
+                <p className="mt-0.5 text-xs text-[#57534E]">
+                  From{' '}
+                  <strong className="text-[#1C1917]">
+                    {inspectingInquiry.requester_name || 'Verified Member'}
+                  </strong>
+                  {inspectingInquiry.requester_email
+                    ? ` · ${inspectingInquiry.requester_email}`
+                    : ''}{' '}
+                  · {new Date(inspectingInquiry.created_at).toLocaleString()}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectingInquiry(null)}
+                aria-label="Close inquiry drawer"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#DDD4C4] bg-white text-[#57534E] hover:border-[#1C1917] hover:text-[#1C1917]"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {inspectingInquiry.listing_title && (
+              <p className="mt-4 text-xs text-[#57534E]">
+                Regarding:{' '}
+                <strong className="font-semibold text-[#1C1917]">
+                  {inspectingInquiry.listing_title}
+                </strong>
+              </p>
+            )}
+
+            <div className="mt-3 rounded-xl border border-[#E6DFD3] bg-white p-4">
+              <p className="whitespace-pre-line text-sm leading-relaxed text-[#3F3F46]">
+                {inspectingInquiry.message}
+              </p>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E6DFD3] pt-4">
+              <div className="flex flex-wrap gap-1.5">
+                {INQUIRY_STATUSES.map((st) => {
+                  const active = inspectingInquiry.status === st
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      disabled={busyId === inspectingInquiry.id || active}
+                      onClick={() =>
+                        void handleInquiryStatusChange(inspectingInquiry.id, st)
+                      }
+                      className={`min-h-[36px] rounded-lg border px-3 py-1 font-mono text-[10.5px] font-semibold transition ${
+                        active
+                          ? 'border-[#B85D19] bg-[#B85D19] text-[#FAF8F5]'
+                          : 'border-[#DDD4C4] bg-white text-[#1C1917] hover:border-[#B85D19] hover:text-[#B85D19]'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  )
+                })}
+              </div>
+
+              {inspectingInquiry.requester_email && (
+                <a
+                  href={`mailto:${inspectingInquiry.requester_email}?subject=${encodeURIComponent(`Re: ${inspectingInquiry.subject}`)}`}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
+                >
+                  <span>Reply via Email</span>
+                  <ArrowRight size={13} />
+                </a>
+              )}
             </div>
           </div>
         </div>
