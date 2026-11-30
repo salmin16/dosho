@@ -16,7 +16,6 @@ import {
   PauseCircle,
   PlayCircle,
   Send,
-  ShieldCheck,
   UserCheck,
   UserCircle2,
   Wrench,
@@ -607,15 +606,6 @@ export function DashboardRouteComponent() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {isAdmin && (
-              <Link
-                to="/admin"
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#B85D19]/45 bg-[#FDF6EE] px-4 py-2 text-xs font-semibold text-[#9A470E] transition hover:bg-[#B85D19] hover:text-[#FAF8F5]"
-              >
-                <ShieldCheck size={15} />
-                <span>Admin Console</span>
-              </Link>
-            )}
             <button
               type="button"
               onClick={handleSignOut}
