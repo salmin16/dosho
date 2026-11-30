@@ -1534,6 +1534,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      get_protected_counterparty_contact: {
+        Args: { p_counterparty_id: string }
+        Returns: Json
+      }
       get_public_counterparty_profile: {
         Args: { p_slug: string }
         Returns: Json
