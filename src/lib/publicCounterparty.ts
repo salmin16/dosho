@@ -17,6 +17,13 @@ export interface PublicOperatingArea {
   district?: string | null
 }
 
+export interface ProtectedCounterpartyContact {
+  unlocked: boolean
+  counterpartyName: string | null
+  directEmail: string | null
+  directPhone: string | null
+}
+
 export interface PublicCounterpartyProfile {
   source: 'database' | 'directory'
   counterpartyId: string
@@ -545,6 +552,53 @@ export async function resolveVerifiedCounterpartySlugs(
   }
 
   return result
+}
+
+/**
+ * Fetches direct counterparty contact strictly for active paid subscribers
+ * ('operator_pro' / 'institutional'), the profile owner, or admins.
+ * Enforced server-side via `public.get_protected_counterparty_contact`.
+ */
+export async function fetchProtectedCounterpartyContact(
+  counterpartyId: string,
+): Promise<ProtectedCounterpartyContact | null> {
+  const cleanId = (counterpartyId || '').trim()
+  if (!UUID_REGEX.test(cleanId)) return null
+
+  const session = await waitForAuthReady()
+  if (!session || !isSupabaseConfigured()) return null
+
+  const supabase = getSupabaseClient()
+  if (!supabase) return null
+
+  const { data, error } = await supabase.rpc('get_protected_counterparty_contact', {
+    p_counterparty_id: cleanId,
+  })
+
+  if (error || !data || typeof data !== 'object') {
+    return null
+  }
+
+  const rec = data as Record<string, unknown>
+  if (rec.unlocked !== true) {
+    return null
+  }
+
+  return {
+    unlocked: true,
+    counterpartyName:
+      typeof rec.counterparty_name === 'string' && rec.counterparty_name.trim()
+        ? rec.counterparty_name.trim()
+        : null,
+    directEmail:
+      typeof rec.direct_email === 'string' && rec.direct_email.trim()
+        ? rec.direct_email.trim()
+        : null,
+    directPhone:
+      typeof rec.direct_phone === 'string' && rec.direct_phone.trim()
+        ? rec.direct_phone.trim()
+        : null,
+  }
 }
 
 /**

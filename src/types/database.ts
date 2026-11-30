@@ -1525,6 +1525,10 @@ export type Database = {
         Args: { p_slug: string };
         Returns: Json;
       };
+      get_protected_counterparty_contact: {
+        Args: { p_counterparty_id: string };
+        Returns: Json;
+      };
       ensure_my_public_profile_slug: {
         Args: Record<PropertyKey, never>;
         Returns: Json;
