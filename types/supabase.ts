@@ -468,11 +468,13 @@ export type Database = {
           compensation_usd: number
           created_at: string
           deadline: string
+          deliverables: Json
           description: string
           id: string
           is_featured: boolean
           location: string
           moderation_notes: string | null
+          opportunity_mode: string
           organization: string
           reference_code: string
           rejection_reason: string | null
@@ -481,6 +483,7 @@ export type Database = {
           reviewed_by: string | null
           status: string
           structured_details: Json
+          submission_deadline: string | null
           title: string
           updated_at: string
           user_id: string
@@ -492,11 +495,13 @@ export type Database = {
           compensation_usd?: number
           created_at?: string
           deadline: string
+          deliverables?: Json
           description: string
           id?: string
           is_featured?: boolean
           location: string
           moderation_notes?: string | null
+          opportunity_mode?: string
           organization: string
           reference_code: string
           rejection_reason?: string | null
@@ -505,6 +510,7 @@ export type Database = {
           reviewed_by?: string | null
           status?: string
           structured_details?: Json
+          submission_deadline?: string | null
           title: string
           updated_at?: string
           user_id: string
@@ -516,11 +522,13 @@ export type Database = {
           compensation_usd?: number
           created_at?: string
           deadline?: string
+          deliverables?: Json
           description?: string
           id?: string
           is_featured?: boolean
           location?: string
           moderation_notes?: string | null
+          opportunity_mode?: string
           organization?: string
           reference_code?: string
           rejection_reason?: string | null
@@ -529,6 +537,7 @@ export type Database = {
           reviewed_by?: string | null
           status?: string
           structured_details?: Json
+          submission_deadline?: string | null
           title?: string
           updated_at?: string
           user_id?: string
@@ -1520,6 +1529,7 @@ export type Database = {
       }
       can_submit_listing_inquiry: { Args: { uid: string }; Returns: boolean }
       can_submit_rfq: { Args: { uid: string }; Returns: boolean }
+      close_expired_procurement_tenders: { Args: never; Returns: number }
       ensure_my_public_profile_slug: { Args: never; Returns: Json }
       generate_unique_profile_slug: {
         Args: { p_name: string; p_uid: string }
@@ -1549,6 +1559,7 @@ export type Database = {
         Args: { p_slug: string }
         Returns: Json
       }
+      get_public_opportunities_feed: { Args: never; Returns: Json }
       get_user_entitlement: { Args: { uid: string }; Returns: Json }
       get_user_entitlements: { Args: { uid: string }; Returns: Json }
       is_active_admin: { Args: never; Returns: boolean }
