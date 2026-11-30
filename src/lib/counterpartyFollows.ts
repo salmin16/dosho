@@ -218,6 +218,48 @@ export async function toggleCounterpartyAlerts(
   return { follow: data as FollowedCounterpartyRecord }
 }
 
+export async function saveFollowedCounterpartyNote(
+  followId: string,
+  rawNote: string,
+): Promise<{
+  follow?: FollowedCounterpartyRecord
+  error?: string
+  requiresUpgrade?: boolean
+}> {
+  const session = await waitForAuthReady()
+  if (!session || !isSupabaseConfigured()) {
+    return { error: 'Authentication required.' }
+  }
+  const supabase = getSupabaseClient()
+  if (!supabase) return { error: 'Database unavailable.' }
+
+  const cleanNote = sanitizeString(rawNote, 1000)
+  const noteValue = cleanNote.length > 0 ? cleanNote : null
+
+  const { data, error } = await supabase
+    .from('followed_counterparties')
+    .update({ private_note: noteValue })
+    .eq('id', followId)
+    .eq('follower_id', session.user.id)
+    .select('*')
+    .single()
+
+  if (error || !data) {
+    const rawMsg = error?.message || 'Unable to save private note.'
+    if (/row-level security|policy|permission/i.test(rawMsg)) {
+      return {
+        requiresUpgrade: true,
+        error:
+          'Private counterparty notes are available on active Operator Pro and Institutional / JV Desk plans.',
+      }
+    }
+    return { error: rawMsg }
+  }
+
+  notifyFollowsUpdated()
+  return { follow: data as FollowedCounterpartyRecord }
+}
+
 // Shared module-level cache so multiple cards/modals share one query per session
 let cachedFollowerId: string | null = null
 let cachedFollows: FollowedCounterpartyRecord[] = []

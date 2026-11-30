@@ -16,8 +16,6 @@ import {
   Lock,
   LogOut,
   MapPin,
-  PauseCircle,
-  PlayCircle,
   Send,
   UserCheck,
   UserCircle2,
@@ -52,6 +50,7 @@ import {
   FOLLOWS_UPDATED_EVENT,
   fetchMyUserNotifications,
   markUserNotificationRead,
+  saveFollowedCounterpartyNote,
   useFollowedCounterparties,
 } from '../lib/counterpartyFollows'
 import { formatOpportunityCategory } from '../lib/opportunityCategories'
@@ -253,6 +252,9 @@ export function DashboardRouteComponent() {
   const [myPublicSlug, setMyPublicSlug] = useState<string | null>(null)
   const [copiedProfileLink, setCopiedProfileLink] = useState(false)
   const [followedSlugMap, setFollowedSlugMap] = useState<Record<string, string>>({})
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({})
+  const [savingNoteId, setSavingNoteId] = useState<string | null>(null)
+  const [savedNoteId, setSavedNoteId] = useState<string | null>(null)
 
   const currentUserId = session?.user.id ?? null
   const loadedUserIdRef = useRef<string | null>(null)
@@ -333,6 +335,39 @@ export function DashboardRouteComponent() {
     }
   }, [follows])
 
+  useEffect(() => {
+    if (!savedNoteId) return
+    const t = window.setTimeout(() => setSavedNoteId(null), 2500)
+    return () => window.clearTimeout(t)
+  }, [savedNoteId])
+
+  const verificationGate = useMemo(
+    () =>
+      resolveAccountPublishingGate({
+        planId,
+        isPaidActive,
+        isAdmin,
+        profile,
+        activeListingsCount: entitlements.active_listings_count,
+        maxActiveListings: entitlements.max_active_listings,
+      }),
+    [
+      planId,
+      isPaidActive,
+      isAdmin,
+      profile,
+      entitlements.active_listings_count,
+      entitlements.max_active_listings,
+    ],
+  )
+
+  const canMaintainLiveListings =
+    isAdmin ||
+    (verificationGate.verification_status === 'verified' &&
+      isPaidActive &&
+      (verificationGate.subscription_tier === 'operator_pro' ||
+        verificationGate.subscription_tier === 'institutional'))
+
   const inquiryCountsByListingId = useMemo(() => {
     const map = new Map<string, number>()
     for (const inq of incomingInquiries) {
@@ -342,6 +377,17 @@ export function DashboardRouteComponent() {
   }, [incomingInquiries])
 
   const unifiedListings = useMemo<UnifiedListingRow[]>(() => {
+    const normalizeEffectiveStatus = (
+      rawStatus?: string | null,
+      approved?: boolean,
+    ): ListingDisplayStatus => {
+      const resolved = resolveListingStatus(rawStatus, approved)
+      if (resolved === 'Live' && !canMaintainLiveListings) {
+        return 'Paused'
+      }
+      return resolved
+    }
+
     const oppRows: UnifiedListingRow[] = userOpportunities.map((opp) => {
       const details =
         opp.structured_details && typeof opp.structured_details === 'object'
@@ -366,7 +412,7 @@ export function DashboardRouteComponent() {
         districtLabel: loc.districtLabel,
         rawLocation: opp.location,
         precision: loc.precision,
-        status: resolveListingStatus(opp.status, opp.approved),
+        status: normalizeEffectiveStatus(opp.status, opp.approved),
         inquiryCount: inquiryCountsByListingId.get(opp.id) ?? 0,
         createdAt: opp.created_at,
       }
@@ -389,7 +435,7 @@ export function DashboardRouteComponent() {
         districtLabel: loc.districtLabel,
         rawLocation: srv.regional_coverage,
         precision: loc.precision,
-        status: resolveListingStatus(srv.status, srv.approved),
+        status: normalizeEffectiveStatus(srv.status, srv.approved),
         inquiryCount: inquiryCountsByListingId.get(srv.id) ?? 0,
         createdAt: srv.created_at,
       }
@@ -398,7 +444,12 @@ export function DashboardRouteComponent() {
     return [...oppRows, ...srvRows].sort((a, b) =>
       b.createdAt.localeCompare(a.createdAt),
     )
-  }, [userOpportunities, userServices, inquiryCountsByListingId])
+  }, [
+    userOpportunities,
+    userServices,
+    inquiryCountsByListingId,
+    canMaintainLiveListings,
+  ])
 
   const filteredListings = useMemo(() => {
     if (listingFilter === 'all') return unifiedListings
@@ -408,26 +459,6 @@ export function DashboardRouteComponent() {
   const liveListingsCount = useMemo(
     () => unifiedListings.filter((item) => item.status === 'Live').length,
     [unifiedListings],
-  )
-
-  const verificationGate = useMemo(
-    () =>
-      resolveAccountPublishingGate({
-        planId,
-        isPaidActive,
-        isAdmin,
-        profile,
-        activeListingsCount: entitlements.active_listings_count,
-        maxActiveListings: entitlements.max_active_listings,
-      }),
-    [
-      planId,
-      isPaidActive,
-      isAdmin,
-      profile,
-      entitlements.active_listings_count,
-      entitlements.max_active_listings,
-    ],
   )
 
   if (
@@ -456,22 +487,31 @@ export function DashboardRouteComponent() {
     void navigate({ to: '/login' })
   }
 
-  const handlePauseResume = async (row: UnifiedListingRow) => {
+  const handleListingStatusChange = async (
+    row: UnifiedListingRow,
+    nextStatus: ListingDisplayStatus,
+  ) => {
+    if (nextStatus === row.status) return
     setActionBanner(null)
-    const action: 'pause' | 'resume' = row.status === 'Live' ? 'pause' : 'resume'
+    const action: 'pause' | 'resume' | 'close' =
+      nextStatus === 'Live'
+        ? 'resume'
+        : nextStatus === 'Closed'
+          ? 'close'
+          : 'pause'
 
     if (action === 'resume' && !isAdmin) {
-      if (verificationGate.subscription_tier === 'explorer') {
+      if (verificationGate.subscription_tier === 'explorer' || !isPaidActive) {
         setActionBanner({
           type: 'err',
-          text: 'Explorer accounts include 0 active listings. Upgrade to Operator Pro or Institutional / JV Desk to publish or resume listings.',
+          text: 'An active Operator Pro or Institutional / JV Desk plan is required to set listings Live.',
         })
         return
       }
       if (verificationGate.verification_status !== 'verified') {
         setActionBanner({
           type: 'err',
-          text: 'Complete one-time account verification before resuming listings live.',
+          text: 'Complete one-time account verification before setting listings Live.',
         })
         return
       }
@@ -481,7 +521,7 @@ export function DashboardRouteComponent() {
       ) {
         setActionBanner({
           type: 'err',
-          text: `Active listing limit reached (${liveListingsCount} / ${verificationGate.maxActiveListings} on Operator Pro). Pause another listing or upgrade to Institutional / JV Desk.`,
+          text: `Active listing limit reached (${liveListingsCount} / ${verificationGate.maxActiveListings} Live on Operator Pro). Pause or close another listing, or upgrade to Institutional / JV Desk.`,
         })
         return
       }
@@ -505,12 +545,31 @@ export function DashboardRouteComponent() {
         type: 'ok',
         text:
           action === 'pause'
-            ? `"${row.title}" has been paused and removed from public directories.`
-            : `"${row.title}" is now Live in public directories.`,
+            ? `"${row.title}" is now Paused and hidden from public directories.`
+            : action === 'close'
+              ? `"${row.title}" has been Closed and removed from active quotas.`
+              : `"${row.title}" is now Live in public directories.`,
       })
       await Promise.all([loadWorkspaceData(), refreshSubscription()])
     } finally {
       setBusyId(null)
+    }
+  }
+
+  const handleSavePrivateNote = async (followId: string, currentSavedNote?: string | null) => {
+    setActionBanner(null)
+    const draft =
+      followId in noteDrafts ? noteDrafts[followId] : (currentSavedNote ?? '')
+    setSavingNoteId(followId)
+    try {
+      const res = await saveFollowedCounterpartyNote(followId, draft)
+      if (res.error) {
+        setActionBanner({ type: 'err', text: res.error })
+        return
+      }
+      setSavedNoteId(followId)
+    } finally {
+      setSavingNoteId(null)
     }
   }
 
@@ -760,8 +819,38 @@ export function DashboardRouteComponent() {
               </div>
             </div>
 
-            {/* Entitlement / Quota Notice when relevant */}
-            {verificationGate.subscription_tier === 'explorer' && (
+            {/* Entitlement / Auto-Pause Notice when relevant */}
+            {!canMaintainLiveListings && unifiedListings.length > 0 && (
+              <div className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-[#E6C57A] bg-[#FEF3C7] p-4 sm:flex-row sm:items-center">
+                <div className="flex items-start gap-2.5">
+                  <AlertCircle size={15} className="mt-0.5 shrink-0 text-[#78350F]" />
+                  <p className="text-xs leading-relaxed text-[#78350F] sm:text-sm">
+                    Your listings are automatically <strong className="font-semibold">Paused</strong>{' '}
+                    (hidden from public Opportunities, Services, and GIS Map discovery) and
+                    outgoing counterparty alerts are suppressed until both{' '}
+                    <strong className="font-semibold">Verified Counterparty</strong> standing
+                    and an active paid subscription are restored.
+                  </p>
+                </div>
+                <Link
+                  to={
+                    verificationGate.verification_status !== 'verified'
+                      ? '/verification'
+                      : '/pricing'
+                  }
+                  className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
+                >
+                  <span>
+                    {verificationGate.verification_status !== 'verified'
+                      ? 'Check Verification'
+                      : 'Restore Plan'}
+                  </span>
+                  <ArrowRight size={13} />
+                </Link>
+              </div>
+            )}
+
+            {verificationGate.subscription_tier === 'explorer' && unifiedListings.length === 0 && (
               <div className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] p-4 sm:flex-row sm:items-center">
                 <div className="flex items-start gap-2.5">
                   <Lock size={15} className="mt-0.5 shrink-0 text-[#B85D19]" />
@@ -837,11 +926,6 @@ export function DashboardRouteComponent() {
                     >
                       <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${listingStatusBadgeClasses(row.status)}`}
-                          >
-                            {row.status}
-                          </span>
                           <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#1C1917]">
                             {row.type === 'opportunity' ? 'Opportunity' : 'Service'}
                           </span>
@@ -891,26 +975,25 @@ export function DashboardRouteComponent() {
                       </div>
 
                       <div className="flex shrink-0 flex-wrap items-center gap-2">
-                        {row.status !== 'Closed' && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => void handlePauseResume(row)}
-                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] disabled:opacity-50"
-                          >
-                            {row.status === 'Live' ? (
-                              <>
-                                <PauseCircle size={14} />
-                                <span>Pause</span>
-                              </>
-                            ) : (
-                              <>
-                                <PlayCircle size={14} className="text-[#B85D19]" />
-                                <span>Resume</span>
-                              </>
-                            )}
-                          </button>
-                        )}
+                        <label htmlFor={`listing-status-${row.id}`} className="sr-only">
+                          Status for {row.title}
+                        </label>
+                        <select
+                          id={`listing-status-${row.id}`}
+                          disabled={isBusy}
+                          value={row.status}
+                          onChange={(e) =>
+                            void handleListingStatusChange(
+                              row,
+                              e.target.value as ListingDisplayStatus,
+                            )
+                          }
+                          className={`min-h-[38px] cursor-pointer rounded-xl border px-3 py-1.5 font-sans text-xs font-semibold outline-none transition focus:ring-2 focus:ring-[#B85D19]/25 disabled:cursor-not-allowed disabled:opacity-50 ${listingStatusBadgeClasses(row.status)}`}
+                        >
+                          <option value="Live">Live</option>
+                          <option value="Paused">Paused</option>
+                          <option value="Closed">Closed</option>
+                        </select>
                         <button
                           type="button"
                           onClick={() => openEditModal(row)}
@@ -1269,10 +1352,23 @@ export function DashboardRouteComponent() {
                     name: follow.counterparty_name,
                     slugMap: followedSlugMap,
                   })
+                  const canEditPrivateNotes =
+                    isAdmin ||
+                    (isPaidActive &&
+                      (verificationGate.subscription_tier === 'operator_pro' ||
+                        verificationGate.subscription_tier === 'institutional'))
+                  const noteValue =
+                    follow.id in noteDrafts
+                      ? noteDrafts[follow.id]
+                      : (follow.private_note ?? '')
+                  const noteDirty = noteValue !== (follow.private_note ?? '')
+                  const isSavingNote = savingNoteId === follow.id
+                  const isSavedNote = savedNoteId === follow.id
+
                   return (
                     <article
                       key={follow.id}
-                      className="flex flex-col justify-between rounded-xl border border-[#E6DFD3] bg-white p-5"
+                      className="flex flex-col justify-between rounded-xl border border-[#DDD4C4] bg-white p-5"
                     >
                       <div>
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1319,6 +1415,48 @@ export function DashboardRouteComponent() {
                           )}
                         </div>
                       </div>
+
+                      {canEditPrivateNotes && (
+                        <div className="mt-4 border-t border-[#E6DFD3] pt-3.5">
+                          <label
+                            htmlFor={`counterparty-note-${follow.id}`}
+                            className="block font-sans text-[11px] font-semibold text-[#57534E]"
+                          >
+                            Private Note
+                          </label>
+                          <textarea
+                            id={`counterparty-note-${follow.id}`}
+                            rows={2}
+                            maxLength={1000}
+                            value={noteValue}
+                            onChange={(e) =>
+                              setNoteDrafts((prev) => ({
+                                ...prev,
+                                [follow.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Add private deal notes (only visible to you)..."
+                            className="mt-1.5 w-full resize-none rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-3 py-2 font-sans text-xs leading-relaxed text-[#1C1917] placeholder:text-[#57534E]/75 focus:border-[#B85D19] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B85D19]/15"
+                          />
+                          <div className="mt-2 flex items-center justify-between gap-2">
+                            <span className="font-sans text-[10.5px] text-[#57534E]">
+                              {isSavedNote
+                                ? 'Note saved'
+                                : 'Private to your account'}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isSavingNote || !noteDirty}
+                              onClick={() =>
+                                void handleSavePrivateNote(follow.id, follow.private_note)
+                              }
+                              className="min-h-[32px] rounded-lg bg-[#B85D19] px-3 py-1 font-sans text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12] disabled:cursor-not-allowed disabled:opacity-45"
+                            >
+                              {isSavingNote ? 'Saving...' : 'Save Note'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </article>
                   )
                 })}

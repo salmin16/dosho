@@ -687,6 +687,7 @@ export interface FollowedCounterpartyRecord {
   counterparty_role: string | null;
   counterparty_kind: string;
   instant_alerts_enabled: boolean;
+  private_note?: string | null;
   created_at: string;
 }
 
@@ -861,12 +862,14 @@ export type Database = {
           counterparty_role?: string | null;
           counterparty_kind?: string;
           instant_alerts_enabled?: boolean;
+          private_note?: string | null;
           created_at?: string;
         };
         Update: {
           counterparty_name?: string;
           counterparty_role?: string | null;
           instant_alerts_enabled?: boolean;
+          private_note?: string | null;
         };
         Relationships: [];
       };
