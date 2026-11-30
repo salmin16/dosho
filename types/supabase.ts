@@ -1161,6 +1161,42 @@ export type Database = {
         }
         Relationships: []
       }
+      user_notifications: {
+        Row: {
+          counterparty_id: string
+          counterparty_name: string | null
+          created_at: string
+          id: string
+          is_read: boolean
+          listing_id: string
+          listing_type: string
+          title: string
+          user_id: string
+        }
+        Insert: {
+          counterparty_id: string
+          counterparty_name?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          listing_id: string
+          listing_type: string
+          title: string
+          user_id: string
+        }
+        Update: {
+          counterparty_id?: string
+          counterparty_name?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          listing_id?: string
+          listing_type?: string
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_profiles: {
         Row: {
           company_name: string | null
@@ -1482,6 +1518,7 @@ export type Database = {
       is_admin: { Args: never; Returns: boolean }
       is_billing_admin: { Args: never; Returns: boolean }
       is_platform_admin: { Args: { uid: string }; Returns: boolean }
+      is_verified_publisher: { Args: { uid: string }; Returns: boolean }
       reconcile_clickpesa_payment: {
         Args: {
           p_clickpesa_order_id: string
