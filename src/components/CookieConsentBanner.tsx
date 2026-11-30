@@ -129,7 +129,7 @@ export default function CookieConsentBanner() {
     setVisible(false);
   };
 
-  const handleRejectNonEssential = () => {
+  const handleRejectOptional = () => {
     saveCookieConsent({ preferences: false, analytics: false });
     setAllowPreferences(false);
     setAllowAnalytics(false);
@@ -150,171 +150,172 @@ export default function CookieConsentBanner() {
     <div
       role="dialog"
       aria-modal={showPreferences ? 'true' : 'false'}
-      aria-label="Privacy and Cookie Consent"
+      aria-label="Cookie and Storage Preferences"
       className="fixed inset-x-0 bottom-0 z-[70] p-3 sm:p-5"
     >
-      <div className="mx-auto max-w-5xl rounded-2xl border border-[#d97706]/35 bg-slate-950/95 text-slate-100 shadow-2xl backdrop-blur-md">
-        {!showPreferences ? (
-          <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-start gap-3.5">
-              <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#d97706]/40 bg-[#d97706]/15 text-[#d97706]">
-                <Cookie size={20} />
-              </div>
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-base font-semibold text-white">
-                    Privacy &amp; Cookie Consent (GDPR &amp; Tanzania PDPA)
+      <div className="mx-auto w-full max-w-[1920px] px-0 sm:px-2 lg:px-4">
+        <div className="mx-auto max-w-6xl rounded-2xl border border-[#D6CEC0] bg-[#FAF8F5] text-[#1C1917] shadow-[0_20px_50px_-20px_rgba(28,25,23,0.22)]">
+          {!showPreferences ? (
+            <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-start gap-3.5">
+                <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] text-[#B85D19]">
+                  <Cookie size={19} />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="font-display text-lg font-medium text-[#1C1917]">
+                    Cookie &amp; Storage Preferences
                   </h2>
-                  <span className="rounded-full border border-[#d97706]/40 bg-[#d97706]/15 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-amber-400">
-                    Zero Dark Patterns
-                  </span>
+                  <p className="max-w-2xl text-sm leading-relaxed text-[#3F3F46]">
+                    MineConnect uses essential session and security storage to keep your
+                    account signed in and protect platform integrity. Optional preference and
+                    analytics storage stays off unless you choose to enable it.
+                  </p>
                 </div>
-                <p className="max-w-2xl text-xs leading-relaxed text-slate-300">
-                  Mine Connect uses strictly necessary cookies for Supabase Auth sessions and Cloudflare Turnstile security. Non-essential preference and analytics storage remains blocked until you provide explicit consent.
-                </p>
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:shrink-0">
+                <button
+                  type="button"
+                  onClick={handleRejectOptional}
+                  className="min-h-[44px] rounded-xl border border-[#D6CEC0] bg-white px-4 py-2.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917] hover:bg-[#F3EFE6]"
+                >
+                  Reject Optional
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPreferences(true)}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#B85D19]/45 bg-[#F3EFE6] px-4 py-2.5 text-xs font-semibold text-[#B85D19] transition hover:border-[#B85D19] hover:bg-[#B85D19]/10"
+                >
+                  <SlidersHorizontal size={14} />
+                  <span>Preferences</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAcceptAll}
+                  className="min-h-[44px] rounded-xl bg-[#B85D19] px-5 py-2.5 text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12]"
+                >
+                  Accept All
+                </button>
               </div>
             </div>
-
-            {/* Equally prominent first-layer actions */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:shrink-0">
-              <button
-                type="button"
-                onClick={handleRejectNonEssential}
-                className="min-h-[44px] rounded-lg border border-slate-600 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-slate-100 transition hover:border-slate-400 hover:bg-slate-800"
-              >
-                Reject Non-Essential
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowPreferences(true)}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-[#d97706]/60 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-amber-400 transition hover:bg-[#d97706]/15"
-              >
-                <SlidersHorizontal size={14} />
-                Manage Preferences
-              </button>
-              <button
-                type="button"
-                onClick={handleAcceptAll}
-                className="min-h-[44px] rounded-lg bg-[#d97706] px-4 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-500"
-              >
-                Accept All
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="p-5 sm:p-6">
-            <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
-              <div>
-                <div className="flex items-center gap-2 text-amber-400">
-                  <ShieldCheck size={16} />
-                  <span className="font-mono text-[11px] uppercase tracking-wider">
-                    Granular Consent Preferences
-                  </span>
-                </div>
-                <h2 className="mt-1 font-display text-lg font-semibold text-white">
-                  Manage Your Privacy &amp; Cookie Settings
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowPreferences(false);
-                  if (getCookieConsent()) setVisible(false);
-                }}
-                aria-label="Close cookie preferences"
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-800 text-slate-400 transition hover:bg-slate-900 hover:text-white"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-3">
-              {/* Strictly Necessary */}
-              <div className="flex items-start justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900/80 p-4">
+          ) : (
+            <div className="p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-4 border-b border-[#E6DFD3] pb-4">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-white">
-                      Strictly Necessary
-                    </span>
-                    <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] uppercase text-emerald-400">
-                      Always Active
+                  <div className="flex items-center gap-2 text-[#B85D19]">
+                    <ShieldCheck size={16} />
+                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wider">
+                      Storage Controls
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Required for Supabase Auth session persistence, Row Level Security tokens, and Cloudflare Turnstile bot protection.
-                  </p>
+                  <h2 className="mt-1 font-display text-xl font-medium text-[#1C1917]">
+                    Manage Cookie &amp; Browser Storage Preferences
+                  </h2>
                 </div>
-                <input
-                  type="checkbox"
-                  checked
-                  disabled
-                  aria-label="Strictly necessary cookies always active"
-                  className="mt-1 h-5 w-5 accent-[#d97706] opacity-60"
-                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPreferences(false);
+                    if (getCookieConsent()) setVisible(false);
+                  }}
+                  aria-label="Close cookie preferences"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[#D6CEC0] bg-white text-[#57534E] transition hover:border-[#1C1917] hover:text-[#1C1917]"
+                >
+                  <X size={18} />
+                </button>
               </div>
 
-              {/* Preferences */}
-              <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900/80 p-4 transition hover:border-[#d97706]/40">
-                <div>
-                  <span className="text-sm font-semibold text-white">
-                    Preferences
-                  </span>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Remembers your selected display currency (TZS/USD/EUR) and interface language (EN/SW/ES) across visits.
-                  </p>
+              <div className="mt-4 space-y-3">
+                {/* Essential Session & Security */}
+                <div className="flex items-start justify-between gap-4 rounded-xl border border-[#DDD4C4] bg-[#F3EFE6]/70 p-4">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-[#1C1917]">
+                        Essential Session &amp; Security
+                      </span>
+                      <span className="rounded-full border border-[#B7D7C4] bg-[#E7F3EC] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#14532D]">
+                        Always Active
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[#3F3F46]">
+                      Required to keep your signed-in session active, prevent automated abuse,
+                      and protect core account and checkout security.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked
+                    disabled
+                    aria-label="Essential session and security storage always active"
+                    className="mt-1 h-5 w-5 accent-[#B85D19] opacity-65"
+                  />
                 </div>
-                <input
-                  type="checkbox"
-                  checked={allowPreferences}
-                  onChange={(e) => setAllowPreferences(e.target.checked)}
-                  className="mt-1 h-5 w-5 accent-[#d97706]"
-                />
-              </label>
 
-              {/* Analytics */}
-              <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900/80 p-4 transition hover:border-[#d97706]/40">
-                <div>
-                  <span className="text-sm font-semibold text-white">
-                    Analytics
-                  </span>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Helps us measure marketplace performance and improve reliability. Disabled by default until you opt in.
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={allowAnalytics}
-                  onChange={(e) => setAllowAnalytics(e.target.checked)}
-                  className="mt-1 h-5 w-5 accent-[#d97706]"
-                />
-              </label>
-            </div>
+                {/* Preferences */}
+                <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-[#DDD4C4] bg-white p-4 transition hover:border-[#B85D19]/50">
+                  <div>
+                    <span className="text-sm font-semibold text-[#1C1917]">
+                      Display Preferences
+                    </span>
+                    <p className="mt-1 text-xs leading-relaxed text-[#3F3F46]">
+                      Remembers your preferred display currency (TZS, USD, EUR) and interface
+                      language (EN, SW, ES) across visits.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={allowPreferences}
+                    onChange={(e) => setAllowPreferences(e.target.checked)}
+                    className="mt-1 h-5 w-5 accent-[#B85D19]"
+                  />
+                </label>
 
-            <div className="mt-5 flex flex-col justify-end gap-2 border-t border-slate-800 pt-4 sm:flex-row">
-              <button
-                type="button"
-                onClick={handleRejectNonEssential}
-                className="min-h-[44px] rounded-lg border border-slate-600 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-slate-100 hover:bg-slate-800"
-              >
-                Reject Non-Essential
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveCustom}
-                className="min-h-[44px] rounded-lg border border-[#d97706] bg-[#d97706]/15 px-4 py-2.5 text-xs font-semibold text-amber-400 hover:bg-[#d97706]/25"
-              >
-                Save Preferences
-              </button>
-              <button
-                type="button"
-                onClick={handleAcceptAll}
-                className="min-h-[44px] rounded-lg bg-[#d97706] px-4 py-2.5 text-xs font-semibold text-slate-950 hover:bg-amber-500"
-              >
-                Accept All
-              </button>
+                {/* Analytics */}
+                <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-[#DDD4C4] bg-white p-4 transition hover:border-[#B85D19]/50">
+                  <div>
+                    <span className="text-sm font-semibold text-[#1C1917]">
+                      Performance &amp; Reliability Analytics
+                    </span>
+                    <p className="mt-1 text-xs leading-relaxed text-[#3F3F46]">
+                      Helps us measure marketplace performance and improve reliability.
+                      Disabled by default until you choose to enable it.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={allowAnalytics}
+                    onChange={(e) => setAllowAnalytics(e.target.checked)}
+                    className="mt-1 h-5 w-5 accent-[#B85D19]"
+                  />
+                </label>
+              </div>
+
+              <div className="mt-5 flex flex-col justify-end gap-2 border-t border-[#E6DFD3] pt-4 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={handleRejectOptional}
+                  className="min-h-[44px] rounded-xl border border-[#D6CEC0] bg-white px-4 py-2.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917] hover:bg-[#F3EFE6]"
+                >
+                  Reject Optional
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveCustom}
+                  className="min-h-[44px] rounded-xl border border-[#B85D19]/55 bg-[#F3EFE6] px-4 py-2.5 text-xs font-semibold text-[#B85D19] transition hover:border-[#B85D19] hover:bg-[#B85D19]/10"
+                >
+                  Save Preferences
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAcceptAll}
+                  className="min-h-[44px] rounded-xl bg-[#B85D19] px-5 py-2.5 text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12]"
+                >
+                  Accept All
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
