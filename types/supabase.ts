@@ -1519,6 +1519,20 @@ export type Database = {
       is_billing_admin: { Args: never; Returns: boolean }
       is_platform_admin: { Args: { uid: string }; Returns: boolean }
       is_verified_publisher: { Args: { uid: string }; Returns: boolean }
+      owner_set_listing_status: {
+        Args: { p_action: string; p_listing_id: string; p_listing_type: string }
+        Returns: Json
+      }
+      owner_update_listing_details: {
+        Args: {
+          p_description: string
+          p_listing_id: string
+          p_listing_type: string
+          p_location: string
+          p_title: string
+        }
+        Returns: Json
+      }
       reconcile_clickpesa_payment: {
         Args: {
           p_clickpesa_order_id: string
