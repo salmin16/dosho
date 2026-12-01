@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import {
   CheckCircle2,
   CreditCard,
@@ -47,7 +47,7 @@ export interface AdminSubscriptionsTabProps {
   onFeedback: (fb: { type: 'success' | 'error'; message: string }) => void
 }
 
-export default function AdminSubscriptionsTab({
+const AdminSubscriptionsTab = memo(function AdminSubscriptionsTab({
   plans,
   payments,
   accountsLedger,
@@ -82,7 +82,10 @@ export default function AdminSubscriptionsTab({
       }
       onFeedback({
         type: 'success',
-        message: `Updated ${row.email} to ${getPlanDisplayName(nextPlanId)}${nextPlanId === 'free' ? '' : ' (30 days)'}.`,
+        message:
+          nextPlanId === 'free'
+            ? `Updated ${row.email} to Explorer — active listings auto-paused and counterparty alerts suppressed.`
+            : `Updated ${row.email} to ${getPlanDisplayName(nextPlanId)} (30 days). Entitlements refreshed immediately.`,
       })
       await onRefresh()
     } finally {
@@ -483,21 +486,26 @@ export default function AdminSubscriptionsTab({
       )}
 
       {/* 3. Plan Pricing & Entitlement Limits Governance */}
-      <section className="rounded-2xl border border-[#E4DDD0] bg-[#FAF8F5] p-5 sm:p-6">
-        <div className="flex items-center gap-2 border-b border-[#EAE4DA] pb-3">
-          <SlidersHorizontal size={17} className="text-[#B85D19]" />
-          <h2 className="font-display text-xl font-medium text-[#1C1917]">
-            Subscription Plans &amp; Limits
-          </h2>
+      <section className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 sm:p-6">
+        <div className="border-b border-[#E6DFD3] pb-3">
+          <div className="flex items-center gap-2">
+            <SlidersHorizontal size={17} className="text-[#B85D19]" />
+            <h2 className="font-display text-xl font-medium text-[#1C1917]">
+              Subscription Plans &amp; Limits
+            </h2>
+          </div>
+          <p className="mt-1 text-xs text-[#57534E]">
+            Persisted in Supabase — edits immediately govern Export Dossier &amp; CSV exports (Exports: Yes), Reverse Tender unmasking/RFQs, and JV Data Room access (Data Room: Yes).
+          </p>
         </div>
 
         {editingPlan && (
           <form
             onSubmit={handleSavePlan}
-            className="mt-4 grid gap-3 rounded-xl border border-ochre/40 bg-paper p-4 sm:grid-cols-6"
+            className="mt-4 grid gap-3 rounded-xl border border-[#B85D19]/40 bg-[#F3EFE6] p-4 sm:grid-cols-6"
           >
-            <div className="sm:col-span-6 font-display text-base font-semibold text-ink">
-              Editing Plan: {editingPlan.name} ({editingPlan.id})
+            <div className="sm:col-span-6 font-display text-base font-medium text-[#1C1917]">
+              Editing Plan: {getPlanDisplayName(editingPlan.id as SubscriptionPlanId)} ({editingPlan.id})
             </div>
             <div>
               <label className="label !text-[10px]">Price (TZS)</label>
@@ -541,7 +549,7 @@ export default function AdminSubscriptionsTab({
                   type="checkbox"
                   checked={editDataRoom}
                   onChange={(e) => setEditDataRoom(e.target.checked)}
-                  className="accent-ochre"
+                  className="accent-[#B85D19]"
                 />
                 Data Room
               </label>
@@ -550,23 +558,23 @@ export default function AdminSubscriptionsTab({
                   type="checkbox"
                   checked={editExportMarkets}
                   onChange={(e) => setEditExportMarkets(e.target.checked)}
-                  className="accent-ochre"
+                  className="accent-[#B85D19]"
                 />
-                CSV Exports
+                Exports (Dossier &amp; CSV)
               </label>
             </div>
             <div className="flex items-end gap-2">
               <button
                 type="submit"
                 disabled={busyId === editingPlan.id}
-                className="btn-primary !py-2 !px-3.5 text-xs"
+                className="rounded-xl bg-[#B85D19] px-3.5 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12] disabled:opacity-50"
               >
                 Save
               </button>
               <button
                 type="button"
                 onClick={() => setEditingPlan(null)}
-                className="rounded-md border border-ink/20 bg-white px-3 py-2 text-xs text-stone hover:text-ink"
+                className="rounded-xl border border-[#DDD4C4] bg-white px-3 py-2 text-xs text-[#57534E] hover:border-[#1C1917] hover:text-[#1C1917]"
               >
                 Cancel
               </button>
@@ -578,7 +586,7 @@ export default function AdminSubscriptionsTab({
           {plans.map((p) => (
             <div
               key={p.id}
-              className="rounded-xl border border-ink/12 bg-paper/60 p-4"
+              className="rounded-xl border border-[#DDD4C4] bg-white p-4"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-display text-lg font-medium text-[#1C1917]">
@@ -692,4 +700,6 @@ export default function AdminSubscriptionsTab({
       </section>
     </div>
   )
-}
+})
+
+export default AdminSubscriptionsTab

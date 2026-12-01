@@ -2,12 +2,11 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
-  BadgeCheck,
   Briefcase,
+  Calendar,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   Coins,
   CreditCard,
   Crosshair,
@@ -15,6 +14,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  FolderLock,
   LayoutDashboard,
   RefreshCw,
   Search,
@@ -31,7 +31,6 @@ import {
   adminDeleteUserProfile,
   adminModerateEntity,
   adminPurgeContentItem,
-  adminSetUserVerificationLevel,
   adminUpdateComplaintStatus,
   adminUpdateUserProfile,
   adminVerifyUserProfile,
@@ -47,12 +46,7 @@ import CurrencySwitcher from '../components/CurrencySwitcher'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import PriceDisplay from '../components/PriceDisplay'
 import { AdminGovernanceSkeleton } from '../components/Skeletons'
-import VerificationBadge from '../components/VerificationBadge'
-import {
-  normalizeVerificationLevel,
-  VERIFICATION_LEVELS,
-  VERIFICATION_LEVEL_LIST,
-} from '../lib/verificationLevels'
+import OwnerDataRoomManagerModal from '../components/OwnerDataRoomManagerModal'
 import { formatServiceCategory } from '../lib/serviceCategories'
 import {
   APPLICANT_VERIFICATION_PROFILES,
@@ -65,7 +59,17 @@ import AdminSubscriptionsTab, {
   type AdminBillingPaymentRow,
   type AdminBillingSubRow,
 } from '../components/AdminSubscriptionsTab'
-import { fetchAdminBillingData } from '../lib/subscriptions'
+import {
+  adminOverrideUserPlan,
+  fetchAdminBillingData,
+  getPlanDisplayName,
+  invalidateUserEntitlementCaches,
+} from '../lib/subscriptions'
+import {
+  fetchAdminJvDataRoomOverview,
+  JV_DATA_ROOM_UPDATED_EVENT,
+  updateJvDataRoomRequestDecision,
+} from '../lib/jvDataRoom'
 import { useMarketPrices } from '../context/MarketDataContext'
 import { formatOpportunityCategory } from '../lib/opportunityCategories'
 import { parseAndValidateTanzaniaCoordinates } from '../lib/tanzaniaCoordinates'
@@ -79,10 +83,13 @@ import type {
   AdminAccountLedgerRow,
   ComplianceComplaintRecord,
   ComplianceComplaintStatus,
+  JvDataRoomRequestRecord,
+  JvDataRoomRequestStatus,
   MineralPriceRecord,
   QuoteRequestRecord,
   SubmissionAttachmentMetadata,
   SubmissionAttachmentPreview,
+  SubscriptionPlanId,
   SubscriptionPlanRecord,
   UserListedProject,
   UserOpportunityRecord,
@@ -90,7 +97,6 @@ import type {
   UserRole,
   UserServiceRecord,
   UserStatus,
-  VerificationLevelCode,
   VerificationSubmissionPreview,
   VerificationSubmissionSummary,
 } from '../types/database'
@@ -158,16 +164,38 @@ function statusPillClasses(state: 'pending' | 'approved' | 'rejected' | 'hidden'
   }
 }
 
-function verificationBadgeClasses(status?: string): string {
-  switch (status) {
-    case 'verified':
-      return 'border-moss/40 bg-moss-light text-moss'
-    case 'pending':
-      return 'border-gold/50 bg-gold/20 text-ochre'
-    case 'rejected':
-      return 'border-danger/40 bg-danger/15 text-danger'
+type AdminListingLifecycle = 'Live' | 'Paused' | 'Closed'
+
+function resolveAdminListingLifecycle(
+  rawStatus?: string | null,
+  approved?: boolean,
+): AdminListingLifecycle {
+  const s = String(rawStatus ?? '').trim().toLowerCase()
+  if (s === 'archived' || s === 'rejected' || s === 'closed') return 'Closed'
+  if (s === 'hidden' || s === 'paused' || s === 'suspended') return 'Paused'
+  if (approved || s === 'active' || s === 'approved') return 'Live'
+  return 'Paused'
+}
+
+function adminLifecycleSelectClasses(state: AdminListingLifecycle): string {
+  switch (state) {
+    case 'Live':
+      return 'border-[#B7D7C4] bg-[#E7F3EC] text-[#14532D]'
+    case 'Paused':
+      return 'border-[#E6C57A] bg-[#FEF3C7] text-[#78350F]'
     default:
-      return 'border-ink/15 bg-paper text-stone'
+      return 'border-[#D6CEC0] bg-[#EFEAE0] text-[#57534E]'
+  }
+}
+
+function dataRoomRequestPillClasses(status: JvDataRoomRequestStatus): string {
+  switch (status) {
+    case 'approved':
+      return 'border-[#B7D7C4] bg-[#E7F3EC] text-[#14532D]'
+    case 'pending':
+      return 'border-[#E6C57A] bg-[#FEF3C7] text-[#78350F]'
+    default:
+      return 'border-[#E5B4B4] bg-[#FEE2E2] text-[#7F1D1D]'
   }
 }
 
@@ -255,7 +283,7 @@ export function MasterAdminDashboard({
   >('paid_pending')
   const [oversightSearch, setOversightSearch] = useState('')
   const [oversightKind, setOversightKind] = useState<'ALL' | 'OPPORTUNITY' | 'SERVICE'>('ALL')
-  const [oversightState, setOversightState] = useState<'ALL' | 'active' | 'suspended'>('ALL')
+  const [oversightState, setOversightState] = useState<'ALL' | AdminListingLifecycle>('ALL')
 
   const [users, setUsers] = useState<UserProfile[]>([])
   const [verificationSubmissions, setVerificationSubmissions] = useState<
@@ -271,9 +299,25 @@ export function MasterAdminDashboard({
     Record<string, SubmissionAttachmentPreview[]>
   >({})
   const [loadingAttachmentItemId, setLoadingAttachmentItemId] = useState<string | null>(null)
-  const [levelDraftMap, setLevelDraftMap] = useState<
-    Record<string, VerificationLevelCode>
+  const [standingDraftMap, setStandingDraftMap] = useState<
+    Record<string, 'verified' | 'pending_review' | 'unverified'>
   >({})
+  const [userPlanDraftMap, setUserPlanDraftMap] = useState<
+    Record<string, SubscriptionPlanId>
+  >({})
+  const [adminDataRoomRequests, setAdminDataRoomRequests] = useState<
+    JvDataRoomRequestRecord[]
+  >([])
+  const [adminDataRoomCounts, setAdminDataRoomCounts] = useState<
+    Record<string, number>
+  >({})
+  const [dataRoomDecisionNotes, setDataRoomDecisionNotes] = useState<
+    Record<string, string>
+  >({})
+  const [activeAdminDataRoomModal, setActiveAdminDataRoomModal] = useState<{
+    opportunityId: string
+    opportunityTitle: string
+  } | null>(null)
   const [services, setServices] = useState<UserServiceRecord[]>([])
   const [opportunities, setOpportunities] = useState<UserOpportunityRecord[]>([])
   const [projects, setProjects] = useState<UserListedProject[]>([])
@@ -331,10 +375,11 @@ export function MasterAdminDashboard({
       setIsRefreshing(true)
     }
     try {
-      const [data, complaintsRes, billingRes] = await Promise.all([
+      const [data, complaintsRes, billingRes, dataRoomRes] = await Promise.all([
         fetchAdminGovernanceData(),
         fetchAdminComplianceComplaints(),
         fetchAdminBillingData(),
+        fetchAdminJvDataRoomOverview(),
       ])
       setAuthorized(Boolean(data?.authorized))
       setUsers((prev) => mergeRecordsById(prev, data?.users ?? []))
@@ -352,6 +397,8 @@ export function MasterAdminDashboard({
       setBillingPlans((prev) => mergeRecordsById(prev, billingRes?.plans ?? []))
       setBillingPayments((prev) => mergeRecordsById(prev, billingRes?.payments ?? []))
       setBillingSubs((prev) => mergeRecordsById(prev, billingRes?.subscriptions ?? []))
+      setAdminDataRoomRequests(dataRoomRes.requests)
+      setAdminDataRoomCounts(dataRoomRes.itemCountByOpportunity)
       setBillingLedger((prev) => {
         const next = billingRes?.accountsLedger ?? []
         if (
@@ -408,6 +455,19 @@ export function MasterAdminDashboard({
     loadedUserIdRef.current = currentUserId
     void loadGovernanceTelemetry()
   }, [authLoading, profileLoading, currentUserId, isAdmin, navigate, loadGovernanceTelemetry])
+
+  useEffect(() => {
+    const onDataRoomUpdated = () => {
+      void fetchAdminJvDataRoomOverview().then((res) => {
+        setAdminDataRoomRequests(res.requests)
+        setAdminDataRoomCounts(res.itemCountByOpportunity)
+      })
+    }
+    window.addEventListener(JV_DATA_ROOM_UPDATED_EVENT, onDataRoomUpdated)
+    return () => {
+      window.removeEventListener(JV_DATA_ROOM_UPDATED_EVENT, onDataRoomUpdated)
+    }
+  }, [])
 
   const profileMap = useMemo(() => {
     const map = new Map<string, UserProfile>()
@@ -497,23 +557,35 @@ export function MasterAdminDashboard({
   const combinedOppAndProjects = useMemo(() => {
     const q = oppSearch.trim().toLowerCase()
     const rows = [
-      ...opportunities.map((o) => ({
-        kind: 'OPPORTUNITY' as const,
-        id: o.id,
-        user_id: o.user_id,
-        title: o.title,
-        subtitle: `${o.organization} · ${formatOpportunityCategory(o)} · ${o.location}`,
-        description: o.description,
-        valueUsd: o.compensation_usd,
-        status: normalizeDisplayStatus(o.status, o.approved),
-        approved: Boolean(o.approved),
-        isFeatured: Boolean(o.is_featured),
-        rejectionReason: o.rejection_reason || o.moderation_notes || null,
-        referenceCode: o.reference_code,
-        createdAt: o.created_at,
-        structuredDetails: (o.structured_details ?? null) as Record<string, unknown> | null,
-        attachments: (Array.isArray(o.attachments) ? o.attachments : []) as SubmissionAttachmentMetadata[],
-      })),
+      ...opportunities.map((o) => {
+        const details =
+          o.structured_details && typeof o.structured_details === 'object'
+            ? (o.structured_details as Record<string, unknown>)
+            : null
+        const isTender =
+          o.opportunity_mode === 'procurement_tender' ||
+          details?.opportunityMode === 'procurement_tender'
+        return {
+          kind: 'OPPORTUNITY' as const,
+          id: o.id,
+          user_id: o.user_id,
+          title: o.title,
+          subtitle: `${o.organization} · ${formatOpportunityCategory(o)} · ${o.location}`,
+          description: o.description,
+          valueUsd: o.compensation_usd,
+          status: normalizeDisplayStatus(o.status, o.approved),
+          lifecycleStatus: resolveAdminListingLifecycle(o.status, o.approved),
+          isProcurementTender: isTender,
+          submissionDeadline: o.submission_deadline ?? null,
+          approved: Boolean(o.approved),
+          isFeatured: Boolean(o.is_featured),
+          rejectionReason: o.rejection_reason || o.moderation_notes || null,
+          referenceCode: o.reference_code,
+          createdAt: o.created_at,
+          structuredDetails: details,
+          attachments: (Array.isArray(o.attachments) ? o.attachments : []) as SubmissionAttachmentMetadata[],
+        }
+      }),
       ...projects.map((p) => ({
         kind: 'PROJECT' as const,
         id: p.id,
@@ -523,6 +595,9 @@ export function MasterAdminDashboard({
         description: p.summary,
         valueUsd: p.investment_usd,
         status: normalizeDisplayStatus(p.status, p.approved),
+        lifecycleStatus: resolveAdminListingLifecycle(p.status, p.approved),
+        isProcurementTender: false,
+        submissionDeadline: null as string | null,
         approved: Boolean(p.approved),
         isFeatured: Boolean(p.is_featured),
         rejectionReason: p.rejection_reason || p.moderation_notes || null,
@@ -622,31 +697,22 @@ export function MasterAdminDashboard({
     [expandedSubmissionId, previewCache],
   )
 
-  // Action handlers with optimistic updates (zero UI lag / zero flash-empty)
+  // Action handlers with immediate entitlement invalidation & auto-pause enforcement
   const handleVerifyUser = async (
     u: UserProfile,
-    decision: 'VERIFY' | 'REJECT' | 'REVOKE',
-    explicitLevel?: VerificationLevelCode,
+    decision: 'VERIFY' | 'REJECT' | 'REVOKE' | 'PENDING',
     submissionId?: string,
   ) => {
     const previousUsers = users
     const previousSubs = verificationSubmissions
-    const chosenLevel: VerificationLevelCode =
-      decision === 'VERIFY'
-        ? explicitLevel && explicitLevel !== 'L0'
-          ? explicitLevel
-          : levelDraftMap[u.id] && levelDraftMap[u.id] !== 'L0'
-            ? levelDraftMap[u.id]
-            : normalizeVerificationLevel(u.verification_level, 'verified') === 'L0'
-              ? 'L1'
-              : normalizeVerificationLevel(u.verification_level, 'verified')
-        : 'L0'
     const nextStatus =
       decision === 'VERIFY'
         ? 'verified'
-        : decision === 'REJECT'
-          ? 'rejected'
-          : 'unverified'
+        : decision === 'PENDING'
+          ? 'pending'
+          : decision === 'REJECT'
+            ? 'rejected'
+            : 'unverified'
     const nextNote = verifNotesMap[u.id]?.trim() || u.verification_notes || null
 
     // Optimistic row update
@@ -656,14 +722,14 @@ export function MasterAdminDashboard({
           ? {
               ...row,
               verification_status: nextStatus,
-              verification_level: chosenLevel,
+              verification_level: decision === 'VERIFY' ? 'L1' : 'L0',
               verification_notes: nextNote,
               verified_at: decision === 'VERIFY' ? new Date().toISOString() : null,
             }
           : row,
       ),
     )
-    if (submissionId) {
+    if (submissionId && decision !== 'PENDING') {
       setVerificationSubmissions((prev) =>
         prev.map((sub) =>
           sub.id === submissionId
@@ -683,7 +749,7 @@ export function MasterAdminDashboard({
       const res = await adminVerifyUserProfile({
         targetUserId: u.id,
         decision,
-        verificationLevel: chosenLevel,
+        verificationLevel: decision === 'VERIFY' ? 'L1' : 'L0',
         notes: verifNotesMap[u.id],
         submissionId,
       })
@@ -696,9 +762,21 @@ export function MasterAdminDashboard({
       if (res.user) {
         setUsers((prev) => prev.map((row) => (row.id === u.id ? res.user! : row)))
       }
+      invalidateUserEntitlementCaches(u.id)
+      const standingLabel =
+        decision === 'VERIFY'
+          ? 'Verified Counterparty'
+          : decision === 'PENDING'
+            ? 'Verification Under Review'
+            : decision === 'REJECT'
+              ? 'Clarification Requested (Unverified Account)'
+              : 'Unverified Account'
       setFeedback({
         type: 'success',
-        message: `${u.email} updated → ${chosenLevel} (${VERIFICATION_LEVELS[chosenLevel].title}). Audit event recorded.`,
+        message:
+          decision === 'VERIFY'
+            ? `${u.email} updated → ${standingLabel}. Entitlements refreshed and audit event recorded.`
+            : `${u.email} updated → ${standingLabel}. Active listings auto-paused and counterparty alerts suppressed.`,
       })
       void loadGovernanceTelemetry()
     } finally {
@@ -706,68 +784,74 @@ export function MasterAdminDashboard({
     }
   }
 
-  const handleSetVerificationLevel = async (
+  const handleApplyUserStanding = async (
     u: UserProfile,
-    nextLevel: VerificationLevelCode,
+    nextStanding: 'verified' | 'pending_review' | 'unverified',
     submissionId?: string,
   ) => {
-    const previousUsers = users
-    const previousSubs = verificationSubmissions
-    const nextStatus = nextLevel === 'L0' ? 'unverified' : 'verified'
-    const nextNote = verifNotesMap[u.id]?.trim() || u.verification_notes || null
+    const decision =
+      nextStanding === 'verified'
+        ? 'VERIFY'
+        : nextStanding === 'pending_review'
+          ? 'PENDING'
+          : 'REVOKE'
+    await handleVerifyUser(u, decision, submissionId)
+  }
 
-    // Optimistic row update
-    setUsers((prev) =>
-      prev.map((row) =>
-        row.id === u.id
-          ? {
-              ...row,
-              verification_level: nextLevel,
-              verification_status: nextStatus,
-              verification_notes: nextNote,
-              verified_at: nextLevel === 'L0' ? null : new Date().toISOString(),
-            }
-          : row,
-      ),
-    )
-    if (submissionId) {
-      setVerificationSubmissions((prev) =>
-        prev.map((sub) =>
-          sub.id === submissionId
-            ? {
-                ...sub,
-                status: nextLevel === 'L0' ? 'rejected' : 'approved',
-                reviewer_notes: nextNote,
-                reviewed_at: new Date().toISOString(),
-              }
-            : sub,
-        ),
-      )
-    }
-
-    setBusyId(u.id)
+  const handleApplyUserPlan = async (
+    u: UserProfile,
+    nextPlanId: SubscriptionPlanId,
+  ) => {
+    setBusyId(`plan:${u.id}`)
     try {
-      const res = await adminSetUserVerificationLevel({
+      const res = await adminOverrideUserPlan({
         targetUserId: u.id,
-        verificationLevel: nextLevel,
-        decision: nextLevel === 'L0' ? 'REVOKE' : 'SET_LEVEL',
-        notes: verifNotesMap[u.id],
-        submissionId,
+        planId: nextPlanId,
+        durationDays: 30,
       })
-      if (res.error) {
-        setUsers(previousUsers)
-        setVerificationSubmissions(previousSubs)
-        setFeedback({ type: 'error', message: res.error })
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          message: res.error || 'Could not update member subscription tier.',
+        })
         return
       }
-      if (res.user) {
-        setUsers((prev) => prev.map((row) => (row.id === u.id ? res.user! : row)))
-      }
+      invalidateUserEntitlementCaches(u.id)
       setFeedback({
         type: 'success',
-        message: `${u.email} verification level set to ${nextLevel} (${VERIFICATION_LEVELS[nextLevel].title} · Pilot cap ${VERIFICATION_LEVELS[nextLevel].pilotListingQuota}).`,
+        message:
+          nextPlanId === 'free'
+            ? `${u.email} moved to Explorer — active listings auto-paused and counterparty alerts suppressed.`
+            : `${u.email} updated to ${getPlanDisplayName(nextPlanId)} (30 days). Entitlements refreshed immediately.`,
       })
-      void loadGovernanceTelemetry()
+      await loadGovernanceTelemetry()
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleAdminDataRoomDecision = async (
+    requestId: string,
+    decision: 'approved' | 'declined' | 'revoked',
+  ) => {
+    setBusyId(`dr:${requestId}`)
+    try {
+      const note = dataRoomDecisionNotes[requestId]?.trim() || null
+      const res = await updateJvDataRoomRequestDecision(requestId, decision, note)
+      if (res.error || !res.request) {
+        setFeedback({
+          type: 'error',
+          message: res.error || 'Could not update JV Data Room access request.',
+        })
+        return
+      }
+      setAdminDataRoomRequests((prev) =>
+        prev.map((r) => (r.id === requestId ? res.request! : r)),
+      )
+      setFeedback({
+        type: 'success',
+        message: `JV Data Room request marked as ${decision}.`,
+      })
     } finally {
       setBusyId(null)
     }
@@ -815,7 +899,7 @@ export function MasterAdminDashboard({
   const handleModerate = async (params: {
     id: string
     type: 'SERVICE' | 'OPPORTUNITY' | 'PROJECT' | 'QUOTE'
-    action: 'APPROVE' | 'REJECT' | 'HIDE' | 'TOGGLE_FEATURED'
+    action: 'APPROVE' | 'REJECT' | 'HIDE' | 'CLOSE' | 'TOGGLE_FEATURED'
     title: string
     currentFeatured?: boolean
   }) => {
@@ -833,9 +917,17 @@ export function MasterAdminDashboard({
         setFeedback({ type: 'error', message: res.error })
         return
       }
+      const actionLabel =
+        params.action === 'APPROVE'
+          ? 'Live'
+          : params.action === 'HIDE'
+            ? 'Paused'
+            : params.action === 'CLOSE'
+              ? 'Closed'
+              : params.action
       setFeedback({
         type: 'success',
-        message: `${params.action} applied to ${params.type} "${params.title}". Audit log recorded.`,
+        message: `${params.type} "${params.title}" updated → ${actionLabel}. Audit log recorded.`,
       })
       await loadGovernanceTelemetry()
     } finally {
@@ -1289,17 +1381,6 @@ export function MasterAdminDashboard({
                     const applicantProfile =
                       APPLICANT_VERIFICATION_PROFILES[inferredApplicantType]
                     const activePlanLabel = planByUserId.get(u.id)?.label || 'Explorer'
-                    const currentLevel = normalizeVerificationLevel(
-                      u.verification_level,
-                      u.verification_status,
-                    )
-                    const draftLevel: VerificationLevelCode =
-                      levelDraftMap[u.id] ??
-                      (latestSub?.requested_level
-                        ? latestSub.requested_level
-                        : currentLevel !== 'L0'
-                          ? currentLevel
-                          : applicantProfile.recommendedLevel)
                     const isPreviewOpen =
                       Boolean(latestSub) && expandedSubmissionId === latestSub?.id
                     const docCount =
@@ -1324,7 +1405,6 @@ export function MasterAdminDashboard({
                               <span className="rounded-full border border-[#B85D19]/30 bg-[#FBF7F0] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#B85D19]">
                                 {applicantProfile.label}
                               </span>
-                              <VerificationBadge level={currentLevel} />
                             </div>
 
                             <div>
@@ -1425,64 +1505,52 @@ export function MasterAdminDashboard({
 
                           {/* Assessment Controls */}
                           <div className="flex w-full flex-col gap-2.5 lg:w-80 lg:shrink-0">
-                            <div className="grid grid-cols-1 gap-2">
-                              <label className="block">
-                                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
-                                  Verification Level (L1–L4)
-                                </span>
-                                <select
-                                  value={draftLevel}
-                                  onChange={(e) =>
-                                    setLevelDraftMap((prev) => ({
-                                      ...prev,
-                                      [u.id]: e.target.value as VerificationLevelCode,
-                                    }))
-                                  }
-                                  className="mt-1 min-h-[38px] w-full rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-2.5 py-1.5 text-xs text-[#1C1917]"
-                                >
-                                  {VERIFICATION_LEVEL_LIST.filter((v) => v.code !== 'L0').map(
-                                    (v) => (
-                                      <option key={v.code} value={v.code}>
-                                        {v.code} · {v.title}
-                                      </option>
-                                    ),
-                                  )}
-                                </select>
-                              </label>
-
-                              <input
-                                type="text"
-                                placeholder="Reviewer note or clarification request..."
-                                value={verifNotesMap[u.id] ?? ''}
-                                onChange={(e) =>
-                                  setVerifNotesMap((prev) => ({
-                                    ...prev,
-                                    [u.id]: e.target.value,
-                                  }))
-                                }
-                                className="min-h-[38px] w-full rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-3 py-1.5 text-xs text-[#1C1917] placeholder-[#8C857B]"
-                              />
-                            </div>
+                            <input
+                              type="text"
+                              placeholder="Reviewer note or clarification request..."
+                              value={verifNotesMap[u.id] ?? ''}
+                              onChange={(e) =>
+                                setVerifNotesMap((prev) => ({
+                                  ...prev,
+                                  [u.id]: e.target.value,
+                                }))
+                              }
+                              className="min-h-[38px] w-full rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-3 py-1.5 text-xs text-[#1C1917] placeholder-[#8C857B] focus:border-[#B85D19] focus:bg-white focus:outline-none"
+                            />
 
                             <div className="flex flex-wrap gap-2">
+                              {normStatus !== 'verified' ? (
+                                <button
+                                  type="button"
+                                  disabled={busyId === u.id}
+                                  onClick={() =>
+                                    void handleVerifyUser(u, 'VERIFY', latestSub?.id)
+                                  }
+                                  className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#B85D19] px-3.5 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12] disabled:opacity-50"
+                                >
+                                  <CheckCircle2 size={14} />
+                                  Approve Verified Counterparty
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={busyId === u.id}
+                                  onClick={() =>
+                                    void handleVerifyUser(u, 'REVOKE', latestSub?.id)
+                                  }
+                                  className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E5B4B4] bg-[#FEE2E2] px-3.5 py-2 text-xs font-semibold text-[#7F1D1D] transition hover:bg-[#FECACA] disabled:opacity-50"
+                                >
+                                  <ShieldOff size={14} />
+                                  Revoke &amp; Auto-Pause
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 disabled={busyId === u.id}
                                 onClick={() =>
-                                  void handleVerifyUser(u, 'VERIFY', draftLevel, latestSub?.id)
+                                  void handleVerifyUser(u, 'REJECT', latestSub?.id)
                                 }
-                                className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#B85D19] px-3.5 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12] disabled:opacity-50"
-                              >
-                                <CheckCircle2 size={14} />
-                                Approve Verified Account
-                              </button>
-                              <button
-                                type="button"
-                                disabled={busyId === u.id}
-                                onClick={() =>
-                                  void handleVerifyUser(u, 'REJECT', undefined, latestSub?.id)
-                                }
-                                className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-danger/35 bg-danger/10 px-3.5 py-2 text-xs font-semibold text-danger transition hover:bg-danger/20 disabled:opacity-50"
+                                className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E5B4B4] bg-[#FEE2E2]/70 px-3.5 py-2 text-xs font-semibold text-[#7F1D1D] transition hover:bg-[#FEE2E2] disabled:opacity-50"
                               >
                                 <XCircle size={14} />
                                 Request Clarification
@@ -1568,7 +1636,9 @@ export function MasterAdminDashboard({
             referenceCode: string
             locationLabel: string
             gisPrecision: 'Exact GPS' | 'District-level'
-            isSuspended: boolean
+            lifecycle: AdminListingLifecycle
+            isProcurementTender: boolean
+            submissionDeadline: string | null
             createdAt: string
           }
 
@@ -1584,7 +1654,9 @@ export function MasterAdminDashboard({
               const hasParsedGps =
                 typeof details?.coordinates === 'string' &&
                 parseAndValidateTanzaniaCoordinates(details.coordinates).ok
-              const norm = normalizeDisplayStatus(o.status, o.approved)
+              const isTender =
+                o.opportunity_mode === 'procurement_tender' ||
+                details?.opportunityMode === 'procurement_tender'
               return {
                 id: o.id,
                 kind: 'OPPORTUNITY' as const,
@@ -1598,12 +1670,13 @@ export function MasterAdminDashboard({
                   hasNumericGps || hasParsedGps
                     ? ('Exact GPS' as const)
                     : ('District-level' as const),
-                isSuspended: norm === 'hidden' || norm === 'rejected',
+                lifecycle: resolveAdminListingLifecycle(o.status, o.approved),
+                isProcurementTender: isTender,
+                submissionDeadline: o.submission_deadline ?? null,
                 createdAt: o.created_at,
               }
             }),
             ...services.map((s) => {
-              const norm = normalizeDisplayStatus(s.status, s.approved)
               return {
                 id: s.id,
                 kind: 'SERVICE' as const,
@@ -1614,7 +1687,9 @@ export function MasterAdminDashboard({
                 referenceCode: s.reference_code,
                 locationLabel: s.regional_coverage,
                 gisPrecision: 'District-level' as const,
-                isSuspended: norm === 'hidden' || norm === 'rejected',
+                lifecycle: resolveAdminListingLifecycle(s.status, s.approved),
+                isProcurementTender: false,
+                submissionDeadline: null,
                 createdAt: s.created_at,
               }
             }),
@@ -1623,8 +1698,7 @@ export function MasterAdminDashboard({
           const q = oversightSearch.trim().toLowerCase()
           const filteredOversight = allItems.filter((item) => {
             if (oversightKind !== 'ALL' && item.kind !== oversightKind) return false
-            if (oversightState === 'active' && item.isSuspended) return false
-            if (oversightState === 'suspended' && !item.isSuspended) return false
+            if (oversightState !== 'ALL' && item.lifecycle !== oversightState) return false
             if (!q) return true
             const owner = profileMap.get(item.userId)
             return (
@@ -1640,17 +1714,17 @@ export function MasterAdminDashboard({
           return (
             <div className="space-y-6">
               {/* Post-Publication Live Listings Oversight */}
-              <section className="space-y-5 rounded-2xl border border-[#E4DDD0] bg-[#FAF8F5] p-6">
-                <div className="flex flex-col justify-between gap-4 border-b border-[#EAE4DA] pb-4 lg:flex-row lg:items-end">
+              <section className="space-y-5 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6">
+                <div className="flex flex-col justify-between gap-4 border-b border-[#E6DFD3] pb-4 lg:flex-row lg:items-end">
                   <div>
                     <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#B85D19]">
                       Post-Publication Governance &amp; Safety
                     </span>
                     <h2 className="mt-1 font-display text-2xl font-medium text-[#1C1917] tabular-nums">
-                      Live Listings Oversight ({filteredOversight.length})
+                      Listings, Reverse Tenders &amp; JV Data Room Oversight ({filteredOversight.length})
                     </h2>
                     <p className="mt-1 text-xs text-[#57534E]">
-                      Verified paid members publish directly without per-listing gates. Monitor active quotas, GIS placement accuracy, and suspend listings or revoke verification immediately when needed.
+                      Monitor Asset / JV / Offtake listings and Procurement / Subcontract Tenders, set Live / Paused / Closed states, inspect Institutional JV Data Room files, or revoke verification to auto-pause immediately.
                     </p>
                   </div>
 
@@ -1684,13 +1758,14 @@ export function MasterAdminDashboard({
                       aria-label="Filter oversight by listing state"
                       value={oversightState}
                       onChange={(e) =>
-                        setOversightState(e.target.value as 'ALL' | 'active' | 'suspended')
+                        setOversightState(e.target.value as 'ALL' | AdminListingLifecycle)
                       }
                       className="h-9 rounded-lg border border-[#DDD4C4] bg-white px-2.5 text-xs text-[#1C1917]"
                     >
                       <option value="ALL">All States</option>
-                      <option value="active">Live / Active</option>
-                      <option value="suspended">Suspended</option>
+                      <option value="Live">Live</option>
+                      <option value="Paused">Paused</option>
+                      <option value="Closed">Closed</option>
                     </select>
                   </div>
                 </div>
@@ -1717,6 +1792,15 @@ export function MasterAdminDashboard({
                         planMeta.maxListings < 0
                           ? `${planMeta.planName} · ${usedCount} / Unlimited`
                           : `${planMeta.planName} · ${usedCount} / ${planMeta.maxListings} active`
+                      const isExpiredTender = Boolean(
+                        item.isProcurementTender &&
+                          item.submissionDeadline &&
+                          Date.parse(item.submissionDeadline) <= Date.now(),
+                      )
+                      const dataRoomCount =
+                        item.kind === 'OPPORTUNITY'
+                          ? (adminDataRoomCounts[item.id] ?? 0)
+                          : 0
 
                       return (
                         <article
@@ -1727,14 +1811,23 @@ export function MasterAdminDashboard({
                             <div className="min-w-0 flex-1 space-y-2">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span
-                                  className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                                    item.isSuspended
-                                      ? 'border-danger/35 bg-danger/10 text-danger'
-                                      : 'border-moss/35 bg-moss-light text-moss'
-                                  }`}
+                                  className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${adminLifecycleSelectClasses(item.lifecycle)}`}
                                 >
-                                  {item.isSuspended ? 'Suspended' : 'Live'}
+                                  {item.lifecycle}
                                 </span>
+                                {item.kind === 'OPPORTUNITY' && (
+                                  <span
+                                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                                      item.isProcurementTender
+                                        ? 'border-[#B85D19]/40 bg-[#FDF6EE] text-[#9A470E]'
+                                        : 'border-[#DDD4C4] bg-[#F3EFE6] text-[#1C1917]'
+                                    }`}
+                                  >
+                                    {item.isProcurementTender
+                                      ? 'Procurement / Subcontract Tender'
+                                      : 'Asset / JV / Offtake'}
+                                  </span>
+                                )}
                                 <span className="rounded bg-[#1C1917] px-2 py-0.5 font-mono text-[10px] font-semibold text-gold">
                                   {item.kind} · {item.referenceCode}
                                 </span>
@@ -1754,6 +1847,17 @@ export function MasterAdminDashboard({
                                   {owner?.email ? ` (${owner.email})` : ''}
                                 </span>
                                 <span>· {quotaLabel}</span>
+                                {item.isProcurementTender && item.submissionDeadline && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 font-semibold ${
+                                      isExpiredTender ? 'text-[#7F1D1D]' : 'text-[#B85D19]'
+                                    }`}
+                                  >
+                                    <Calendar size={11} />
+                                    Deadline: {new Date(item.submissionDeadline).toLocaleString()}
+                                    {isExpiredTender ? ' (Expired)' : ''}
+                                  </span>
+                                )}
                               </div>
 
                               <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -1763,7 +1867,7 @@ export function MasterAdminDashboard({
                                 <span
                                   className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold ${
                                     item.gisPrecision === 'Exact GPS'
-                                      ? 'border-moss/35 bg-moss-light text-moss'
+                                      ? 'border-[#B7D7C4] bg-[#E7F3EC] text-[#14532D]'
                                       : 'border-[#B85D19]/30 bg-[#FBF7F0] text-[#B85D19]'
                                   }`}
                                 >
@@ -1774,44 +1878,201 @@ export function MasterAdminDashboard({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-                              <button
-                                type="button"
+                              <label htmlFor={`admin-lifecycle-${item.id}`} className="sr-only">
+                                Status for {item.title}
+                              </label>
+                              <select
+                                id={`admin-lifecycle-${item.id}`}
                                 disabled={busyId === item.id}
-                                onClick={() =>
+                                value={item.lifecycle}
+                                onChange={(e) => {
+                                  const next = e.target.value as AdminListingLifecycle
+                                  if (next === item.lifecycle) return
+                                  const action =
+                                    next === 'Live'
+                                      ? 'APPROVE'
+                                      : next === 'Closed'
+                                        ? 'CLOSE'
+                                        : 'HIDE'
                                   void handleModerate({
                                     id: item.id,
                                     type: item.kind,
-                                    action: item.isSuspended ? 'APPROVE' : 'HIDE',
+                                    action,
                                     title: item.title,
                                   })
-                                }
-                                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
-                                  item.isSuspended
-                                    ? 'border-moss/40 bg-moss text-[#FAF8F5] hover:opacity-90'
-                                    : 'border-[#1C1917]/25 bg-[#FAF8F5] text-[#1C1917] hover:border-[#B85D19] hover:text-[#B85D19]'
-                                }`}
+                                }}
+                                className={`min-h-[38px] cursor-pointer rounded-xl border px-3 py-1.5 font-sans text-xs font-semibold outline-none transition disabled:opacity-50 ${adminLifecycleSelectClasses(item.lifecycle)}`}
                               >
-                                {item.isSuspended ? (
-                                  <>
-                                    <Eye size={13} /> Unsuspend Listing
-                                  </>
-                                ) : (
-                                  <>
-                                    <EyeOff size={13} /> Suspend Listing
-                                  </>
-                                )}
-                              </button>
+                                <option value="Live">Live</option>
+                                <option value="Paused">Paused</option>
+                                <option value="Closed">Closed</option>
+                              </select>
+
+                              {item.kind === 'OPPORTUNITY' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveAdminDataRoomModal({
+                                      opportunityId: item.id,
+                                      opportunityTitle: item.title,
+                                    })
+                                  }
+                                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
+                                >
+                                  <FolderLock size={13} className="text-[#B85D19]" />
+                                  <span>
+                                    JV Data Room{dataRoomCount > 0 ? ` (${dataRoomCount})` : ''}
+                                  </span>
+                                </button>
+                              )}
 
                               {owner && issuerStatus === 'verified' && owner.role !== 'admin' && (
                                 <button
                                   type="button"
                                   disabled={busyId === owner.id}
                                   onClick={() => void handleVerifyUser(owner, 'REVOKE')}
-                                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-danger/35 bg-danger/10 px-3.5 py-1.5 text-xs font-semibold text-danger transition hover:bg-danger/20 disabled:opacity-50"
+                                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#E5B4B4] bg-[#FEE2E2] px-3 py-1.5 text-xs font-semibold text-[#7F1D1D] transition hover:bg-[#FECACA] disabled:opacity-50"
                                 >
                                   <ShieldOff size={13} /> Revoke Verification
                                 </button>
                               )}
+                            </div>
+                          </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
+
+              {/* Institutional JV Data Room Access & Attachments Oversight */}
+              <section className="space-y-4 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6DFD3] pb-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <FolderLock size={17} className="text-[#B85D19]" />
+                      <h2 className="font-display text-2xl font-medium text-[#1C1917] tabular-nums">
+                        Institutional JV Data Room Oversight ({adminDataRoomRequests.length})
+                      </h2>
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#57534E]">
+                      Admin-only review of confidential JV Data Room requests and private attachments (zero private KYC documents exposed publicly).
+                    </p>
+                  </div>
+                </div>
+
+                {adminDataRoomRequests.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-[#57534E]">
+                    No Institutional JV Data Room access requests submitted yet.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {adminDataRoomRequests.map((req) => {
+                      const reqOwner = profileMap.get(req.owner_id)
+                      const isBusy = busyId === `dr:${req.id}`
+                      const noteValue =
+                        req.id in dataRoomDecisionNotes
+                          ? dataRoomDecisionNotes[req.id]
+                          : (req.owner_decision_note ?? '')
+                      return (
+                        <article
+                          key={req.id}
+                          className="rounded-xl border border-[#DDD4C4] bg-white p-4"
+                        >
+                          <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-start">
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${dataRoomRequestPillClasses(req.status)}`}
+                                >
+                                  {req.status}
+                                </span>
+                                {req.nda_acknowledged && (
+                                  <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1C1917]">
+                                    NDA Acknowledged
+                                  </span>
+                                )}
+                                <span className="font-mono text-[10.5px] text-[#57534E] tabular-nums">
+                                  {new Date(req.created_at).toLocaleDateString()}
+                                </span>
+                              </div>
+                              <h3 className="font-display text-base font-medium text-[#1C1917]">
+                                {req.opportunity_title}
+                              </h3>
+                              <p className="font-mono text-[11px] text-[#57534E]">
+                                Requester: <strong className="text-[#1C1917]">{req.requester_name}</strong>
+                                {req.requester_organization ? ` · ${req.requester_organization}` : ''}
+                                {reqOwner?.email ? ` · Owner: ${reqOwner.email}` : ''}
+                              </p>
+                              <p className="rounded-lg border border-[#EFEAE0] bg-[#FAF8F5] px-3 py-2 text-xs text-[#3F3F46]">
+                                {req.purpose}
+                              </p>
+                            </div>
+
+                            <div className="flex w-full flex-col gap-2 lg:w-80 lg:shrink-0">
+                              <input
+                                type="text"
+                                maxLength={600}
+                                value={noteValue}
+                                onChange={(e) =>
+                                  setDataRoomDecisionNotes((prev) => ({
+                                    ...prev,
+                                    [req.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder="Decision note (optional)..."
+                                className="min-h-[36px] rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-3 py-1.5 text-xs text-[#1C1917] focus:border-[#B85D19] focus:bg-white focus:outline-none"
+                              />
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {req.status !== 'approved' && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      void handleAdminDataRoomDecision(req.id, 'approved')
+                                    }
+                                    className="min-h-[34px] rounded-lg bg-[#14532D] px-3 py-1 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#166534] disabled:opacity-50"
+                                  >
+                                    Approve
+                                  </button>
+                                )}
+                                {req.status === 'pending' && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      void handleAdminDataRoomDecision(req.id, 'declined')
+                                    }
+                                    className="min-h-[34px] rounded-lg border border-[#E5B4B4] bg-[#FEE2E2] px-3 py-1 text-xs font-semibold text-[#7F1D1D] transition hover:bg-[#FECACA] disabled:opacity-50"
+                                  >
+                                    Decline
+                                  </button>
+                                )}
+                                {req.status === 'approved' && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      void handleAdminDataRoomDecision(req.id, 'revoked')
+                                    }
+                                    className="min-h-[34px] rounded-lg border border-[#E5B4B4] bg-[#FEE2E2] px-3 py-1 text-xs font-semibold text-[#7F1D1D] transition hover:bg-[#FECACA] disabled:opacity-50"
+                                  >
+                                    Revoke Access
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveAdminDataRoomModal({
+                                      opportunityId: req.opportunity_id,
+                                      opportunityTitle: req.opportunity_title,
+                                    })
+                                  }
+                                  className="min-h-[34px] rounded-lg border border-[#DDD4C4] bg-white px-3 py-1 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
+                                >
+                                  Inspect Files
+                                </button>
+                              </div>
                             </div>
                           </div>
                         </article>
@@ -1910,16 +2171,32 @@ export function MasterAdminDashboard({
           )
         })()}
 
-        {/* TAB 2: USER MANAGEMENT & 5-TIER (L0–L4) VERIFICATION PIPELINE */}
-        {activeTab === 'users' && (
-          <section className="space-y-5 rounded-2xl border border-ink/12 bg-[#FCFBF8] p-6">
+        {/* TAB 2: USERS & ACCOUNT STANDING (Universal Badges + Direct Plan & Standing Apply) */}
+        {activeTab === 'users' && (() => {
+          const userPlanById = new Map<string, SubscriptionPlanId>()
+          for (const sub of billingSubs) {
+            if (sub.status === 'active' && (sub.plan_id === 'pro' || sub.plan_id === 'enterprise')) {
+              userPlanById.set(sub.user_id, sub.plan_id)
+            }
+          }
+          for (const row of billingLedger) {
+            if (!userPlanById.has(row.user_id) && row.account_state === 'active') {
+              const p = row.plan_id as SubscriptionPlanId
+              if (p === 'pro' || p === 'enterprise') {
+                userPlanById.set(row.user_id, p)
+              }
+            }
+          }
+
+          return (
+          <section className="space-y-5 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6">
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
               <div>
-                <h2 className="font-display text-2xl font-semibold tabular-nums">
-                  User Directory &amp; L0–L4 Verification ({filteredUsers.length} / {users.length})
+                <h2 className="font-display text-2xl font-medium text-[#1C1917] tabular-nums">
+                  Users &amp; Account Standing ({filteredUsers.length} / {users.length})
                 </h2>
-                <p className="text-xs text-stone">
-                  Assign 5-tier verification levels (L0–L4, decoupled from subscription plans), inspect lazy-loaded documents, manage roles, or suspend accounts.
+                <p className="mt-0.5 text-xs text-[#57534E]">
+                  Manage one-time Verified Counterparty standing and subscription tiers. Setting a user to Unverified Account or Explorer immediately auto-pauses their active listings and suppresses alerts.
                 </p>
               </div>
 
@@ -1929,7 +2206,7 @@ export function MasterAdminDashboard({
                     Search Members
                   </label>
                   <div className="relative">
-                    <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone" />
+                    <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#57534E]" />
                     <input
                       id="admin-user-search"
                       type="search"
@@ -1943,7 +2220,7 @@ export function MasterAdminDashboard({
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="admin-user-filter" className="label !mb-1 !text-[10px]">
-                    Verification Filter
+                    Account Standing Filter
                   </label>
                   <select
                     id="admin-user-filter"
@@ -1952,10 +2229,10 @@ export function MasterAdminDashboard({
                     className="field !min-h-[44px] sm:!min-h-[36px] !w-full sm:!w-auto shrink-0 !py-1.5 !text-base sm:!text-xs"
                   >
                     <option value="ALL">All Users</option>
-                    <option value="pending">Pending Verification</option>
-                    <option value="verified">Verified (L1–L4)</option>
-                    <option value="unverified">Unverified (L0)</option>
-                    <option value="rejected">Rejected</option>
+                    <option value="verified">Verified Counterparty</option>
+                    <option value="pending">Verification Under Review</option>
+                    <option value="unverified">Unverified Account</option>
+                    <option value="rejected">Clarification Needed</option>
                     <option value="suspended">Suspended</option>
                   </select>
                 </div>
@@ -1965,12 +2242,23 @@ export function MasterAdminDashboard({
             <div className="space-y-3">
               {filteredUsers.map((u) => {
                 const isSelf = u.id === session.user.id
-                const verifStatus = u.verification_status || 'unverified'
-                const currentLevel = normalizeVerificationLevel(
+                const normStatus = normalizeAccountVerificationStatus(
+                  u.verification_status,
                   u.verification_level,
-                  verifStatus,
+                  u.role === 'admin',
                 )
-                const selectedDraftLevel = levelDraftMap[u.id] ?? currentLevel
+                const currentStandingKey: 'verified' | 'pending_review' | 'unverified' =
+                  normStatus === 'verified'
+                    ? 'verified'
+                    : normStatus === 'pending_review'
+                      ? 'pending_review'
+                      : 'unverified'
+                const draftStanding = standingDraftMap[u.id] ?? currentStandingKey
+                const currentPlanId: SubscriptionPlanId =
+                  u.role === 'admin'
+                    ? 'enterprise'
+                    : (userPlanById.get(u.id) ?? 'free')
+                const draftPlanId = userPlanDraftMap[u.id] ?? currentPlanId
                 const latestSub = latestSubmissionByUser.get(u.id)
                 const isExpanded =
                   Boolean(latestSub) && expandedSubmissionId === latestSub?.id
@@ -1979,71 +2267,55 @@ export function MasterAdminDashboard({
                 return (
                   <div
                     key={u.id}
-                    className="rounded-xl border border-ink/12 bg-paper/60 p-4 transition-colors hover:border-ochre/40"
+                    className="rounded-xl border border-[#DDD4C4] bg-white p-4 transition-colors hover:border-[#B85D19]/50"
                   >
-                    <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+                    <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-start">
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-display text-base font-semibold text-ink">
+                          <span className="font-display text-lg font-medium text-[#1C1917]">
                             {u.full_name || 'Unnamed Member'}
                           </span>
-                          <VerificationBadge level={currentLevel} size="sm" showQuota />
-                          {verifStatus === 'verified' ? (
-                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-moss/40 bg-moss-light px-2 py-0.5 font-mono text-[10px] font-semibold text-moss">
-                              <BadgeCheck size={11} /> Verified
-                            </span>
-                          ) : (
-                            <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${verificationBadgeClasses(verifStatus)}`}>
-                              {verifStatus === 'pending' ? (
-                                <Clock size={11} />
-                              ) : verifStatus === 'rejected' ? (
-                                <XCircle size={11} />
-                              ) : (
-                                <ShieldAlert size={11} />
-                              )}
-                              {verifStatus}
-                            </span>
-                          )}
-                          <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${u.role === 'admin' ? 'border-gold/60 bg-ink text-gold' : 'border-ink/15 bg-white text-stone'}`}>
+                          <AccountVerificationStatusPill status={normStatus} />
+                          <span className="shrink-0 rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1C1917]">
+                            {getPlanDisplayName(currentPlanId)}
+                          </span>
+                          <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${u.role === 'admin' ? 'border-gold/60 bg-[#1C1917] text-gold' : 'border-[#DDD4C4] bg-white text-[#57534E]'}`}>
                             {u.role}
                           </span>
                           {u.status === 'suspended' && (
-                            <span className="shrink-0 rounded-full border border-danger/40 bg-danger/15 px-2 py-0.5 font-mono text-[10px] uppercase text-danger">
+                            <span className="shrink-0 rounded-full border border-[#E5B4B4] bg-[#FEE2E2] px-2 py-0.5 font-mono text-[10px] uppercase text-[#7F1D1D]">
                               Suspended
                             </span>
                           )}
                         </div>
-                        <p className="font-mono text-xs text-stone tabular-nums">
+                        <p className="font-mono text-xs text-[#57534E] tabular-nums">
                           {u.email}
                           {u.company_name ? ` · ${u.company_name}` : ''}
                           {u.phone ? ` · ${u.phone}` : ''}
                           {` · Joined ${new Date(u.created_at).toLocaleDateString()}`}
                         </p>
                         {u.verification_notes && (
-                          <p className="text-xs text-ink/75">
+                          <p className="text-xs text-[#3F3F46]">
                             Reviewer Note: <span className="italic">{u.verification_notes}</span>
                           </p>
                         )}
 
-                        {/* Lightweight Verification Submission Summary + Lazy Preview Expander */}
+                        {/* Lightweight Verification Submission Summary + Lazy Private Preview Expander */}
                         {latestSub && (
-                          <div className="mt-2 rounded-lg border border-ink/10 bg-white/80 px-3 py-2 text-xs">
+                          <div className="mt-2 rounded-lg border border-[#E6DFD3] bg-[#FAF8F5] px-3 py-2 text-xs">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums">
-                                <span className="rounded bg-ochre/15 px-1.5 py-0.5 font-semibold text-ochre">
-                                  Requested {latestSub.requested_level}
-                                </span>
-                                <span className="text-stone">
+                                <span className="text-[#3F3F46]">
                                   {latestSub.company_name}
                                   {latestSub.licence_reference ? ` · Ref: ${latestSub.licence_reference}` : ''}
                                 </span>
                                 {Array.isArray(latestSub.documents) && latestSub.documents.length > 0 ? (
-                                  <span className="rounded border border-moss/30 bg-moss-light px-1.5 py-0.5 font-semibold text-moss">
+                                  <span className="rounded-full border border-[#B7D7C4] bg-[#E7F3EC] px-2 py-0.5 text-[10px] font-semibold text-[#14532D]">
                                     {latestSub.documents.length}{' '}
                                     {latestSub.documents.length === 1 ? 'document' : 'documents'}
                                   </span>
                                 ) : latestSub.document_name ? (
-                                  <span className="text-ink/75">
+                                  <span className="text-[#57534E]">
                                     · {latestSub.document_name}
                                     {latestSub.document_size_bytes
                                       ? ` (${formatBytesCompact(latestSub.document_size_bytes)})`
@@ -2054,7 +2326,7 @@ export function MasterAdminDashboard({
                               <button
                                 type="button"
                                 onClick={() => void handleToggleSubmissionPreview(latestSub.id)}
-                                className="inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded border border-ink/15 bg-paper px-2 py-1 font-mono text-[10px] font-semibold text-ink transition-colors hover:border-ochre hover:text-ochre"
+                                className="inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded-lg border border-[#DDD4C4] bg-white px-2.5 py-1 font-mono text-[10px] font-semibold text-[#1C1917] transition-colors hover:border-[#B85D19] hover:text-[#B85D19]"
                               >
                                 <Eye size={12} />
                                 {isExpanded ? 'Hide Details' : 'Inspect Submission'}
@@ -2063,16 +2335,18 @@ export function MasterAdminDashboard({
                             </div>
 
                             {isExpanded && (
-                              <div className="mt-2.5 border-t border-ink/10 pt-2.5">
+                              <div className="mt-2.5 border-t border-[#E6DFD3] pt-2.5">
                                 {loadingPreviewId === latestSub.id ? (
-                                  <p className="font-mono text-[11px] text-stone">
+                                  <p className="font-mono text-[11px] text-[#57534E]">
                                     Loading submission details &amp; signed document previews...
                                   </p>
                                 ) : loadedPreview ? (
                                   <div className="space-y-3">
                                     {loadedPreview.notes && (
-                                      <p className="text-xs text-ink/85">
-                                        <strong>Applicant Notes:</strong> {loadedPreview.notes}
+                                      <p className="text-xs text-[#3F3F46]">
+                                        <strong>Applicant Notes:</strong>{' '}
+                                        {extractApplicantTypeFromNotes(loadedPreview.notes).cleanNotes ||
+                                          loadedPreview.notes}
                                       </p>
                                     )}
                                     {loadedPreview.documents && loadedPreview.documents.length > 0 ? (
@@ -2080,14 +2354,14 @@ export function MasterAdminDashboard({
                                         {loadedPreview.documents.map((doc) => (
                                           <div
                                             key={`${loadedPreview.id}-${doc.slotKey}-${doc.fileName}`}
-                                            className="rounded-lg border border-ink/12 bg-paper/75 p-2.5"
+                                            className="rounded-lg border border-[#DDD4C4] bg-white p-2.5"
                                           >
                                             <div className="flex items-start justify-between gap-2">
                                               <div className="min-w-0">
-                                                <p className="text-[11.5px] font-semibold text-ink">
+                                                <p className="text-[11.5px] font-semibold text-[#1C1917]">
                                                   {doc.label}
                                                 </p>
-                                                <p className="mt-0.5 truncate font-mono text-[10px] text-stone tabular-nums">
+                                                <p className="mt-0.5 truncate font-mono text-[10px] text-[#57534E] tabular-nums">
                                                   {doc.fileName}
                                                   {doc.size > 0
                                                     ? ` · ${formatBytesCompact(doc.size)}`
@@ -2095,7 +2369,7 @@ export function MasterAdminDashboard({
                                                 </p>
                                               </div>
                                               {doc.required !== undefined && (
-                                                <span className="shrink-0 rounded border border-ink/12 bg-white px-1.5 py-0.5 font-mono text-[9px] uppercase text-stone">
+                                                <span className="shrink-0 rounded border border-[#DDD4C4] bg-[#FAF8F5] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#57534E]">
                                                   {doc.required ? 'Required' : 'Optional'}
                                                 </span>
                                               )}
@@ -2107,7 +2381,7 @@ export function MasterAdminDashboard({
                                                     href={doc.signedUrl}
                                                     target="_blank"
                                                     rel="noreferrer"
-                                                    className="block max-w-xs overflow-hidden rounded-md border border-ink/15"
+                                                    className="block max-w-xs overflow-hidden rounded-md border border-[#DDD4C4]"
                                                   >
                                                     <img
                                                       src={doc.signedUrl}
@@ -2121,14 +2395,14 @@ export function MasterAdminDashboard({
                                                   href={doc.signedUrl}
                                                   target="_blank"
                                                   rel="noreferrer"
-                                                  className="inline-flex items-center gap-1.5 rounded-md border border-ochre/40 bg-ochre/10 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-ochre hover:bg-ochre/20"
+                                                  className="inline-flex items-center gap-1.5 rounded-md border border-[#B85D19]/35 bg-[#FDF6EE] px-2.5 py-1 font-mono text-[10.5px] font-semibold text-[#B85D19] hover:bg-[#B85D19] hover:text-[#FAF8F5]"
                                                 >
                                                   <ExternalLink size={11} />
                                                   Open Document (Signed 5m Link)
                                                 </a>
                                               </div>
                                             ) : (
-                                              <p className="mt-1.5 font-mono text-[10.5px] text-stone">
+                                              <p className="mt-1.5 font-mono text-[10.5px] text-[#57534E]">
                                                 {doc.warning || 'Signed preview unavailable.'}
                                               </p>
                                             )}
@@ -2141,13 +2415,13 @@ export function MasterAdminDashboard({
                                           href={loadedPreview.signedUrl}
                                           target="_blank"
                                           rel="noreferrer"
-                                          className="block max-w-xs overflow-hidden rounded-lg border border-ink/15"
+                                          className="block max-w-xs overflow-hidden rounded-lg border border-[#DDD4C4]"
                                         >
                                           <img
                                             src={loadedPreview.signedUrl}
                                             alt={loadedPreview.document_name || 'Verification document'}
                                             loading="lazy"
-                                            className="max-h-48 w-full object-contain bg-paper"
+                                            className="max-h-48 w-full object-contain bg-[#FAF8F5]"
                                           />
                                         </a>
                                       ) : (
@@ -2155,20 +2429,20 @@ export function MasterAdminDashboard({
                                           href={loadedPreview.signedUrl}
                                           target="_blank"
                                           rel="noreferrer"
-                                          className="inline-flex items-center gap-1.5 rounded-md border border-ochre/40 bg-ochre/10 px-3 py-1.5 font-mono text-[11px] font-semibold text-ochre hover:bg-ochre/20"
+                                          className="inline-flex items-center gap-1.5 rounded-md border border-[#B85D19]/35 bg-[#FDF6EE] px-3 py-1.5 font-mono text-[11px] font-semibold text-[#B85D19] hover:bg-[#B85D19] hover:text-[#FAF8F5]"
                                         >
                                           <ExternalLink size={12} />
                                           Open {loadedPreview.document_name || 'Document'} (Signed 5m Link)
                                         </a>
                                       )
                                     ) : (
-                                      <p className="font-mono text-[11px] text-stone">
+                                      <p className="font-mono text-[11px] text-[#57534E]">
                                         {loadedPreview.warning || 'No attached document files for this submission.'}
                                       </p>
                                     )}
                                   </div>
                                 ) : (
-                                  <p className="font-mono text-[11px] text-stone">
+                                  <p className="font-mono text-[11px] text-[#57534E]">
                                     Could not load submission preview.
                                   </p>
                                 )}
@@ -2180,25 +2454,23 @@ export function MasterAdminDashboard({
 
                       <div className="flex shrink-0 flex-wrap items-end gap-2">
                         <div>
-                          <label htmlFor={`verif-lvl-${u.id}`} className="label !mb-1 !text-[9.5px]">
-                            Verification Level
+                          <label htmlFor={`verif-standing-${u.id}`} className="label !mb-1 !text-[9.5px]">
+                            Verification Standing
                           </label>
                           <select
-                            id={`verif-lvl-${u.id}`}
-                            value={selectedDraftLevel}
+                            id={`verif-standing-${u.id}`}
+                            value={draftStanding}
                             onChange={(e) =>
-                              setLevelDraftMap((prev) => ({
+                              setStandingDraftMap((prev) => ({
                                 ...prev,
-                                [u.id]: e.target.value as VerificationLevelCode,
+                                [u.id]: e.target.value as 'verified' | 'pending_review' | 'unverified',
                               }))
                             }
-                            className="field !min-h-[44px] sm:!min-h-[34px] !w-auto shrink-0 !py-1 !text-base sm:!text-xs font-mono"
+                            className="field !min-h-[38px] !w-auto shrink-0 !py-1 !text-xs"
                           >
-                            {VERIFICATION_LEVEL_LIST.map((spec) => (
-                              <option key={spec.code} value={spec.code}>
-                                {spec.code} · {spec.title} (Cap {spec.pilotListingQuota})
-                              </option>
-                            ))}
+                            <option value="verified">Verified Counterparty</option>
+                            <option value="pending_review">Verification Under Review</option>
+                            <option value="unverified">Unverified Account</option>
                           </select>
                         </div>
                         <div>
@@ -2213,62 +2485,53 @@ export function MasterAdminDashboard({
                               setVerifNotesMap((prev) => ({ ...prev, [u.id]: e.target.value }))
                             }
                             placeholder="e.g. BRELA verified"
-                            className="field !min-h-[44px] sm:!min-h-[34px] !w-44 !py-1 !text-base sm:!text-xs"
+                            className="field !min-h-[38px] !w-40 !py-1 !text-xs"
                           />
                         </div>
                         <button
                           type="button"
                           disabled={busyId === u.id}
                           onClick={() =>
-                            void handleSetVerificationLevel(
-                              u,
-                              selectedDraftLevel,
-                              latestSub?.id,
-                            )
+                            void handleApplyUserStanding(u, draftStanding, latestSub?.id)
                           }
-                          className="inline-flex min-h-[44px] sm:min-h-[34px] shrink-0 items-center gap-1 rounded-md border border-ink/25 bg-[#FCFBF8] px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink hover:bg-paper-2 disabled:opacity-50"
+                          className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-xl bg-[#B85D19] px-3.5 py-1.5 text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] disabled:opacity-50"
                         >
-                          Apply {selectedDraftLevel}
+                          {busyId === u.id ? '...' : 'Apply'}
                         </button>
-                        {verifStatus !== 'verified' ? (
-                          <button
-                            type="button"
-                            disabled={busyId === u.id}
-                            onClick={() =>
-                              void handleVerifyUser(
-                                u,
-                                'VERIFY',
-                                latestSub?.requested_level ??
-                                  (selectedDraftLevel !== 'L0' ? selectedDraftLevel : 'L1'),
-                                latestSub?.id,
-                              )
-                            }
-                            className="inline-flex min-h-[44px] sm:min-h-[34px] shrink-0 items-center gap-1 rounded-md bg-ochre px-3.5 py-1.5 text-xs font-semibold text-paper shadow-xs transition-colors hover:bg-ochre-dark disabled:opacity-50"
-                          >
-                            <UserCheck size={13} /> Verify
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={busyId === u.id}
-                            onClick={() => void handleVerifyUser(u, 'REVOKE', 'L0', latestSub?.id)}
-                            className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-md border border-ink/20 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone transition-colors hover:text-ink disabled:opacity-50"
-                          >
-                            <ShieldOff size={13} /> Revoke
-                          </button>
-                        )}
-                        {verifStatus === 'pending' && (
-                          <button
-                            type="button"
-                            disabled={busyId === u.id}
-                            onClick={() => void handleVerifyUser(u, 'REJECT', 'L0', latestSub?.id)}
-                            className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-md border border-danger/40 bg-danger/10 px-2.5 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/20 disabled:opacity-50"
-                          >
-                            <XCircle size={13} /> Reject
-                          </button>
-                        )}
+
                         {!isSelf && (
                           <>
+                            <div>
+                              <label htmlFor={`user-plan-${u.id}`} className="label !mb-1 !text-[9.5px]">
+                                Subscription Plan
+                              </label>
+                              <div className="flex items-center gap-1.5">
+                                <select
+                                  id={`user-plan-${u.id}`}
+                                  value={draftPlanId}
+                                  onChange={(e) =>
+                                    setUserPlanDraftMap((prev) => ({
+                                      ...prev,
+                                      [u.id]: e.target.value as SubscriptionPlanId,
+                                    }))
+                                  }
+                                  className="field !min-h-[38px] !w-auto shrink-0 !py-1 !text-xs"
+                                >
+                                  <option value="free">Explorer</option>
+                                  <option value="pro">Operator Pro</option>
+                                  <option value="enterprise">Institutional / JV Desk</option>
+                                </select>
+                                <button
+                                  type="button"
+                                  disabled={busyId === `plan:${u.id}`}
+                                  onClick={() => void handleApplyUserPlan(u, draftPlanId)}
+                                  className="inline-flex min-h-[38px] shrink-0 items-center rounded-xl border border-[#1C1917] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:bg-[#1C1917] hover:text-[#FAF8F5] disabled:opacity-50"
+                                >
+                                  {busyId === `plan:${u.id}` ? '...' : 'Apply'}
+                                </button>
+                              </div>
+                            </div>
+
                             <button
                               type="button"
                               disabled={busyId === u.id}
@@ -2277,7 +2540,7 @@ export function MasterAdminDashboard({
                                   role: u.role === 'admin' ? 'user' : 'admin',
                                 })
                               }
-                              className="min-h-[32px] shrink-0 rounded-md border border-ink/20 bg-white px-2.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ochre"
+                              className="min-h-[38px] shrink-0 rounded-xl border border-[#DDD4C4] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
                             >
                               {u.role === 'admin' ? 'Demote' : 'Make Admin'}
                             </button>
@@ -2289,7 +2552,7 @@ export function MasterAdminDashboard({
                                   status: u.status === 'suspended' ? 'active' : 'suspended',
                                 })
                               }
-                              className="min-h-[32px] shrink-0 rounded-md border border-ochre/40 bg-ochre/10 px-2.5 py-1.5 text-xs font-semibold text-ochre transition-colors hover:bg-ochre/20"
+                              className="min-h-[38px] shrink-0 rounded-xl border border-[#E6C57A] bg-[#FEF3C7] px-2.5 py-1.5 text-xs font-semibold text-[#78350F] transition hover:bg-[#FDE68A]"
                             >
                               {u.status === 'suspended' ? 'Activate' : 'Suspend'}
                             </button>
@@ -2297,7 +2560,7 @@ export function MasterAdminDashboard({
                               type="button"
                               disabled={busyId === u.id}
                               onClick={() => void handleDeleteUser(u)}
-                              className="min-h-[32px] shrink-0 rounded-md border border-danger/30 p-1.5 text-danger transition-colors hover:bg-danger/10"
+                              className="min-h-[38px] shrink-0 rounded-xl border border-[#E5B4B4] bg-[#FEE2E2]/60 p-2 text-[#7F1D1D] transition hover:bg-[#FEE2E2]"
                               title="Delete profile"
                             >
                               <Trash2 size={14} />
@@ -2311,7 +2574,8 @@ export function MasterAdminDashboard({
               })}
             </div>
           </section>
-        )}
+          )
+        })()}
 
         {/* TAB 3: SERVICES MODERATION & VISIBILITY CONTROL */}
         {activeTab === 'services' && (
@@ -2626,12 +2890,31 @@ export function MasterAdminDashboard({
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="max-w-2xl min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded bg-ink px-2 py-0.5 font-mono text-[10px] font-semibold text-gold">
+                            <span className="rounded bg-[#1C1917] px-2 py-0.5 font-mono text-[10px] font-semibold text-gold">
                               {item.kind}
                             </span>
-                            <span className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${statusPillClasses(item.status)}`}>
-                              {item.status}
+                            {item.kind === 'OPPORTUNITY' && (
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                                  item.isProcurementTender
+                                    ? 'border-[#B85D19]/40 bg-[#FDF6EE] text-[#9A470E]'
+                                    : 'border-[#DDD4C4] bg-[#F3EFE6] text-[#1C1917]'
+                                }`}
+                              >
+                                {item.isProcurementTender
+                                  ? 'Procurement / Subcontract Tender'
+                                  : 'Asset / JV / Offtake'}
+                              </span>
+                            )}
+                            <span className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${adminLifecycleSelectClasses(item.lifecycleStatus)}`}>
+                              {item.lifecycleStatus}
                             </span>
+                            {item.isProcurementTender && item.submissionDeadline && (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-[#DDD4C4] bg-white px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#B85D19]">
+                                <Calendar size={10} />
+                                Deadline {new Date(item.submissionDeadline).toLocaleDateString()}
+                              </span>
+                            )}
                             {item.isFeatured && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-gold/25 px-2 py-0.5 font-mono text-[10px] font-semibold text-ochre">
                                 <Star size={11} className="fill-gold text-gold" /> Featured
@@ -3157,15 +3440,25 @@ export function MasterAdminDashboard({
         )}
 
         {/* Quick Icon Legend / Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
           <span className="inline-flex items-center gap-1.5">
             <Briefcase size={13} /> All moderation changes are enforced server-side and recorded in the immutable audit trail.
           </span>
           <span className="inline-flex items-center gap-1.5 font-mono">
-            <FileText size={13} /> <Clock size={13} /> Live Supabase Sync Active
+            <FileText size={13} /> Live Supabase Sync Active
           </span>
         </div>
       </div>
+
+      {activeAdminDataRoomModal && (
+        <OwnerDataRoomManagerModal
+          opportunityId={activeAdminDataRoomModal.opportunityId}
+          opportunityTitle={activeAdminDataRoomModal.opportunityTitle}
+          mode="owner"
+          canUpload={true}
+          onClose={() => setActiveAdminDataRoomModal(null)}
+        />
+      )}
     </div>
   )
 }

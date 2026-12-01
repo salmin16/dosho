@@ -3306,7 +3306,7 @@ export async function fetchVerificationSubmissionPreview(
 export async function adminSetUserVerificationLevel(params: {
   targetUserId: string
   verificationLevel: VerificationLevelCode
-  decision?: 'VERIFY' | 'REJECT' | 'REVOKE' | 'SET_LEVEL'
+  decision?: 'VERIFY' | 'REJECT' | 'REVOKE' | 'PENDING' | 'SET_LEVEL'
   notes?: string
   submissionId?: string
 }): Promise<{ user?: UserProfile; error?: string }> {
@@ -3323,12 +3323,14 @@ export async function adminSetUserVerificationLevel(params: {
   const nextStatus: UserVerificationStatus =
     decision === 'REJECT'
       ? 'rejected'
-      : decision === 'REVOKE' || levelCode === 'L0'
-        ? 'unverified'
-        : 'verified'
+      : decision === 'PENDING'
+        ? 'pending'
+        : decision === 'REVOKE' || levelCode === 'L0'
+          ? 'unverified'
+          : 'verified'
 
   const effectiveLevel: VerificationLevelCode =
-    decision === 'REJECT' || decision === 'REVOKE' ? 'L0' : levelCode
+    nextStatus === 'verified' ? (levelCode === 'L0' ? 'L1' : levelCode) : 'L0'
 
   const nowIso = new Date().toISOString()
   const cleanNotes = params.notes?.trim() || null
@@ -3367,34 +3369,61 @@ export async function adminSetUserVerificationLevel(params: {
   }
 
   if (error || !data) {
-    console.error('[MineConnect Admin] Verification level update failed:', error)
-    return { error: error?.message || 'Failed to update verification level.' }
+    console.error('[MineConnect Admin] Verification standing update failed:', error)
+    return { error: error?.message || 'Failed to update verification standing.' }
   }
 
   // Sync matching verification_submissions queue rows cleanly
-  const submissionStatus: 'approved' | 'rejected' =
-    decision === 'REJECT'
-      ? 'rejected'
-      : nextStatus === 'verified'
-        ? 'approved'
-        : 'rejected'
+  if (nextStatus === 'verified' || decision === 'REJECT' || decision === 'REVOKE') {
+    const submissionStatus: 'approved' | 'rejected' =
+      nextStatus === 'verified' ? 'approved' : 'rejected'
 
-  const subUpdateQuery = supabase
-    .from('verification_submissions')
-    .update({
-      status: submissionStatus,
-      reviewer_notes: cleanNotes,
-      reviewed_by: adminCheck.userId,
-      reviewed_at: nowIso,
-      updated_at: nowIso,
-    })
+    const subUpdateQuery = supabase
+      .from('verification_submissions')
+      .update({
+        status: submissionStatus,
+        reviewer_notes: cleanNotes,
+        reviewed_by: adminCheck.userId,
+        reviewed_at: nowIso,
+        updated_at: nowIso,
+      })
 
-  if (params.submissionId) {
-    await subUpdateQuery.eq('id', params.submissionId)
-  } else {
-    await subUpdateQuery
-      .eq('user_id', params.targetUserId)
-      .eq('status', 'pending')
+    if (params.submissionId) {
+      await subUpdateQuery.eq('id', params.submissionId)
+    } else {
+      await subUpdateQuery
+        .eq('user_id', params.targetUserId)
+        .eq('status', 'pending')
+    }
+  }
+
+  // Enforce Auto-Pause rule whenever verification standing is no longer 'verified'
+  // (belt-and-suspenders alongside DB trigger `trg_profiles_auto_pause_listings`)
+  if (nextStatus !== 'verified') {
+    await Promise.allSettled([
+      supabase
+        .from('opportunities')
+        .update({
+          status: 'hidden',
+          approved: false,
+          moderation_notes:
+            'Auto-paused because account verification standing is no longer Verified Counterparty.',
+          updated_at: nowIso,
+        } as never)
+        .eq('user_id', params.targetUserId)
+        .in('status', ['active', 'approved']),
+      supabase
+        .from('services')
+        .update({
+          status: 'hidden',
+          approved: false,
+          moderation_notes:
+            'Auto-paused because account verification standing is no longer Verified Counterparty.',
+          updated_at: nowIso,
+        } as never)
+        .eq('user_id', params.targetUserId)
+        .in('status', ['active', 'approved']),
+    ])
   }
 
   const normalized = normalizeProfileRow(
@@ -3402,12 +3431,21 @@ export async function adminSetUserVerificationLevel(params: {
     params.targetUserId,
   )
 
+  const standingLabel =
+    nextStatus === 'verified'
+      ? 'Verified Counterparty'
+      : nextStatus === 'pending'
+        ? 'Verification Under Review'
+        : 'Unverified Account'
+
   const actionType =
     decision === 'REJECT'
       ? 'ADMIN_REJECT_VERIFICATION'
       : decision === 'REVOKE'
         ? 'ADMIN_REVOKE_VERIFICATION'
-        : `ADMIN_SET_VERIFICATION_${effectiveLevel}`
+        : decision === 'PENDING'
+          ? 'ADMIN_SET_VERIFICATION_UNDER_REVIEW'
+          : 'ADMIN_APPROVE_VERIFIED_COUNTERPARTY'
 
   recordAdminAuditEvent({
     actorId: adminCheck.userId,
@@ -3415,24 +3453,35 @@ export async function adminSetUserVerificationLevel(params: {
     actionType,
     targetTable: `public.${profileTable}`,
     targetId: normalized.id,
-    targetSummary: `${normalized.full_name || normalized.email} → ${effectiveLevel} (${VERIFICATION_LEVELS[effectiveLevel].title})`,
+    targetSummary: `${normalized.full_name || normalized.email} → ${standingLabel}`,
     metadata: {
       targetEmail: normalized.email,
       verificationStatus: nextStatus,
-      verificationLevel: effectiveLevel,
       notes: cleanNotes,
     },
   })
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('mineconnect:subscription-updated'))
+    try {
+      window.localStorage.setItem(
+        'mineconnect:subscription-sync-ts',
+        String(Date.now()),
+      )
+    } catch {
+      // Ignore private browsing storage restrictions
+    }
+  }
 
   return { user: normalized }
 }
 
 /**
- * Admin Action: Verify, Reject, or Revoke a user's identity verification status in `public.profiles`.
+ * Admin Action: Verify, Reject, Revoke, or mark Under Review for a user's verification standing.
  */
 export async function adminVerifyUserProfile(params: {
   targetUserId: string
-  decision: 'VERIFY' | 'REJECT' | 'REVOKE'
+  decision: 'VERIFY' | 'REJECT' | 'REVOKE' | 'PENDING'
   verificationLevel?: VerificationLevelCode
   notes?: string
   submissionId?: string
@@ -3460,7 +3509,7 @@ export async function adminVerifyUserProfile(params: {
 export async function adminModerateEntity(params: {
   id: string
   type: 'SERVICE' | 'OPPORTUNITY' | 'PROJECT' | 'QUOTE'
-  action: 'APPROVE' | 'REJECT' | 'HIDE' | 'TOGGLE_FEATURED'
+  action: 'APPROVE' | 'REJECT' | 'HIDE' | 'CLOSE' | 'TOGGLE_FEATURED'
   reason?: string
   title?: string
   currentFeatured?: boolean
@@ -3501,11 +3550,11 @@ export async function adminModerateEntity(params: {
           ? 'VERIFIED'
           : params.type === 'QUOTE'
             ? 'QUOTED'
-            : 'approved',
+            : 'active',
       approved: true,
       rejection_reason: null,
       moderation_notes:
-        params.reason?.trim() || 'Approved & published by Admin Governance.',
+        params.reason?.trim() || 'Set Live by Admin Governance.',
       reviewed_by: adminCheck.userId,
       reviewed_at: nowIso,
     }
@@ -3533,7 +3582,21 @@ export async function adminModerateEntity(params: {
             : 'hidden',
       approved: false,
       moderation_notes:
-        params.reason?.trim() || 'Hidden from public directory by administrator.',
+        params.reason?.trim() || 'Paused & hidden from public discovery by administrator.',
+      reviewed_by: adminCheck.userId,
+      reviewed_at: nowIso,
+    }
+  } else if (params.action === 'CLOSE') {
+    patch = {
+      status:
+        params.type === 'PROJECT'
+          ? 'ARCHIVED'
+          : params.type === 'QUOTE'
+            ? 'CLOSED'
+            : 'archived',
+      approved: false,
+      moderation_notes:
+        params.reason?.trim() || 'Closed by administrator.',
       reviewed_by: adminCheck.userId,
       reviewed_at: nowIso,
     }

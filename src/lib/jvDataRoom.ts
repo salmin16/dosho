@@ -481,3 +481,44 @@ export async function updateJvDataRoomRequestDecision(
   notifyJvDataRoomUpdated()
   return { request: data as JvDataRoomRequestRecord }
 }
+
+/**
+ * Admin Oversight Helper: fetches all JV Data Room access requests and per-opportunity
+ * confidential document counts. Strictly enforced by Supabase RLS (platform admins only).
+ */
+export async function fetchAdminJvDataRoomOverview(): Promise<{
+  requests: JvDataRoomRequestRecord[]
+  itemCountByOpportunity: Record<string, number>
+}> {
+  const session = await waitForAuthReady()
+  if (!session || session.user.role !== 'admin' || !isSupabaseConfigured()) {
+    return { requests: [], itemCountByOpportunity: {} }
+  }
+  const supabase = getSupabaseClient()
+  if (!supabase) return { requests: [], itemCountByOpportunity: {} }
+
+  const [reqRes, itemsRes] = await Promise.all([
+    supabase
+      .from('jv_data_room_requests')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(150),
+    supabase.from('jv_data_room_items').select('id, opportunity_id').limit(500),
+  ])
+
+  const counts: Record<string, number> = {}
+  if (Array.isArray(itemsRes.data)) {
+    for (const row of itemsRes.data as Array<{ opportunity_id?: string }>) {
+      if (row.opportunity_id) {
+        counts[row.opportunity_id] = (counts[row.opportunity_id] ?? 0) + 1
+      }
+    }
+  }
+
+  return {
+    requests: Array.isArray(reqRes.data)
+      ? (reqRes.data as JvDataRoomRequestRecord[])
+      : [],
+    itemCountByOpportunity: counts,
+  }
+}

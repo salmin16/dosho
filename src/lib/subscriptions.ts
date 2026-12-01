@@ -1513,6 +1513,17 @@ export async function adminReviewSubscriptionPayment(params: {
   return { ok: true };
 }
 
+export function invalidateUserEntitlementCaches(targetUserId?: string): void {
+  if (targetUserId) {
+    entitlementsCache.delete(targetUserId);
+    subscriptionCache.delete(targetUserId);
+  } else {
+    entitlementsCache.clear();
+    subscriptionCache.clear();
+  }
+  broadcastSubscriptionUpdate();
+}
+
 /**
  * Admin Action: Edit Subscription Plan Pricing & Entitlement Limits
  */
@@ -1549,9 +1560,35 @@ export async function adminOverrideUserPlan(params: {
   );
 
   if (error) return { ok: false, error: error.message };
-  entitlementsCache.delete(params.targetUserId);
-  subscriptionCache.delete(params.targetUserId);
-  broadcastSubscriptionUpdate();
+
+  // Auto-pause active listings immediately when downgraded to Explorer ('free')
+  // (mirrors DB trigger `trg_user_subscriptions_auto_pause_listings` for zero delay)
+  if (params.planId === 'free') {
+    await Promise.allSettled([
+      supabase
+        .from('opportunities')
+        .update({
+          status: 'hidden',
+          approved: false,
+          moderation_notes: 'Auto-paused when account was moved to Explorer plan.',
+          updated_at: now.toISOString(),
+        } as never)
+        .eq('user_id', params.targetUserId)
+        .in('status', ['active', 'approved']),
+      supabase
+        .from('services')
+        .update({
+          status: 'hidden',
+          approved: false,
+          moderation_notes: 'Auto-paused when account was moved to Explorer plan.',
+          updated_at: now.toISOString(),
+        } as never)
+        .eq('user_id', params.targetUserId)
+        .in('status', ['active', 'approved']),
+    ]);
+  }
+
+  invalidateUserEntitlementCaches(params.targetUserId);
   return { ok: true };
 }
 
@@ -1717,6 +1754,18 @@ export function useSubscription() {
               () => {
                 entitlementsCache.delete(userId);
                 subscriptionCache.delete(userId);
+                void refreshSubscription({ silent: true });
+              },
+            ).on(
+              'postgres_changes',
+              {
+                event: 'UPDATE',
+                schema: 'public',
+                table: 'profiles',
+                filter: `id=eq.${userId}`,
+              },
+              () => {
+                entitlementsCache.delete(userId);
                 void refreshSubscription({ silent: true });
               },
             );
