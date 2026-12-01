@@ -1670,6 +1670,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      get_network_supply_intelligence: { Args: never; Returns: Json }
       get_opportunity_data_room_summary: {
         Args: { p_opportunity_id: string }
         Returns: Json
@@ -1700,6 +1701,10 @@ export type Database = {
         Returns: boolean
       }
       is_verified_publisher: { Args: { uid: string }; Returns: boolean }
+      normalize_tz_region_label: {
+        Args: { p_fallback_location: string; p_structured_region: string }
+        Returns: string
+      }
       owner_set_listing_status: {
         Args: { p_action: string; p_listing_id: string; p_listing_type: string }
         Returns: Json
