@@ -223,20 +223,49 @@ textarea:focus-visible,
     margin: 14mm 14mm 16mm 14mm;
   }
 
+  html,
   body.mc-printing-dossier {
+    height: auto !important;
+    overflow: visible !important;
     background: #ffffff !important;
     color: #1c1917 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
-  body.mc-printing-dossier * {
-    visibility: hidden !important;
+  /* Collapse all site chrome: top nav, cookie banners, dashboard tabs, live market/FX tickers */
+  body.mc-printing-dossier > *:not(#mc-executive-dossier-portal) {
+    display: none !important;
   }
 
-  body.mc-printing-dossier #mc-executive-dossier-sheet,
-  body.mc-printing-dossier #mc-executive-dossier-sheet * {
-    visibility: visible !important;
+  body.mc-printing-dossier #mc-executive-dossier-portal {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  body.mc-printing-dossier #mc-executive-dossier-modal-shell,
+  body.mc-printing-dossier #mc-executive-dossier-scroll {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
   }
 
   body.mc-printing-dossier .mc-no-print {
@@ -244,8 +273,7 @@ textarea:focus-visible,
   }
 
   body.mc-printing-dossier #mc-executive-dossier-sheet {
-    position: absolute !important;
-    inset: 0 !important;
+    position: static !important;
     width: 100% !important;
     max-width: none !important;
     margin: 0 !important;

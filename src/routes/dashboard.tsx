@@ -820,6 +820,10 @@ export function DashboardRouteComponent() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
+                <ExecutiveDossierExportButton
+                  profileSlug={myPublicSlug}
+                  variant="button"
+                />
                 <Link
                   to="/dashboard/opportunities"
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#B85D19] px-4 py-2.5 text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] sm:text-sm"
@@ -1624,6 +1628,13 @@ export function DashboardRouteComponent() {
                         : 'Complete Verification'}
                     </span>
                   </Link>
+                )}
+                {!(verificationGate.verification_status === 'verified' && myPublicSlug) && (
+                  <ExecutiveDossierExportButton
+                    profileSlug={myPublicSlug}
+                    variant="button"
+                    className="min-h-[46px] w-full sm:w-auto lg:w-full"
+                  />
                 )}
               </div>
             </div>
