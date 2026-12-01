@@ -47,9 +47,10 @@ const CounterpartyAvatar = memo(function CounterpartyAvatar({
     >
       {safeSrc ? (
         <img
+          key={safeSrc}
           src={safeSrc}
           alt={alt || (name ? `${name} logo` : 'Profile photo')}
-          loading="lazy"
+          loading={size === 'lg' ? 'eager' : 'lazy'}
           decoding="async"
           onError={() => setImgFailed(true)}
           className="h-full w-full object-cover"

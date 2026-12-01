@@ -260,8 +260,115 @@ async function cleanupOldAvatarObjects(
 }
 
 /**
+ * Persists `avatar_url` to `public.profiles` (keyed by `id = auth.uid()`),
+ * verifying strictly that >= 1 row was updated via `.select('id, avatar_url').single()`
+ * so silent 0-row updates are impossible.
+ */
+async function persistProfileAvatarUrl(
+  userId: string,
+  nextAvatarUrl: string | null,
+): Promise<{ savedUrl: string | null; error?: string }> {
+  const supabase = getSupabaseClient()
+  if (!supabase) {
+    return { savedUrl: null, error: 'Database service unavailable.' }
+  }
+
+  // 1. Primary path: SECURITY DEFINER RPC (validates folder, self-heals missing row, enforces ROW_COUNT >= 1)
+  const { data: rpcData, error: rpcErr } = await supabase.rpc(
+    'update_my_profile_avatar',
+    { p_avatar_url: nextAvatarUrl },
+  )
+
+  let persistedByRpc = false
+  if (!rpcErr && rpcData && typeof rpcData === 'object') {
+    const rec = rpcData as Record<string, unknown>
+    const updatedRows =
+      typeof rec.updated_rows === 'number' ? rec.updated_rows : 1
+    const returnedUrl =
+      typeof rec.avatar_url === 'string' && rec.avatar_url.trim()
+        ? rec.avatar_url.trim()
+        : null
+    if (rec.ok === true && updatedRows >= 1 && returnedUrl === nextAvatarUrl) {
+      persistedByRpc = true
+    }
+  }
+
+  // 2. Fallback / direct RLS update with `.select('id, avatar_url').single()` so 0-row updates ALWAYS error visibly
+  if (!persistedByRpc) {
+    const { data: updatedRow, error: directErr } = await supabase
+      .from('profiles')
+      .update({
+        avatar_url: nextAvatarUrl,
+        updated_at: new Date().toISOString(),
+      } as never)
+      .eq('id', userId)
+      .select('id, avatar_url')
+      .single()
+
+    if (directErr || !updatedRow) {
+      return {
+        savedUrl: null,
+        error:
+          directErr?.message ||
+          rpcErr?.message ||
+          'Profile update affected 0 rows. Please sign out and sign in again, or contact support.',
+      }
+    }
+
+    const rowRec = updatedRow as unknown as Record<string, unknown>
+    const rowUrl =
+      typeof rowRec.avatar_url === 'string' && rowRec.avatar_url.trim()
+        ? rowRec.avatar_url.trim()
+        : null
+    if (rowUrl !== nextAvatarUrl) {
+      return {
+        savedUrl: null,
+        error:
+          'Profile photo did not persist to your profile record. Please retry.',
+      }
+    }
+  }
+
+  // 3. Final read-back verification against `public.profiles` (exact field read by UI)
+  const { data: verifiedRow, error: verifyErr } = await supabase
+    .from('profiles')
+    .select('id, avatar_url')
+    .eq('id', userId)
+    .single()
+
+  if (verifyErr || !verifiedRow) {
+    return {
+      savedUrl: null,
+      error:
+        verifyErr?.message ||
+        'Could not verify saved profile photo in your profile record.',
+    }
+  }
+
+  const verifiedUrl =
+    typeof (verifiedRow as unknown as Record<string, unknown>).avatar_url ===
+      'string' &&
+    String((verifiedRow as unknown as Record<string, unknown>).avatar_url).trim()
+      ? String(
+          (verifiedRow as unknown as Record<string, unknown>).avatar_url,
+        ).trim()
+      : null
+
+  if (verifiedUrl !== nextAvatarUrl) {
+    return {
+      savedUrl: null,
+      error:
+        'Profile photo save verification failed (0 rows persisted). Please try again.',
+    }
+  }
+
+  return { savedUrl: verifiedUrl }
+}
+
+/**
  * Validates, strips EXIF via 400x400 Canvas re-encode, uploads to `avatars/<uid>/`,
- * updates `avatar_url` on the user's profile, and cleans up old avatar files.
+ * persists `avatar_url` on the user's profile with strict non-zero row verification,
+ * cleans up old avatar files, and broadcasts immediate UI refresh.
  */
 export async function uploadMyProfileAvatar(
   file: File,
@@ -330,26 +437,12 @@ export async function uploadMyProfileAvatar(
     return { avatarUrl: null, error: 'Could not generate public avatar URL.' }
   }
 
-  const { error: rpcErr } = await supabase.rpc('update_my_profile_avatar', {
-    p_avatar_url: publicUrl,
-  })
-
-  if (rpcErr) {
-    // Fallback direct profile update if RPC is still propagating
-    const { error: directErr } = await supabase
-      .from('profiles')
-      .update({
-        avatar_url: publicUrl,
-        updated_at: new Date().toISOString(),
-      } as never)
-      .eq('id', userId)
-
-    if (directErr) {
-      await supabase.storage.from(AVATAR_STORAGE_BUCKET).remove([objectPath])
-      return {
-        avatarUrl: null,
-        error: directErr.message || rpcErr.message || 'Could not save avatar URL.',
-      }
+  const persisted = await persistProfileAvatarUrl(userId, publicUrl)
+  if (persisted.error || !persisted.savedUrl) {
+    await supabase.storage.from(AVATAR_STORAGE_BUCKET).remove([objectPath])
+    return {
+      avatarUrl: null,
+      error: persisted.error || 'Could not save avatar URL to your profile.',
     }
   }
 
@@ -358,14 +451,14 @@ export async function uploadMyProfileAvatar(
   } catch {
     // Never block successful upload if legacy object cleanup encounters a transient error
   }
-  patchCachedProfileAvatar(publicUrl)
-  notifyAvatarUpdated(publicUrl)
-  return { avatarUrl: publicUrl }
+  patchCachedProfileAvatar(persisted.savedUrl)
+  notifyAvatarUpdated(persisted.savedUrl)
+  return { avatarUrl: persisted.savedUrl }
 }
 
 /**
- * Removes the current user's profile avatar URL and deletes their stored objects
- * inside `avatars/<uid>/`.
+ * Removes the current user's profile avatar URL (verifying non-zero DB update)
+ * and deletes their stored objects inside `avatars/<uid>/`.
  */
 export async function removeMyProfileAvatar(
   previousAvatarUrl?: string | null,
@@ -375,28 +468,17 @@ export async function removeMyProfileAvatar(
     return { ok: false, error: 'Authentication required.' }
   }
 
-  const supabase = getSupabaseClient()
-  if (!supabase) return { ok: false, error: 'Service unavailable.' }
-
   const userId = session.user.id
-  const { error: rpcErr } = await supabase.rpc('update_my_profile_avatar', {
-    p_avatar_url: null,
-  })
-
-  if (rpcErr) {
-    const { error: directErr } = await supabase
-      .from('profiles')
-      .update({
-        avatar_url: null,
-        updated_at: new Date().toISOString(),
-      } as never)
-      .eq('id', userId)
-    if (directErr) {
-      return { ok: false, error: directErr.message || rpcErr.message }
-    }
+  const persisted = await persistProfileAvatarUrl(userId, null)
+  if (persisted.error) {
+    return { ok: false, error: persisted.error }
   }
 
-  await cleanupOldAvatarObjects(userId, null, previousAvatarUrl)
+  try {
+    await cleanupOldAvatarObjects(userId, null, previousAvatarUrl)
+  } catch {
+    // Non-blocking storage cleanup
+  }
   patchCachedProfileAvatar(null)
   notifyAvatarUpdated(null)
   return { ok: true }

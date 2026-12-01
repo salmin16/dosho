@@ -239,7 +239,7 @@ function parseLocationAndPrecision(
 export function DashboardRouteComponent() {
   const navigate = useNavigate()
   const { lang } = useI18n()
-  const { session, isAdmin, loading: authLoading } = useAuthState()
+  const { session, profile: authProfile, isAdmin, loading: authLoading } = useAuthState()
   const {
     planId,
     isPaidActive,
@@ -255,6 +255,9 @@ export function DashboardRouteComponent() {
   )
 
   const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [avatarOverride, setAvatarOverride] = useState<string | null | undefined>(
+    undefined,
+  )
   const [latestVerificationSubmission, setLatestVerificationSubmission] =
     useState<MyLatestVerificationSubmission | null>(null)
   const [userOpportunities, setUserOpportunities] = useState<UserOpportunityRecord[]>([])
@@ -316,6 +319,9 @@ export function DashboardRouteComponent() {
           fetchMyJvDataRoomRequests(),
         ])
       setProfile((prev) => mergeSingleRecord(prev, grounded.profile))
+      if (grounded.profile) {
+        setAvatarOverride(undefined)
+      }
       setLatestVerificationSubmission(latestVerif)
       setUserOpportunities((prev) =>
         mergeRecordsById(prev, grounded.userOpportunities),
@@ -337,16 +343,41 @@ export function DashboardRouteComponent() {
     }
   }, [])
 
+  const applyAvatarUpdate = useCallback(
+    (nextUrl: string | null) => {
+      setAvatarOverride(nextUrl)
+      setProfile((prev) => {
+        const base = prev ?? authProfile
+        if (base) {
+          return {
+            ...base,
+            avatar_url: nextUrl,
+            updated_at: new Date().toISOString(),
+          }
+        }
+        return prev
+      })
+    },
+    [authProfile],
+  )
+
+  const displayedAvatarUrl =
+    avatarOverride !== undefined
+      ? avatarOverride
+      : (profile?.avatar_url ?? authProfile?.avatar_url ?? null)
+
   useEffect(() => {
     if (authLoading) return
     if (!currentUserId) {
       loadedUserIdRef.current = null
       hasLoadedOnceRef.current = false
+      setAvatarOverride(undefined)
       void navigate({ to: '/login' })
       return
     }
     if (loadedUserIdRef.current === currentUserId) return
     loadedUserIdRef.current = currentUserId
+    setAvatarOverride(undefined)
     void loadWorkspaceData()
   }, [authLoading, currentUserId, navigate, loadWorkspaceData])
 
@@ -358,9 +389,7 @@ export function DashboardRouteComponent() {
     const onAvatarUpdated = (evt: Event) => {
       const detail = (evt as CustomEvent<{ avatarUrl?: string | null }>).detail
       if (detail && 'avatarUrl' in detail) {
-        setProfile((prev) =>
-          prev ? { ...prev, avatar_url: detail.avatarUrl ?? null } : prev,
-        )
+        applyAvatarUpdate(detail.avatarUrl ?? null)
       }
     }
     window.addEventListener(ENGAGEMENT_UPDATED_EVENT, onRefresh)
@@ -373,7 +402,7 @@ export function DashboardRouteComponent() {
       window.removeEventListener(JV_DATA_ROOM_UPDATED_EVENT, onRefresh)
       window.removeEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated)
     }
-  }, [currentUserId, loadWorkspaceData])
+  }, [currentUserId, loadWorkspaceData, applyAvatarUpdate])
 
   useEffect(() => {
     if (!copiedProfileLink) return
@@ -819,7 +848,7 @@ export function DashboardRouteComponent() {
         <header className="flex flex-col justify-between gap-4 border-b border-[#E4DDD0] pb-6 sm:flex-row sm:items-end">
           <div className="flex min-w-0 items-center gap-4">
             <CounterpartyAvatar
-              src={profile?.avatar_url}
+              src={displayedAvatarUrl}
               name={profile?.company_name || profile?.full_name || session.user.fullName}
               size="lg"
             />
@@ -1978,15 +2007,11 @@ export function DashboardRouteComponent() {
                 )}
 
                 <ProfileAvatarUploader
-                  avatarUrl={profile?.avatar_url}
+                  avatarUrl={displayedAvatarUrl}
                   displayName={
                     profile?.company_name || profile?.full_name || session.user.fullName
                   }
-                  onUpdated={(nextUrl) =>
-                    setProfile((prev) =>
-                      prev ? { ...prev, avatar_url: nextUrl } : prev,
-                    )
-                  }
+                  onUpdated={applyAvatarUpdate}
                 />
 
                 <dl className="grid grid-cols-1 gap-4 border-t border-[#E6DFD3] pt-4 text-sm sm:grid-cols-3">

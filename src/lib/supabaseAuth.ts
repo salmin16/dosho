@@ -113,11 +113,35 @@ export function clearPasswordRecoveryState(): void {
 }
 
 export function patchCachedProfileAvatar(avatarUrl: string | null): void {
+  const nowIso = new Date().toISOString()
   if (currentProfile) {
     currentProfile = {
       ...currentProfile,
       avatar_url: avatarUrl,
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
+    }
+    notifyAuthListeners()
+    return
+  }
+
+  if (currentSession) {
+    currentProfile = {
+      id: currentSession.user.id,
+      email: currentSession.user.email,
+      full_name: currentSession.user.fullName,
+      company_name: null,
+      avatar_url: avatarUrl,
+      phone: null,
+      role: currentSession.user.role,
+      status: currentSession.user.status,
+      verification_status: 'unverified',
+      verification_level: 'L0',
+      verification_notes: null,
+      verified_at: null,
+      verified_by: null,
+      preferred_currency: currentSession.user.preferredCurrency ?? 'USD',
+      created_at: currentSession.user.createdAt || nowIso,
+      updated_at: nowIso,
     }
     notifyAuthListeners()
   }
@@ -183,6 +207,7 @@ function isSameProfilePayload(a: UserProfile | null, b: UserProfile | null): boo
     a.email === b.email &&
     a.full_name === b.full_name &&
     a.company_name === b.company_name &&
+    a.avatar_url === b.avatar_url &&
     a.phone === b.phone &&
     a.role === b.role &&
     a.status === b.status &&

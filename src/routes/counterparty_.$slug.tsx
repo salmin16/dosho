@@ -28,6 +28,7 @@ import {
   VerifiedCounterpartyBadge,
 } from '../components/VerificationBadge'
 import { useI18n } from '../i18n'
+import { AVATAR_UPDATED_EVENT } from '../lib/avatarUpload'
 import {
   buildLiveOpportunityDossier,
   buildLiveServiceDossier,
@@ -147,6 +148,22 @@ function PublicCounterpartyProfilePage() {
     const timer = window.setTimeout(() => setCopied(false), 2500)
     return () => window.clearTimeout(timer)
   }, [copied])
+
+  useEffect(() => {
+    const uid = session?.user.id
+    if (!uid || typeof window === 'undefined') return
+    const onAvatarUpdated = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ avatarUrl?: string | null }>).detail
+      if (!detail || !('avatarUrl' in detail)) return
+      setProfile((prev) =>
+        prev && prev.source === 'database' && prev.counterpartyId === uid
+          ? { ...prev, avatarUrl: detail.avatarUrl ?? null }
+          : prev,
+      )
+    }
+    window.addEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated)
+    return () => window.removeEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated)
+  }, [session?.user.id])
 
   const isOwner = Boolean(
     session?.user.id &&

@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { useI18n } from '../i18n'
+import { AVATAR_UPDATED_EVENT } from '../lib/avatarUpload'
 import { formatOpportunityCategory } from '../lib/opportunityCategories'
 import {
   buildPublicCounterpartyUrl,
@@ -107,6 +108,22 @@ const ExecutiveDossierExportButton = memo(function ExecutiveDossierExportButton(
       setResolvedProfile(externalProfile)
     }
   }, [externalProfile])
+
+  useEffect(() => {
+    const uid = session?.user.id
+    if (!uid || typeof window === 'undefined') return
+    const onAvatarUpdated = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ avatarUrl?: string | null }>).detail
+      if (!detail || !('avatarUrl' in detail)) return
+      setResolvedProfile((prev) =>
+        prev && prev.source === 'database' && prev.counterpartyId === uid
+          ? { ...prev, avatarUrl: detail.avatarUrl ?? null }
+          : prev,
+      )
+    }
+    window.addEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated)
+    return () => window.removeEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated)
+  }, [session?.user.id])
 
   useEffect(() => {
     if (mode === 'closed') return
