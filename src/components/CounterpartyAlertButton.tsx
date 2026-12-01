@@ -210,7 +210,7 @@ export default function CounterpartyAlertButton({
   return (
     <div
       ref={containerRef}
-      className={`relative inline-flex shrink-0 ${className}`}
+      className={`relative inline-flex max-w-full shrink-0 ${className}`}
       onClick={(e) => e.stopPropagation()}
     >
       <button
@@ -226,7 +226,7 @@ export default function CounterpartyAlertButton({
               ? `Alerts On for ${counterpartyName} — click to mute or unfollow`
               : `Alerts Off for ${counterpartyName} — click to resume or unfollow`
         }
-        className={`inline-flex shrink-0 items-center justify-center rounded-full border font-sans font-semibold whitespace-nowrap transition disabled:opacity-60 ${sizeClasses} ${stateClasses}`}
+        className={`inline-flex max-w-full shrink-0 items-center justify-center rounded-full border font-sans font-semibold whitespace-nowrap transition disabled:opacity-60 ${sizeClasses} ${stateClasses}`}
       >
         {!isFollowing ? (
           <>

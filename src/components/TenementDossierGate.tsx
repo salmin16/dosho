@@ -259,12 +259,12 @@ export default function TenementDossierGate({
         )
 
   const body = (
-    <div className="min-w-0 max-w-full rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] text-[#1C1917] shadow-xl">
+    <div className="w-full min-w-0 max-w-full rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] text-[#1C1917] shadow-xl">
       {/* Header Bar */}
-      <div className="flex flex-wrap items-start justify-between gap-3 rounded-t-2xl border-b border-[#E6DFD3] bg-[#F3EFE6] px-4 py-4 sm:px-6">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded bg-[#1C1917] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#F3EFE6]">
+      <div className="flex w-full max-w-full min-w-0 flex-wrap items-start justify-between gap-3 rounded-t-2xl border-b border-[#E6DFD3] bg-[#F3EFE6] px-4 py-4 sm:px-6">
+        <div className="w-full max-w-full min-w-0 flex-1">
+          <div className="flex w-full max-w-full flex-wrap items-center gap-2">
+            <span className="max-w-full shrink-0 rounded bg-[#1C1917] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#F3EFE6]">
               {dossier.recordCode}
             </span>
             <VerifiedCounterpartyBadge size="sm" />
@@ -283,13 +283,13 @@ export default function TenementDossierGate({
               />
             )}
             {hasUnlockedTier && !isAnonymizedTender && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#B7D7C4] bg-[#E7F3EC] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#14532D]">
-                <Unlock size={11} />
-                {isOwner ? 'Listing Owner' : `${plan.name} Unlocked`}
+              <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#B7D7C4] bg-[#E7F3EC] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#14532D]">
+                <Unlock size={11} className="shrink-0" />
+                <span className="truncate">{isOwner ? 'Listing Owner' : `${plan.name} Unlocked`}</span>
               </span>
             )}
           </div>
-          <h3 className="mt-2 font-display break-words text-xl font-medium leading-snug text-[#1C1917] sm:text-2xl">
+          <h3 className="mt-2 w-full max-w-full font-display break-words text-xl font-medium leading-snug text-[#1C1917] sm:text-2xl">
             {variant === 'modal' ? dossier.title : sectionHeading}
           </h3>
           {variant === 'modal' && (
@@ -386,9 +386,9 @@ export default function TenementDossierGate({
                 to="/pricing"
                 search={{ plan: 'pro', checkout: '1' } as unknown as undefined}
                 onClick={onClose}
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12]"
+                className="inline-flex min-h-[46px] w-full max-w-full items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-4 py-2.5 text-center text-sm font-semibold whitespace-normal break-words text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] sm:w-auto sm:px-5"
               >
-                <span>
+                <span className="min-w-0 break-words">
                   Upgrade to Operator Pro to Reveal Counterparty, Full Scope &amp; Submit Bid
                 </span>
                 <ArrowRight size={15} className="shrink-0" />
@@ -473,10 +473,10 @@ export default function TenementDossierGate({
         </div>
 
         {/* Public Scope & Compliance Highlights */}
-        <div className="rounded-xl border border-[#E6DFD3] bg-white p-4">
+        <div className="w-full max-w-full min-w-0 rounded-xl border border-[#E6DFD3] bg-white p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFEAE0] pb-2.5">
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#1C1917]">
-              <FileCheck2 size={13} className="text-[#B85D19]" />
+            <span className="inline-flex min-w-0 items-center gap-1.5 break-words font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#1C1917]">
+              <FileCheck2 size={13} className="shrink-0 text-[#B85D19]" />
               {ui(
                 'Public Scope & Technical Highlights',
                 'Muhtasari wa Wazi na Taarifa za Kiufundi',
@@ -484,42 +484,42 @@ export default function TenementDossierGate({
               )}
             </span>
             {dossier.licenceDates && (
-              <span className="font-sans text-xs text-[#57534E] tabular-nums">
+              <span className="break-words font-sans text-xs text-[#57534E] tabular-nums">
                 {dossier.licenceDates}
               </span>
             )}
           </div>
-          <p className="mt-3 text-sm leading-relaxed text-[#3F3F46]">
+          <p className="mt-3 w-full max-w-full break-words text-[15px] leading-relaxed text-[#3F3F46] sm:text-base">
             {dossier.scopeSummary}
           </p>
           {dossier.deliverables && dossier.deliverables.length > 0 && (
-            <div className="mt-4 border-t border-[#EFEAE0] pt-3.5">
+            <div className="mt-4 w-full max-w-full min-w-0 border-t border-[#EFEAE0] pt-3.5">
               <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
                 Tender Scope &amp; Deliverables ({dossier.deliverables.length})
               </span>
               <ul className="mt-2 space-y-1.5 text-xs text-[#3F3F46]">
                 {dossier.deliverables.map((item, idx) => (
-                  <li key={`${item}-${idx}`} className="flex items-start gap-2">
+                  <li key={`${item}-${idx}`} className="flex min-w-0 items-start gap-2">
                     <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-[#14532D]" />
-                    <span>{item}</span>
+                    <span className="min-w-0 flex-1 break-words">{item}</span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
           {dossier.complianceNotes.length > 0 && (
-            <ul className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <ul className="mt-3.5 grid w-full max-w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
               {dossier.complianceNotes.map((note, idx) => (
                 <li
                   key={`${note.label}-${idx}`}
-                  className="flex items-start gap-2 rounded-lg border border-[#EFEAE0] bg-[#FAF8F5] px-3 py-2.5 text-xs"
+                  className="flex w-full max-w-full min-w-0 items-start gap-2 rounded-lg border border-[#EFEAE0] bg-[#FAF8F5] px-3 py-2.5 text-xs"
                 >
                   <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-[#14532D]" />
-                  <div className="min-w-0">
-                    <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
+                  <div className="min-w-0 flex-1">
+                    <span className="block break-words font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
                       {note.label}
                     </span>
-                    <span className="mt-0.5 block leading-relaxed text-[#3F3F46]">
+                    <span className="mt-0.5 block break-words leading-relaxed text-[#3F3F46]">
                       {note.detail}
                     </span>
                   </div>
@@ -530,25 +530,25 @@ export default function TenementDossierGate({
         </div>
 
         {/* SUBSCRIPTION-GATED COUNTERPARTY CONTACT & TECHNICAL DOSSIER SECTION */}
-        <section className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 sm:p-6">
+        <section className="w-full max-w-full min-w-0 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] pb-3.5">
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               {hasUnlockedTier ? (
-                <Building2 size={16} className="text-[#B85D19]" />
+                <Building2 size={16} className="shrink-0 text-[#B85D19]" />
               ) : (
-                <Lock size={16} className="text-[#B85D19]" />
+                <Lock size={16} className="shrink-0 text-[#B85D19]" />
               )}
-              <h4 className="font-display text-lg font-medium text-[#1C1917] sm:text-xl">
+              <h4 className="font-display min-w-0 break-words text-lg font-medium text-[#1C1917] sm:text-xl">
                 Counterparty Contact &amp; Technical Dossier
               </h4>
             </div>
             {hasUnlockedTier ? (
-              <span className="inline-flex items-center gap-1 font-sans text-xs text-[#57534E]">
-                <Clock size={12} className="text-[#B85D19]" />
+              <span className="inline-flex max-w-full items-center gap-1 break-words font-sans text-xs text-[#57534E]">
+                <Clock size={12} className="shrink-0 text-[#B85D19]" />
                 {dossier.responseSla}
               </span>
             ) : (
-              <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+              <span className="max-w-full rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
                 {isDormant ? 'Subscription Dormant' : 'Paid Member Access'}
               </span>
             )}
@@ -557,13 +557,13 @@ export default function TenementDossierGate({
           {!hasUnlockedTier ? (
             /* LOCKED VIEW — ZERO raw phone/email strings rendered in the DOM */
             <div className="mt-4 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-              <div className="max-w-xl space-y-2">
-                <p className="text-sm font-medium text-[#1C1917]">
+              <div className="min-w-0 max-w-xl space-y-2">
+                <p className="break-words text-sm font-medium text-[#1C1917]">
                   {isDormant
                     ? 'Renew your subscription to restore direct counterparty contacts and dossier access.'
                     : 'Direct contact details, confidential technical attachments, and structured RFQs are reserved for active subscribers.'}
                 </p>
-                <p className="text-xs leading-relaxed text-[#3F3F46] lg:text-sm">
+                <p className="break-words text-xs leading-relaxed text-[#3F3F46] lg:text-sm">
                   Activate <strong className="font-semibold text-[#1C1917]">Operator Pro</strong>{' '}
                   (25 monthly RFQs) or{' '}
                   <strong className="font-semibold text-[#1C1917]">
@@ -573,15 +573,15 @@ export default function TenementDossierGate({
                   references, private technical downloads, and direct RFQ logging.
                 </p>
               </div>
-              <div className="shrink-0">
+              <div className="w-full shrink-0 sm:w-auto">
                 <Link
                   to="/pricing"
                   search={{ plan: 'pro', checkout: '1' } as unknown as undefined}
                   onClick={onClose}
-                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] sm:w-auto"
+                  className="inline-flex min-h-[46px] w-full max-w-full items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-4 py-2.5 text-center text-sm font-semibold whitespace-normal break-words text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] sm:w-auto sm:px-5"
                 >
                   <span>Upgrade to Unlock Contact &amp; RFQ</span>
-                  <ArrowRight size={15} />
+                  <ArrowRight size={15} className="shrink-0" />
                 </Link>
               </div>
             </div>
@@ -819,9 +819,9 @@ export default function TenementDossierGate({
                   <button
                     type="submit"
                     disabled={submittingRfq}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] disabled:opacity-50"
+                    className="inline-flex min-h-[44px] w-full max-w-full items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-center text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] disabled:opacity-50 sm:w-auto"
                   >
-                    <Send size={14} />
+                    <Send size={14} className="shrink-0" />
                     <span>
                       {submittingRfq
                         ? isProcurementTender

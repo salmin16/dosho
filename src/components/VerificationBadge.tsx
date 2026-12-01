@@ -44,7 +44,7 @@ export function VerifiedCounterpartyBadge({
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#B7D7C4] bg-[#E7F3EC] font-mono font-semibold uppercase tracking-[0.07em] text-[#14532D] ${sizeClasses} ${className}`}
+      className={`inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full border border-[#B7D7C4] bg-[#E7F3EC] font-mono font-semibold uppercase tracking-[0.07em] text-[#14532D] ${sizeClasses} ${className}`}
       title="Verified Counterparty — One-time Admin credibility review completed under MineConnect's Verify-Once, Publish-Freely model"
     >
       <BadgeCheck size={iconSize} strokeWidth={2} className="shrink-0 text-[#14532D]" />
@@ -61,12 +61,12 @@ export function VerificationLimitsNotice({
 }) {
   return (
     <div
-      className={`flex items-start gap-2 rounded-lg border border-[#E4DDD0] bg-[#FAF8F5] text-[#44403C] ${
+      className={`flex w-full max-w-full min-w-0 items-start gap-2 rounded-lg border border-[#E4DDD0] bg-[#FAF8F5] text-[#44403C] ${
         compact ? 'px-2.5 py-1.5 text-[11px] leading-snug' : 'px-3.5 py-2.5 text-xs leading-relaxed'
       }`}
     >
       <CircleSlash size={compact ? 12 : 14} className="mt-0.5 shrink-0 text-[#B85D19]" />
-      <p className="min-w-0">
+      <p className="min-w-0 flex-1 break-words">
         <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#1C1917]">
           Counterparty Verification Scope:
         </span>{' '}

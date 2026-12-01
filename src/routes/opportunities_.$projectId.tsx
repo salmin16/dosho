@@ -150,16 +150,16 @@ function ProjectDetail() {
   ).slice(0, 3)
 
   return (
-    <div className="pt-[72px]">
+    <div className="w-full max-w-full overflow-x-hidden bg-[#F3EFE6] pt-[72px] text-[#1C1917]">
       {/* Banner */}
       <section className="grain relative isolate overflow-hidden bg-ink text-paper">
         <img src={img(p.image, 1600)} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-40" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink via-ink/85 to-ink/30" />
-        <div className="mx-auto w-full max-w-[1920px] px-4 pb-14 pt-10 sm:px-6 lg:px-8 xl:px-10">
+        <div className="mx-auto w-full max-w-[1920px] min-w-0 px-4 pb-12 pt-8 sm:px-6 sm:pb-14 sm:pt-10 lg:px-10">
           <Link to="/opportunities" className="inline-flex items-center gap-1.5 text-sm text-paper/60 hover:text-paper">
             <ArrowLeft size={15} /> {t('detail.allOpportunities')}
           </Link>
-          <div className="mt-10 flex flex-wrap items-center gap-2">
+          <div className="mt-8 flex w-full max-w-full flex-wrap items-center gap-2 sm:mt-10">
             <span className="font-mono text-xs tracking-[0.14em] text-paper/50">{p.id}</span>
             <span className="text-paper/30">·</span>
             {p.minerals.map((m) => (
@@ -169,32 +169,33 @@ function ProjectDetail() {
             ))}
             <VerifiedCounterpartyBadge size="md" />
           </div>
-          <h1 className="font-display mt-5 max-w-4xl text-4xl font-light leading-[1.02] md:text-6xl">{p.title}</h1>
-          <div className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-sm text-paper/75">
-            <span className="flex items-center gap-1.5">
-              <MapPin size={15} className="text-gold" /> {p.district}, {t('detail.regionSuffix', { region: p.region })}
+          <h1 className="font-display mt-5 max-w-4xl break-words text-3xl font-light leading-[1.06] sm:text-4xl md:text-6xl">{p.title}</h1>
+          <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2.5 text-sm text-paper/75 sm:mt-6 sm:gap-x-8">
+            <span className="flex min-w-0 items-center gap-1.5 break-words">
+              <MapPin size={15} className="shrink-0 text-gold" /> {p.district}, {t('detail.regionSuffix', { region: p.region })}
             </span>
             <span>{tv(p.type)}</span>
             <span>{tv(p.stage)}</span>
             <span>{t('detail.updatedOn', { date: formatDate(p.updatedOn) })}</span>
           </div>
-          <div className="mt-8 inline-flex max-w-3xl items-start gap-3 rounded-lg border border-gold/30 bg-gold/10 px-4 py-3 text-sm text-paper/90">
+          <div className="mt-7 flex w-full max-w-3xl min-w-0 items-start gap-3 rounded-lg border border-gold/30 bg-gold/10 px-4 py-3 text-sm text-paper/90 sm:mt-8 sm:inline-flex sm:w-auto">
             <RouteIcon size={16} className="mt-0.5 shrink-0 text-gold" />
-            <span>
+            <span className="min-w-0 break-words">
               <strong className="font-semibold">{t('detail.transactionStatus')}</strong> {p.transactionStatus}
             </span>
           </div>
         </div>
       </section>
 
-      <div className="mx-auto grid w-full max-w-[1920px] gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:px-8 xl:grid-cols-[minmax(0,1fr)_420px] xl:px-10">
-        <div className="min-w-0 space-y-14">
+      <div className="mx-auto grid w-full max-w-[1920px] grid-cols-[minmax(0,1fr)] gap-8 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10 lg:px-10 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="w-full max-w-full min-w-0 space-y-12 sm:space-y-14">
           <Section title={t('detail.projectSummary')}>
-            <p className="text-lg leading-relaxed text-ink/85">{p.summary}</p>
-            <ul className="mt-6 grid gap-3 sm:grid-cols-3">
+            <p className="w-full max-w-full break-words text-[15px] leading-relaxed text-[#1C1917]/85 sm:text-base">{p.summary}</p>
+            <ul className="mt-6 grid w-full max-w-full grid-cols-1 gap-3 sm:grid-cols-3">
               {p.highlights.map((h) => (
-                <li key={h} className="flex gap-2.5 rounded-lg border border-ink/10 bg-white/50 p-4 text-sm">
-                  <Check size={16} className="mt-0.5 shrink-0 text-moss" /> {h}
+                <li key={h} className="flex w-full max-w-full min-w-0 items-start gap-2.5 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] p-4 text-sm leading-relaxed text-[#1C1917]">
+                  <Check size={16} className="mt-0.5 shrink-0 text-[#2F5C43]" />
+                  <span className="min-w-0 flex-1 break-words">{h}</span>
                 </li>
               ))}
             </ul>
@@ -209,7 +210,7 @@ function ProjectDetail() {
           />
 
           <Section title={t('detail.licenceInfo')}>
-            <dl className="grid overflow-hidden rounded-xl border border-ink/10 sm:grid-cols-3">
+            <dl className="grid w-full max-w-full grid-cols-1 overflow-hidden rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] sm:grid-cols-3">
               {[
                 [t('detail.rightType'), tv(p.licence.type), false],
                 [t('detail.reference'), p.licence.reference, true],
@@ -218,23 +219,23 @@ function ProjectDetail() {
                 [t('detail.expires'), formatDate(p.licence.expires), false],
                 [t('detail.area'), `${p.areaHa.toLocaleString()} ha`, false],
               ].map(([k, v, isMono]) => (
-                <div key={String(k)} className="border-b border-r border-ink/10 bg-white/50 p-5 [&:nth-child(3n)]:border-r-0">
+                <div key={String(k)} className="min-w-0 border-b border-[#E6DFD3] bg-[#FAF8F5] p-4 sm:border-r sm:p-5 sm:[&:nth-child(3n)]:border-r-0">
                   <dt className="label !mb-1">{k}</dt>
-                  <dd className={`font-medium ${isMono ? 'font-mono text-sm' : ''}`}>{v}</dd>
+                  <dd className={`break-words font-medium text-[#1C1917] ${isMono ? 'font-mono text-sm' : ''}`}>{v}</dd>
                 </div>
               ))}
             </dl>
-            <p className="mt-3 text-xs text-stone">{t('detail.licenceNote')}</p>
+            <p className="mt-3 break-words text-xs text-[#57534E]">{t('detail.licenceNote')}</p>
           </Section>
 
           <Section title={t('detail.technicalEvidence')}>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid w-full max-w-full grid-cols-1 gap-3 sm:grid-cols-2">
               {p.evidence.map((e) => (
-                <div key={e.label} className="flex gap-4 rounded-xl border border-ink/10 bg-white/50 p-5">
-                  <Microscope size={20} className="shrink-0 text-ochre" />
-                  <div>
+                <div key={e.label} className="flex w-full max-w-full min-w-0 gap-3.5 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] p-4 sm:gap-4 sm:p-5">
+                  <Microscope size={20} className="mt-0.5 shrink-0 text-[#B85D19]" />
+                  <div className="min-w-0 flex-1">
                     <div className="label !mb-1">{e.label}</div>
-                    <p className="text-sm">{e.detail}</p>
+                    <p className="break-words text-sm leading-relaxed text-[#1C1917]/85">{e.detail}</p>
                   </div>
                 </div>
               ))}
@@ -242,7 +243,7 @@ function ProjectDetail() {
           </Section>
 
           <Section title={t('detail.infrastructure')}>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid w-full max-w-full grid-cols-1 gap-3 sm:grid-cols-3">
               {[
                 [RouteIcon, t('detail.access'), p.infrastructure.access],
                 [Zap, t('detail.power'), p.infrastructure.power],
@@ -250,10 +251,10 @@ function ProjectDetail() {
               ].map(([Icon, k, v]) => {
                 const I = Icon as typeof Zap
                 return (
-                  <div key={k as string} className="rounded-xl border border-ink/10 bg-white/50 p-5">
-                    <I size={18} className="text-ochre" />
+                  <div key={k as string} className="w-full max-w-full min-w-0 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] p-4 sm:p-5">
+                    <I size={18} className="text-[#B85D19]" />
                     <div className="label mt-4 !mb-1">{k as string}</div>
-                    <p className="text-sm">{v as string}</p>
+                    <p className="break-words text-sm leading-relaxed text-[#1C1917]/85">{v as string}</p>
                   </div>
                 )
               })}
@@ -261,39 +262,41 @@ function ProjectDetail() {
           </Section>
 
           <Section title={t('detail.location')}>
-            <div className="grid items-center gap-6 rounded-xl border border-ink/10 bg-white/50 p-5 sm:grid-cols-[1.2fr_0.9fr]">
-              <TanzaniaMap
-                projects={[p]}
-                selectedId={p.id}
-                selectedRegion={p.region}
-                variant="dark"
-                className="w-full"
-                heightClass="h-[360px]"
-              />
-              <div className="text-sm">
-                <p className="font-display text-2xl">
+            <div className="grid w-full max-w-full grid-cols-1 items-center gap-6 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] p-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)] sm:p-5">
+              <div className="w-full max-w-full min-w-0 overflow-hidden">
+                <TanzaniaMap
+                  projects={[p]}
+                  selectedId={p.id}
+                  selectedRegion={p.region}
+                  variant="dark"
+                  className="w-full"
+                  heightClass="h-[320px] sm:h-[360px]"
+                />
+              </div>
+              <div className="min-w-0 text-sm">
+                <p className="font-display break-words text-2xl text-[#1C1917]">
                   {p.district}, {p.region}
                 </p>
-                <p className="mt-2 text-stone">
+                <p className="mt-2 break-words leading-relaxed text-[#57534E]">
                   {t('detail.locationDisclosurePre')}{' '}
-                  <strong className="text-ink">{tv(p.locationDisclosure)}</strong>. {t('detail.locationDisclosurePost')}
+                  <strong className="text-[#1C1917]">{tv(p.locationDisclosure)}</strong>. {t('detail.locationDisclosurePost')}
                 </p>
               </div>
             </div>
           </Section>
 
           <Section title={t('detail.documents')}>
-            <ul className="divide-y divide-ink/10 overflow-hidden rounded-xl border border-ink/10 bg-white/50">
+            <ul className="w-full max-w-full divide-y divide-[#E6DFD3] overflow-hidden rounded-xl border border-[#DDD4C4] bg-[#FAF8F5]">
               {p.documents.map((d) => {
                 const isRestrictedDoc = d.access !== 'Public'
                 const unlocked = !isRestrictedDoc || canAccessDataRoom
                 return (
-                  <li key={d.name} className="flex flex-wrap items-center justify-between gap-3 p-4">
-                    <span className="flex min-w-0 items-center gap-3">
-                      <FileText size={18} className="shrink-0 text-stone" />
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium">{d.name}</span>
-                        <span className="font-mono text-[11px] text-stone">{d.kind}</span>
+                  <li key={d.name} className="flex w-full max-w-full min-w-0 flex-wrap items-center justify-between gap-3 p-4">
+                    <span className="flex min-w-0 flex-1 items-center gap-3">
+                      <FileText size={18} className="shrink-0 text-[#57534E]" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words text-sm font-medium text-[#1C1917]">{d.name}</span>
+                        <span className="font-mono text-[11px] text-[#57534E]">{d.kind}</span>
                       </span>
                     </span>
                     {unlocked ? (
@@ -335,57 +338,59 @@ function ProjectDetail() {
 
           {/* Verification scope */}
           <Section title={t('detail.verificationScope')}>
-            <div className="overflow-hidden rounded-xl border border-[#E4DDD0]">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4DDD0] bg-[#FAF8F5] p-5 text-[#1C1917]">
-                <div>
+            <div className="w-full max-w-full overflow-hidden rounded-xl border border-[#DDD4C4]">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD4C4] bg-[#FAF8F5] p-4 text-[#1C1917] sm:p-5">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <div className="font-display text-2xl font-medium">
+                    <div className="font-display break-words text-xl font-medium sm:text-2xl">
                       Verified Counterparty Standing
                     </div>
                     <VerifiedCounterpartyBadge size="sm" />
                   </div>
-                  <div className="mt-1 text-sm text-[#57534E]">
+                  <div className="mt-1 break-words text-sm text-[#57534E]">
                     {t('detail.checkedByOn', { date: formatDate(p.verification.checkedOn), by: p.verification.checkedBy })}
                   </div>
                 </div>
-                <ShieldCheck size={28} className="text-[#B85D19]" />
+                <ShieldCheck size={28} className="shrink-0 text-[#B85D19]" />
               </div>
-              <div className="grid bg-white/60 sm:grid-cols-2">
-                <div className="border-b border-ink/10 p-5 sm:border-b-0 sm:border-r">
+              <div className="grid grid-cols-1 bg-[#FAF8F5] sm:grid-cols-2">
+                <div className="min-w-0 border-b border-[#E6DFD3] p-4 sm:border-b-0 sm:border-r sm:p-5">
                   <div className="label">{t('detail.whatWasChecked')}</div>
-                  <ul className="space-y-2 text-sm">
+                  <ul className="space-y-2 text-sm leading-relaxed">
                     {p.verification.scope.map((s) => (
-                      <li key={s} className="flex gap-2">
-                        <Check size={16} className="mt-0.5 shrink-0 text-moss" /> {s}
+                      <li key={s} className="flex min-w-0 items-start gap-2">
+                        <Check size={16} className="mt-0.5 shrink-0 text-[#2F5C43]" />
+                        <span className="min-w-0 flex-1 break-words">{s}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
-                <div className="p-5">
+                <div className="min-w-0 p-4 sm:p-5">
                   <div className="label">{t('detail.whatWasNotVerified')}</div>
-                  <ul className="space-y-2 text-sm">
+                  <ul className="space-y-2 text-sm leading-relaxed">
                     {p.verification.notVerified.map((s) => (
-                      <li key={s} className="flex gap-2">
-                        <CircleSlash size={16} className="mt-0.5 shrink-0 text-danger" /> {s}
+                      <li key={s} className="flex min-w-0 items-start gap-2">
+                        <CircleSlash size={16} className="mt-0.5 shrink-0 text-danger" />
+                        <span className="min-w-0 flex-1 break-words">{s}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
               </div>
             </div>
-            <Link to="/verification" className="mt-3 inline-block text-sm font-semibold text-ochre hover:underline">
+            <Link to="/verification" className="mt-3 inline-block text-sm font-semibold text-[#B85D19] hover:underline">
               {t('detail.howLevelsWork')}
             </Link>
           </Section>
 
-          <div className="rounded-xl border border-ink/10 bg-paper-2 p-5 text-xs leading-relaxed text-stone">
-            <strong className="text-ink">{t('detail.disclaimerTitle')}</strong> {t('detail.disclaimerBody')}
+          <div className="w-full max-w-full break-words rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] p-4 text-xs leading-relaxed text-[#57534E] sm:p-5">
+            <strong className="text-[#1C1917]">{t('detail.disclaimerTitle')}</strong> {t('detail.disclaimerBody')}
           </div>
         </div>
 
         {/* Sidebar */}
-        <aside className="lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-2xl border border-ink/10 bg-white p-6 shadow-[0_24px_60px_-40px_rgba(21,18,15,0.5)]">
+        <aside className="w-full max-w-full min-w-0 lg:sticky lg:top-24 lg:self-start">
+          <div className="w-full max-w-full min-w-0 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 shadow-[0_24px_60px_-40px_rgba(21,18,15,0.35)] sm:p-6">
             <div className="label !mb-1">{t('detail.investmentSought')}</div>
             <div className="font-display text-5xl font-light">{formatUsd(p.investmentUsd)}</div>
             <div className="mt-1 font-mono text-xs text-stone">US${p.investmentUsd.toLocaleString()}</div>
@@ -508,10 +513,10 @@ function ProjectDetail() {
       </div>
 
       {related.length > 0 && (
-        <section className="border-t border-ink/10 bg-paper-2 px-5 py-20 lg:px-8">
-          <div className="mx-auto w-full max-w-[1920px]">
-            <h2 className="font-display mb-8 text-3xl font-light md:text-4xl">{t('detail.similarOpportunities')}</h2>
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <section className="w-full max-w-full border-t border-[#DDD4C4] bg-[#EFEAE0] px-4 py-16 sm:px-6 lg:px-10 lg:py-20">
+          <div className="mx-auto w-full max-w-[1920px] min-w-0">
+            <h2 className="font-display mb-8 break-words text-2xl font-light text-[#1C1917] sm:text-3xl md:text-4xl">{t('detail.similarOpportunities')}</h2>
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {related.map((r) => (
                 <ProjectCard key={r.id} project={r} saved={isSaved(r.id)} onToggleSave={toggle} />
               ))}
@@ -539,8 +544,8 @@ function ProjectDetail() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section>
-      <h2 className="font-display mb-5 border-b border-ink/10 pb-3 text-2xl">{title}</h2>
+    <section className="w-full max-w-full min-w-0">
+      <h2 className="font-display mb-5 break-words border-b border-[#DDD4C4] pb-3 text-2xl font-medium text-[#1C1917] sm:text-3xl">{title}</h2>
       {children}
     </section>
   )
