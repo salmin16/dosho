@@ -672,6 +672,62 @@ export interface ListingInquiryRecord {
   updated_at: string;
 }
 
+export type JvDataRoomCategory =
+  | 'JORC / Resource Report'
+  | 'Assay & Lab Results'
+  | 'Licence & Cadastre'
+  | 'Financial Model / CapEx'
+  | 'EIA / Compliance'
+  | 'JV Term Sheet / NDA'
+  | 'Technical Report';
+
+export type JvDataRoomRequestStatus =
+  | 'pending'
+  | 'approved'
+  | 'declined'
+  | 'revoked';
+
+export interface JvDataRoomItemRecord {
+  id: string;
+  opportunity_id: string;
+  owner_id: string;
+  title: string;
+  category: JvDataRoomCategory;
+  summary: string | null;
+  file_name: string;
+  mime_type: string | null;
+  file_size_bytes: number | null;
+  storage_bucket: string;
+  storage_path: string;
+  created_at: string;
+  updated_at: string;
+  signedUrl?: string | null;
+}
+
+export interface JvDataRoomRequestRecord {
+  id: string;
+  opportunity_id: string;
+  opportunity_title: string;
+  owner_id: string;
+  requester_id: string;
+  requester_name: string;
+  requester_organization: string | null;
+  requester_email: string | null;
+  purpose: string;
+  nda_acknowledged: boolean;
+  status: JvDataRoomRequestStatus;
+  owner_decision_note: string | null;
+  decided_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OpportunityDataRoomSummary {
+  has_data_room: boolean;
+  item_count: number;
+  categories: string[];
+}
+
 export type SavedAlertDirectoryType = 'opportunities' | 'services';
 
 export interface SavedSearchAlertRecord {
@@ -1473,6 +1529,60 @@ export type Database = {
         };
         Relationships: [];
       };
+      jv_data_room_items: {
+        Row: TableRow<Omit<JvDataRoomItemRecord, 'signedUrl'>>;
+        Insert: {
+          id?: string;
+          opportunity_id: string;
+          owner_id: string;
+          title: string;
+          category?: JvDataRoomCategory;
+          summary?: string | null;
+          file_name: string;
+          mime_type?: string | null;
+          file_size_bytes?: number | null;
+          storage_bucket?: string;
+          storage_path: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          title?: string;
+          category?: JvDataRoomCategory;
+          summary?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      jv_data_room_requests: {
+        Row: TableRow<JvDataRoomRequestRecord>;
+        Insert: {
+          id?: string;
+          opportunity_id: string;
+          opportunity_title: string;
+          owner_id: string;
+          requester_id: string;
+          requester_name: string;
+          requester_organization?: string | null;
+          requester_email?: string | null;
+          purpose: string;
+          nda_acknowledged?: boolean;
+          status?: JvDataRoomRequestStatus;
+          owner_decision_note?: string | null;
+          decided_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          purpose?: string;
+          nda_acknowledged?: boolean;
+          status?: JvDataRoomRequestStatus;
+          owner_decision_note?: string | null;
+          decided_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -1565,6 +1675,14 @@ export type Database = {
       close_expired_procurement_tenders: {
         Args: Record<PropertyKey, never>;
         Returns: number;
+      };
+      get_opportunity_data_room_summary: {
+        Args: { p_opportunity_id: string };
+        Returns: Json;
+      };
+      can_access_jv_data_room: {
+        Args: { uid: string };
+        Returns: boolean;
       };
     };
     Enums: Record<string, never>;

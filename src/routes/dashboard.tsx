@@ -12,6 +12,7 @@ import {
   Crosshair,
   Edit3,
   ExternalLink,
+  FolderLock,
   Inbox,
   Lock,
   LogOut,
@@ -34,6 +35,7 @@ import { DashboardWorkspaceSkeleton } from '../components/Skeletons'
 import { AccountVerificationStatusPill } from '../components/OneTimeVerificationGate'
 import CounterpartyAlertButton from '../components/CounterpartyAlertButton'
 import ExecutiveDossierExportButton from '../components/ExecutiveDossierExportButton'
+import OwnerDataRoomManagerModal from '../components/OwnerDataRoomManagerModal'
 import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
 import {
   getSubscriptionTierLabel,
@@ -47,6 +49,11 @@ import {
   ownerUpdateListingDetails,
   updateListingInquiryStatus,
 } from '../lib/listingEngagement'
+import {
+  fetchMyJvDataRoomRequests,
+  JV_DATA_ROOM_UPDATED_EVENT,
+  updateJvDataRoomRequestDecision,
+} from '../lib/jvDataRoom'
 import {
   FOLLOWS_UPDATED_EVENT,
   fetchMyUserNotifications,
@@ -66,6 +73,8 @@ import { formatServiceCategory } from '../lib/serviceCategories'
 import { parseAndValidateTanzaniaCoordinates } from '../lib/tanzaniaCoordinates'
 import { mergeRecordsById, mergeSingleRecord } from '../lib/mergeRecords'
 import type {
+  JvDataRoomRequestRecord,
+  JvDataRoomRequestStatus,
   ListingInquiryRecord,
   ListingInquiryStatus,
   UserNotificationRecord,
@@ -136,6 +145,17 @@ function inquiryStatusPillClasses(status: ListingInquiryStatus): string {
       return 'border-[#DDD4C4] bg-[#F3EFE6] text-[#57534E]'
     default:
       return 'border-[#E6C57A] bg-[#FEF3C7] text-[#78350F]'
+  }
+}
+
+function dataRoomStatusPillClasses(status: JvDataRoomRequestStatus): string {
+  switch (status) {
+    case 'approved':
+      return 'border-[#B7D7C4] bg-[#E7F3EC] text-[#14532D]'
+    case 'pending':
+      return 'border-[#E6C57A] bg-[#FEF3C7] text-[#78350F]'
+    default:
+      return 'border-[#E5B4B4] bg-[#FEE2E2] text-[#7F1D1D]'
   }
 }
 
@@ -217,6 +237,7 @@ export function DashboardRouteComponent() {
   const {
     planId,
     isPaidActive,
+    canAccessDataRoom,
     entitlements,
     refreshSubscription,
   } = useSubscription()
@@ -257,6 +278,20 @@ export function DashboardRouteComponent() {
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({})
   const [savingNoteId, setSavingNoteId] = useState<string | null>(null)
   const [savedNoteId, setSavedNoteId] = useState<string | null>(null)
+  const [incomingDataRoomRequests, setIncomingDataRoomRequests] = useState<
+    JvDataRoomRequestRecord[]
+  >([])
+  const [outgoingDataRoomRequests, setOutgoingDataRoomRequests] = useState<
+    JvDataRoomRequestRecord[]
+  >([])
+  const [dataRoomNoteDrafts, setDataRoomNoteDrafts] = useState<
+    Record<string, string>
+  >({})
+  const [activeDataRoomModal, setActiveDataRoomModal] = useState<{
+    opportunityId: string
+    opportunityTitle: string
+    mode: 'owner' | 'requester'
+  } | null>(null)
 
   const currentUserId = session?.user.id ?? null
   const loadedUserIdRef = useRef<string | null>(null)
@@ -264,13 +299,15 @@ export function DashboardRouteComponent() {
 
   const loadWorkspaceData = useCallback(async () => {
     try {
-      const [grounded, latestVerif, inquiriesRes, notifRows, slugRes] = await Promise.all([
-        fetchGroundedUserData(),
-        fetchMyLatestVerificationSubmission(),
-        fetchMyListingInquiries(),
-        fetchMyUserNotifications(),
-        fetchMyPublicProfileSlug(),
-      ])
+      const [grounded, latestVerif, inquiriesRes, notifRows, slugRes, dataRoomRes] =
+        await Promise.all([
+          fetchGroundedUserData(),
+          fetchMyLatestVerificationSubmission(),
+          fetchMyListingInquiries(),
+          fetchMyUserNotifications(),
+          fetchMyPublicProfileSlug(),
+          fetchMyJvDataRoomRequests(),
+        ])
       setProfile((prev) => mergeSingleRecord(prev, grounded.profile))
       setLatestVerificationSubmission(latestVerif)
       setUserOpportunities((prev) =>
@@ -280,6 +317,8 @@ export function DashboardRouteComponent() {
       setIncomingInquiries(inquiriesRes.incoming)
       setSentInquiries(inquiriesRes.sent)
       setNotifications(notifRows)
+      setIncomingDataRoomRequests(dataRoomRes.incoming)
+      setOutgoingDataRoomRequests(dataRoomRes.outgoing)
       if (slugRes.verified && slugRes.slug) {
         setMyPublicSlug(slugRes.slug)
       } else {
@@ -311,9 +350,11 @@ export function DashboardRouteComponent() {
     }
     window.addEventListener(ENGAGEMENT_UPDATED_EVENT, onRefresh)
     window.addEventListener(FOLLOWS_UPDATED_EVENT, onRefresh)
+    window.addEventListener(JV_DATA_ROOM_UPDATED_EVENT, onRefresh)
     return () => {
       window.removeEventListener(ENGAGEMENT_UPDATED_EVENT, onRefresh)
       window.removeEventListener(FOLLOWS_UPDATED_EVENT, onRefresh)
+      window.removeEventListener(JV_DATA_ROOM_UPDATED_EVENT, onRefresh)
     }
   }, [currentUserId, loadWorkspaceData])
 
@@ -492,8 +533,14 @@ export function DashboardRouteComponent() {
 
   const tierLabel = getSubscriptionTierLabel(verificationGate.subscription_tier)
   const newIncomingCount = incomingInquiries.filter((i) => i.status === 'New').length
+  const pendingDataRoomCount = incomingDataRoomRequests.filter(
+    (r) => r.status === 'pending',
+  ).length
   const unreadNotifications = notifications.filter((n) => !n.is_read)
-  const rfqAlertBadgeCount = newIncomingCount + unreadNotifications.length
+  const rfqAlertBadgeCount =
+    newIncomingCount + unreadNotifications.length + pendingDataRoomCount
+  const hasInstitutionalDataRoom =
+    isAdmin || (isPaidActive && canAccessDataRoom)
   const verificationClarificationNote =
     latestVerificationSubmission?.reviewer_notes ||
     (verificationGate.verification_status === 'rejected'
@@ -665,6 +712,43 @@ export function DashboardRouteComponent() {
           prev.map((n) => (n.id === notificationId ? { ...n, is_read: true } : n)),
         )
       }
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleDataRoomDecision = async (
+    requestId: string,
+    decision: 'approved' | 'declined' | 'revoked',
+  ) => {
+    setActionBanner(null)
+    setBusyId(requestId)
+    try {
+      const note = dataRoomNoteDrafts[requestId] ?? ''
+      const res = await updateJvDataRoomRequestDecision(
+        requestId,
+        decision,
+        note.trim() || null,
+      )
+      if (res.error || !res.request) {
+        setActionBanner({
+          type: 'err',
+          text: res.error || 'Could not update JV Data Room access decision.',
+        })
+        return
+      }
+      setIncomingDataRoomRequests((prev) =>
+        prev.map((r) => (r.id === requestId ? res.request! : r)),
+      )
+      setActionBanner({
+        type: 'ok',
+        text:
+          decision === 'approved'
+            ? 'JV Data Room access approved. The Institutional requester can now download confidential files for this Opportunity.'
+            : decision === 'revoked'
+              ? 'JV Data Room access revoked immediately.'
+              : 'JV Data Room request declined.',
+      })
     } finally {
       setBusyId(null)
     }
@@ -1020,6 +1104,22 @@ export function DashboardRouteComponent() {
                           <option value="Paused">Paused</option>
                           <option value="Closed">Closed</option>
                         </select>
+                        {row.type === 'opportunity' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveDataRoomModal({
+                                opportunityId: row.id,
+                                opportunityTitle: row.title,
+                                mode: 'owner',
+                              })
+                            }
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
+                          >
+                            <FolderLock size={13} className="text-[#B85D19]" />
+                            <span>Data Room</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => openEditModal(row)}
@@ -1301,6 +1401,302 @@ export function DashboardRouteComponent() {
                   ))}
                 </ul>
               )}
+            </div>
+
+            {/* Structured JV Data Room Access Requests (Owner Approval + Institutional Requester View) */}
+            <div className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 sm:p-7 xl:col-span-12">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6DFD3] pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <FolderLock size={16} className="text-[#B85D19]" />
+                    <h2 className="font-display text-2xl font-medium text-[#1C1917]">
+                      Structured JV Data Room Access
+                    </h2>
+                  </div>
+                  <p className="mt-1 text-xs text-[#57534E] sm:text-sm">
+                    Approve, decline, or revoke confidential Data Room requests on your
+                    Opportunities, and access approved Institutional / JV Desk document rooms.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {pendingDataRoomCount > 0 && (
+                    <span className="rounded-full border border-[#E6C57A] bg-[#FEF3C7] px-3 py-1 font-mono text-[10.5px] font-semibold text-[#78350F] tabular-nums">
+                      {pendingDataRoomCount} pending approval
+                    </span>
+                  )}
+                  <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
+                    Data Room: {hasInstitutionalDataRoom ? 'Yes' : 'Institutional Only'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-5 grid grid-cols-1 gap-6 xl:grid-cols-12">
+                {/* Incoming Requests for Listing Owner */}
+                <div className="xl:col-span-7">
+                  <h3 className="font-display text-lg font-medium text-[#1C1917]">
+                    Incoming Access Requests ({incomingDataRoomRequests.length})
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#57534E]">
+                    Verified Opportunity owners control exactly who can view confidential JV
+                    Data Room files.
+                  </p>
+
+                  {incomingDataRoomRequests.length === 0 ? (
+                    <div className="mt-3 rounded-xl border border-dashed border-[#DDD4C4] bg-[#F3EFE6]/60 px-5 py-8 text-center">
+                      <p className="text-sm font-medium text-[#1C1917]">
+                        No incoming JV Data Room requests yet
+                      </p>
+                      <p className="mt-1 text-xs text-[#57534E]">
+                        When Institutional / JV Desk members request confidential technical
+                        documents on your Opportunities, you can approve, decline, or revoke
+                        access here.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="mt-3 space-y-3">
+                      {incomingDataRoomRequests.map((req) => {
+                        const isBusy = busyId === req.id
+                        const noteValue =
+                          req.id in dataRoomNoteDrafts
+                            ? dataRoomNoteDrafts[req.id]
+                            : (req.owner_decision_note ?? '')
+                        return (
+                          <article
+                            key={req.id}
+                            className="rounded-xl border border-[#E6DFD3] bg-white p-4"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${dataRoomStatusPillClasses(req.status)}`}
+                                >
+                                  {req.status}
+                                </span>
+                                {req.nda_acknowledged && (
+                                  <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1C1917]">
+                                    NDA Acknowledged
+                                  </span>
+                                )}
+                              </div>
+                              <span className="font-mono text-[10px] text-[#57534E] tabular-nums">
+                                {new Date(req.created_at).toLocaleDateString()}
+                              </span>
+                            </div>
+
+                            <h4 className="mt-2 font-display text-lg font-medium text-[#1C1917]">
+                              {req.opportunity_title}
+                            </h4>
+                            <p className="mt-0.5 text-xs text-[#57534E]">
+                              Requester:{' '}
+                              <strong className="font-semibold text-[#1C1917]">
+                                {req.requester_name}
+                              </strong>
+                              {req.requester_organization
+                                ? ` · ${req.requester_organization}`
+                                : ''}
+                              {req.requester_email ? ` · ${req.requester_email}` : ''}
+                            </p>
+                            <p className="mt-2 rounded-lg border border-[#EFEAE0] bg-[#FAF8F5] px-3 py-2 text-xs leading-relaxed text-[#3F3F46]">
+                              {req.purpose}
+                            </p>
+
+                            <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                              <input
+                                type="text"
+                                maxLength={600}
+                                value={noteValue}
+                                onChange={(e) =>
+                                  setDataRoomNoteDrafts((prev) => ({
+                                    ...prev,
+                                    [req.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder="Optional decision note for requester..."
+                                className="min-h-[36px] flex-1 rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-3 py-1.5 text-xs text-[#1C1917] placeholder:text-[#57534E]/75 focus:border-[#B85D19] focus:bg-white focus:outline-none"
+                              />
+                              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                                {req.status !== 'approved' && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      void handleDataRoomDecision(req.id, 'approved')
+                                    }
+                                    className="min-h-[36px] rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#166534] disabled:opacity-50"
+                                  >
+                                    Approve
+                                  </button>
+                                )}
+                                {req.status === 'pending' && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      void handleDataRoomDecision(req.id, 'declined')
+                                    }
+                                    className="min-h-[36px] rounded-lg border border-[#E5B4B4] bg-[#FEE2E2] px-3 py-1.5 text-xs font-semibold text-[#7F1D1D] transition hover:bg-[#FECACA] disabled:opacity-50"
+                                  >
+                                    Decline
+                                  </button>
+                                )}
+                                {req.status === 'approved' && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      void handleDataRoomDecision(req.id, 'revoked')
+                                    }
+                                    className="min-h-[36px] rounded-lg border border-[#E5B4B4] bg-[#FEE2E2] px-3 py-1.5 text-xs font-semibold text-[#7F1D1D] transition hover:bg-[#FECACA] disabled:opacity-50"
+                                  >
+                                    Revoke Access
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveDataRoomModal({
+                                      opportunityId: req.opportunity_id,
+                                      opportunityTitle: req.opportunity_title,
+                                      mode: 'owner',
+                                    })
+                                  }
+                                  className="min-h-[36px] rounded-lg border border-[#DDD4C4] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
+                                >
+                                  Manage Files
+                                </button>
+                              </div>
+                            </div>
+                          </article>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Outgoing Requests & Approved Data Room Access (Institutional Requester View) */}
+                <div className="xl:col-span-5">
+                  <h3 className="font-display text-lg font-medium text-[#1C1917]">
+                    My Requested Data Rooms ({outgoingDataRoomRequests.length})
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#57534E]">
+                    Track your Institutional JV Data Room requests and download approved
+                    confidential documents.
+                  </p>
+
+                  {!hasInstitutionalDataRoom && outgoingDataRoomRequests.length === 0 ? (
+                    <div className="mt-3 rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] p-4">
+                      <div className="flex items-start gap-2.5">
+                        <Lock size={15} className="mt-0.5 shrink-0 text-[#B85D19]" />
+                        <div className="text-xs leading-relaxed text-[#3F3F46]">
+                          <p className="font-semibold text-[#1C1917]">
+                            Institutional / JV Desk Required (Data Room: Yes)
+                          </p>
+                          <p className="mt-1">
+                            Explorer and Operator Pro plans do not include confidential JV
+                            Data Room access. Upgrade to{' '}
+                            <strong className="text-[#1C1917]">
+                              Institutional / JV Desk
+                            </strong>{' '}
+                            to request and review owner-approved technical Data Rooms.
+                          </p>
+                          <Link
+                            to="/pricing"
+                            search={{ plan: 'enterprise', checkout: '1' } as unknown as undefined}
+                            className="mt-3 inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-3.5 py-1.5 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
+                          >
+                            <span>Upgrade to Institutional / JV Desk</span>
+                            <ArrowRight size={13} />
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  ) : outgoingDataRoomRequests.length === 0 ? (
+                    <div className="mt-3 rounded-xl border border-dashed border-[#DDD4C4] bg-[#F3EFE6]/60 px-5 py-8 text-center">
+                      <p className="text-sm font-medium text-[#1C1917]">
+                        No Data Room requests submitted yet
+                      </p>
+                      <p className="mt-1 text-xs text-[#57534E]">
+                        Open any verified Opportunity dossier and submit a Structured JV Data
+                        Room request to track owner approval here.
+                      </p>
+                      <Link
+                        to="/opportunities"
+                        className="mt-3 inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
+                      >
+                        <span>Explore Opportunities</span>
+                        <ArrowRight size={12} />
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="mt-3 space-y-3">
+                      {outgoingDataRoomRequests.map((req) => {
+                        const canOpenApproved =
+                          req.status === 'approved' && hasInstitutionalDataRoom
+                        return (
+                          <article
+                            key={req.id}
+                            className="rounded-xl border border-[#E6DFD3] bg-white p-4"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span
+                                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${dataRoomStatusPillClasses(req.status)}`}
+                              >
+                                {req.status}
+                              </span>
+                              <span className="font-mono text-[10px] text-[#57534E] tabular-nums">
+                                {new Date(req.created_at).toLocaleDateString()}
+                              </span>
+                            </div>
+
+                            <h4 className="mt-2 font-display text-base font-medium text-[#1C1917]">
+                              {req.opportunity_title}
+                            </h4>
+                            {req.owner_decision_note && (
+                              <p className="mt-1 text-xs text-[#57534E]">
+                                Owner note: {req.owner_decision_note}
+                              </p>
+                            )}
+
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFEAE0] pt-2.5">
+                              {canOpenApproved ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveDataRoomModal({
+                                      opportunityId: req.opportunity_id,
+                                      opportunityTitle: req.opportunity_title,
+                                      mode: 'requester',
+                                    })
+                                  }
+                                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-3.5 py-1.5 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
+                                >
+                                  <FolderLock size={13} />
+                                  <span>Open Data Room Documents</span>
+                                </button>
+                              ) : req.status === 'approved' && !hasInstitutionalDataRoom ? (
+                                <Link
+                                  to="/pricing"
+                                  search={{ plan: 'enterprise', checkout: '1' } as unknown as undefined}
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#B85D19] hover:underline"
+                                >
+                                  <span>Renew Institutional / JV Desk to Access Files</span>
+                                  <ArrowRight size={12} />
+                                </Link>
+                              ) : (
+                                <span className="font-sans text-[11px] text-[#57534E]">
+                                  {req.status === 'pending'
+                                    ? 'Awaiting listing owner approval'
+                                    : 'Access not active'}
+                                </span>
+                              )}
+                            </div>
+                          </article>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           </section>
         )}
@@ -1864,6 +2260,18 @@ export function DashboardRouteComponent() {
             </div>
           </div>
         </div>
+      )}
+      {activeDataRoomModal && (
+        <OwnerDataRoomManagerModal
+          opportunityId={activeDataRoomModal.opportunityId}
+          opportunityTitle={activeDataRoomModal.opportunityTitle}
+          mode={activeDataRoomModal.mode}
+          canUpload={
+            activeDataRoomModal.mode === 'owner' &&
+            (isAdmin || verificationGate.verification_status === 'verified')
+          }
+          onClose={() => setActiveDataRoomModal(null)}
+        />
       )}
     </div>
   )

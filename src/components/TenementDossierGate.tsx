@@ -39,6 +39,7 @@ import {
   VerificationLimitsNotice,
 } from './VerificationBadge'
 import CounterpartyAlertButton from './CounterpartyAlertButton'
+import JvDataRoomSection from './JvDataRoomSection'
 
 export interface TenementDossierGateProps {
   dossier: CounterpartyDossierData
@@ -828,6 +829,16 @@ export default function TenementDossierGate({
             </div>
           )}
         </section>
+
+        {/* STRUCTURED JV DATA ROOM (Tier-Gated to Active Institutional / JV Desk + Verified Owner) */}
+        {(dossier.entityKind === 'opportunity' || dossier.entityKind === 'project') && (
+          <JvDataRoomSection
+            opportunityId={dossier.listingId}
+            opportunityTitle={dossier.title}
+            ownerId={protectedRecord?.owner_id ?? dossier.ownerId ?? null}
+            onNavigateAway={onClose}
+          />
+        )}
 
         <VerificationLimitsNotice compact />
       </div>
