@@ -1,6 +1,5 @@
 import { memo, useCallback } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import DistrictSupplyIntelligenceSection from '../components/DistrictSupplyIntelligenceSection'
 import IndicativeMineralPrices from '../components/IndicativeMineralPrices'
 import type { MarketTerminalView } from '../components/MineralPricesBoard'
 import { useI18n } from '../i18n'
@@ -160,8 +159,6 @@ function MarketsPageComponent() {
         initialSymbol={symbol}
         onViewChange={handleViewChange}
       />
-
-      <DistrictSupplyIntelligenceSection />
 
       <MineralValuationSection language={lang} />
     </div>

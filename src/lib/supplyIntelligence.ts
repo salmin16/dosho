@@ -152,6 +152,14 @@ function escapeCsvCell(value: string | number): string {
 }
 
 /**
+ * Factual demand signal: true when active opportunity & reverse tender demand
+ * strictly exceeds local verified service provider supply in the district.
+ */
+export function isDistrictHighDemand(row: DistrictActivityRow): boolean {
+  return row.active_opportunities > row.verified_services
+}
+
+/**
  * Generates and downloads a clean CSV report of the District (Wilaya) Supply & Activity Breakdown.
  * Strictly callable only when `Exports: Yes` (`can_export === true`).
  */
@@ -164,11 +172,12 @@ export function exportDistrictIntelligenceCsv(
   const headers = [
     'Region (Mkoa)',
     'District (Wilaya)',
-    'Active Opportunities',
+    'Live Opportunities',
     'Asset / JV / Offtake',
-    'Procurement Tenders',
+    'Open Reverse Tenders',
     'Verified Service Providers',
     'Total Activity',
+    'Demand Signal',
   ]
 
   const csvLines = [
@@ -182,6 +191,7 @@ export function exportDistrictIntelligenceCsv(
         row.procurement_tenders,
         row.verified_services,
         row.total_activity,
+        isDistrictHighDemand(row) ? 'High Demand' : 'Balanced',
       ]
         .map(escapeCsvCell)
         .join(','),

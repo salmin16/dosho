@@ -1,97 +1,243 @@
 'use client'
 
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from '@tanstack/react-router'
 import {
   ArrowRight,
   Compass,
   Download,
+  Flame,
   Lock,
   MapPin,
+  Printer,
   Search,
   ShieldCheck,
   Unlock,
+  X,
 } from 'lucide-react'
 import { useI18n } from '../i18n'
 import {
   exportDistrictIntelligenceCsv,
-  fetchNetworkSupplyIntelligence,
+  isDistrictHighDemand,
 } from '../lib/supplyIntelligence'
-import { SUBSCRIPTION_UPDATED_EVENT, useSubscription } from '../lib/subscriptions'
+import { useSubscription } from '../lib/subscriptions'
 import { useAuthState } from '../lib/supabaseAuth'
-import type { NetworkSupplyIntelligencePayload } from '../types/database'
+import type {
+  NetworkSupplyCounters,
+  NetworkSupplyIntelligencePayload,
+} from '../types/database'
+
+export interface LiveNetworkCountersStripProps {
+  counters: NetworkSupplyCounters | null
+  loading?: boolean
+}
 
 /**
- * District-Level Supply & Activity Intelligence + Live Network Counters.
- * - Completely decoupled from background live market/FX price ticks (`React.memo` +
+ * 3-Metric Warm Parchment Editorial Strip for the GIS Map Header.
+ * Strictly isolated from background live market/FX price ticks (`React.memo` + `useI18n()` only).
+ */
+export const LiveNetworkCountersStrip = memo(function LiveNetworkCountersStrip({
+  counters,
+  loading = false,
+}: LiveNetworkCountersStripProps) {
+  const { lang } = useI18n()
+  const ui = (en: string, sw: string, es: string) =>
+    lang === 'sw' ? sw : lang === 'es' ? es : en
+
+  const safeCounters: NetworkSupplyCounters = counters ?? {
+    verified_counterparties: 0,
+    active_opportunities: 0,
+    active_services: 0,
+    regions_covered: 0,
+  }
+
+  return (
+    <div
+      aria-label="Live MineConnect Network Counters"
+      className="mt-5 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] text-[#1C1917] shadow-xs"
+    >
+      <dl className="grid grid-cols-1 divide-y divide-[#E6DFD3] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <div className="px-5 py-4 sm:px-6 sm:py-5">
+          <dt className="flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#B85D19]">
+            <ShieldCheck size={14} className="shrink-0" />
+            <span>
+              {ui(
+                'Verified Counterparties',
+                'Wahusika Waliothibitishwa',
+                'Contrapartes Verificadas',
+              )}
+            </span>
+          </dt>
+          <dd className="mt-1.5 font-display text-3xl font-light leading-none text-[#1C1917] tabular-nums sm:text-4xl">
+            {loading && !counters
+              ? '—'
+              : safeCounters.verified_counterparties.toLocaleString()}
+          </dd>
+          <p className="mt-1.5 font-sans text-xs text-[#57534E]">
+            {ui(
+              'Approved accounts verified for direct publishing',
+              'Akaunti zilizoidhinishwa kuchapisha moja kwa moja',
+              'Cuentas verificadas para publicación directa',
+            )}
+          </p>
+        </div>
+
+        <div className="px-5 py-4 sm:px-6 sm:py-5">
+          <dt className="flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#B85D19]">
+            <Compass size={14} className="shrink-0" />
+            <span>
+              {ui(
+                'Active Opportunities',
+                'Fursa Hai za Madini',
+                'Oportunidades Activas',
+              )}
+            </span>
+          </dt>
+          <dd className="mt-1.5 font-display text-3xl font-light leading-none text-[#1C1917] tabular-nums sm:text-4xl">
+            {loading && !counters
+              ? '—'
+              : safeCounters.active_opportunities.toLocaleString()}
+          </dd>
+          <p className="mt-1.5 font-sans text-xs text-[#57534E]">
+            {ui(
+              'Live asset/JV listings & open reverse tenders',
+              'Fursa za miradi na zabuni hai za ukandarasi',
+              'Activos, JV y licitaciones vigentes',
+            )}
+          </p>
+        </div>
+
+        <div className="px-5 py-4 sm:px-6 sm:py-5">
+          <dt className="flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#B85D19]">
+            <MapPin size={14} className="shrink-0" />
+            <span>
+              {ui('Regions Covered', 'Mikoa Iliyofikiwa', 'Regiones Cubiertas')}
+            </span>
+          </dt>
+          <dd className="mt-1.5 font-display text-3xl font-light leading-none text-[#1C1917] tabular-nums sm:text-4xl">
+            {loading && !counters
+              ? '—'
+              : safeCounters.regions_covered.toLocaleString()}
+          </dd>
+          <p className="mt-1.5 font-sans text-xs text-[#57534E]">
+            {ui(
+              'Tanzanian Mikoa with verified active supply & demand',
+              'Mikoa ya Tanzania yenye shughuli hai zilizothibitishwa',
+              'Regiones de Tanzania con actividad verificada',
+            )}
+          </p>
+        </div>
+      </dl>
+    </div>
+  )
+})
+
+export interface DistrictSupplyIntelligenceSectionProps {
+  payload: NetworkSupplyIntelligencePayload | null
+  loading?: boolean
+  loadError?: string | null
+  /** Optional GIS map selected region to help highlight / sync regional view */
+  mapSelectedRegion?: string | null
+}
+
+/**
+ * District-Level Supply & Activity Intelligence inside the GIS Map workspace.
+ * - Completely isolated from background live market/FX price ticks (`React.memo` +
  *   `useI18n()` only — never subscribes to `useLocalization()`).
  * - Server-enforced via `public.get_network_supply_intelligence()` & `get_user_entitlement`:
- *   - 'explorer' / signed-out: Live Network Counters + anonymized `Region (Mkoa)` counts ONLY
- *     (zero counterparty names, zero exact GPS coordinates, zero `District (Wilaya)` rows).
+ *   - 'explorer' / signed-out: anonymized `Region (Mkoa)` summary counts ONLY (zero
+ *     `District (Wilaya)` breakdowns, zero counterparty names, zero tender coordinates).
  *   - Active 'operator_pro' / 'institutional' / admin: unlocks full `District (Wilaya)`
- *     supply & demand breakdown + CSV export (`Exports: Yes`).
+ *     supply-and-demand breakdown with factual `"High Demand"` indicator + CSV & Print/PDF export (`Exports: Yes`).
  */
 const DistrictSupplyIntelligenceSection = memo(
-  function DistrictSupplyIntelligenceSection() {
+  function DistrictSupplyIntelligenceSection({
+    payload,
+    loading = false,
+    loadError = null,
+    mapSelectedRegion = null,
+  }: DistrictSupplyIntelligenceSectionProps) {
     const { lang } = useI18n()
     const ui = (en: string, sw: string, es: string) =>
       lang === 'sw' ? sw : lang === 'es' ? es : en
 
     const { session, isAdmin } = useAuthState()
-    const { isPaidActive, canExportMarkets, subscriptionTier, accountState } =
-      useSubscription()
-
-    const [payload, setPayload] =
-      useState<NetworkSupplyIntelligencePayload | null>(null)
-    const [loading, setLoading] = useState(true)
-    const [loadError, setLoadError] = useState<string | null>(null)
-
-    // Interactive filters (strictly isolated from live FX ticks)
-    const [selectedRegion, setSelectedRegion] = useState<string>('all')
-    const [districtSearch, setDistrictSearch] = useState<string>('')
-    const [activeGranularity, setActiveGranularity] = useState<
-      'regional' | 'district'
-    >('regional')
-
-    const userId = session?.user.id ?? null
-
-    const loadIntelligence = useCallback(async () => {
-      setLoading(true)
-      setLoadError(null)
-      try {
-        const res = await fetchNetworkSupplyIntelligence()
-        setPayload(res.data)
-        if (res.error) {
-          setLoadError(res.error)
-        } else if (res.data.access.district_unlocked) {
-          setActiveGranularity('district')
-        } else {
-          setActiveGranularity('regional')
-        }
-      } finally {
-        setLoading(false)
-      }
-    }, [])
-
-    useEffect(() => {
-      void loadIntelligence()
-    }, [loadIntelligence, userId, isAdmin, isPaidActive, subscriptionTier, canExportMarkets])
-
-    useEffect(() => {
-      const onSubUpdated = () => {
-        void loadIntelligence()
-      }
-      window.addEventListener(SUBSCRIPTION_UPDATED_EVENT, onSubUpdated)
-      return () => {
-        window.removeEventListener(SUBSCRIPTION_UPDATED_EVENT, onSubUpdated)
-      }
-    }, [loadIntelligence])
+    const { isPaidActive, canExportMarkets, accountState } = useSubscription()
 
     const districtUnlocked = Boolean(payload?.access.district_unlocked)
     const canExport =
       Boolean(payload?.access.can_export) &&
       (isAdmin || (isPaidActive && canExportMarkets))
     const isDormant = accountState === 'dormant'
+
+    const [selectedRegion, setSelectedRegion] = useState<string>('all')
+    const [districtSearch, setDistrictSearch] = useState<string>('')
+    const [activeGranularity, setActiveGranularity] = useState<
+      'regional' | 'district'
+    >('regional')
+    const [printModalOpen, setPrintModalOpen] = useState(false)
+    const prevTitleRef = useRef<string | null>(null)
+
+    useEffect(() => {
+      if (districtUnlocked) {
+        setActiveGranularity('district')
+      } else {
+        setActiveGranularity('regional')
+        setPrintModalOpen(false)
+      }
+    }, [districtUnlocked])
+
+    useEffect(() => {
+      if (mapSelectedRegion) {
+        setSelectedRegion(mapSelectedRegion)
+      }
+    }, [mapSelectedRegion])
+
+    useEffect(() => {
+      if (!printModalOpen) return
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') setPrintModalOpen(false)
+      }
+      document.addEventListener('keydown', onKey)
+      document.body.style.overflow = 'hidden'
+      return () => {
+        document.removeEventListener('keydown', onKey)
+        document.body.style.overflow = ''
+      }
+    }, [printModalOpen])
+
+    useEffect(() => {
+      if (typeof window === 'undefined') return
+      const onBeforePrint = () => {
+        if (printModalOpen) {
+          document.body.classList.add('mc-printing-dossier')
+          if (prevTitleRef.current === null) {
+            prevTitleRef.current = document.title
+          }
+          document.title =
+            'MineConnect — Tanzania District Supply & Activity Intelligence'
+        }
+      }
+      const onAfterPrint = () => {
+        document.body.classList.remove('mc-printing-dossier')
+        if (prevTitleRef.current !== null) {
+          document.title = prevTitleRef.current
+          prevTitleRef.current = null
+        }
+      }
+      window.addEventListener('beforeprint', onBeforePrint)
+      window.addEventListener('afterprint', onAfterPrint)
+      return () => {
+        window.removeEventListener('beforeprint', onBeforePrint)
+        window.removeEventListener('afterprint', onAfterPrint)
+        document.body.classList.remove('mc-printing-dossier')
+        if (prevTitleRef.current !== null) {
+          document.title = prevTitleRef.current
+          prevTitleRef.current = null
+        }
+      }
+    }, [printModalOpen])
 
     const regionalRows = payload?.regional_summary ?? []
     const districtRows = payload?.district_breakdown ?? []
@@ -107,6 +253,11 @@ const DistrictSupplyIntelligenceSection = memo(
       for (const d of districtRows) set.add(d.region)
       return Array.from(set).sort((a, b) => a.localeCompare(b))
     }, [regionalRows, districtRows])
+
+    const filteredRegionalRows = useMemo(() => {
+      if (selectedRegion === 'all') return regionalRows
+      return regionalRows.filter((row) => row.region === selectedRegion)
+    }, [regionalRows, selectedRegion])
 
     const filteredDistrictRows = useMemo(() => {
       const q = districtSearch.trim().toLowerCase()
@@ -125,46 +276,230 @@ const DistrictSupplyIntelligenceSection = memo(
       })
     }, [districtRows, selectedRegion, districtSearch])
 
-    const filteredRegionalRows = useMemo(() => {
-      if (selectedRegion === 'all') return regionalRows
-      return regionalRows.filter((row) => row.region === selectedRegion)
-    }, [regionalRows, selectedRegion])
+    const highDemandCount = useMemo(
+      () => filteredDistrictRows.filter(isDistrictHighDemand).length,
+      [filteredDistrictRows],
+    )
 
-    const counters = payload?.counters ?? {
-      verified_counterparties: 0,
-      active_opportunities: 0,
-      active_services: 0,
-      regions_covered: 0,
+    const reportDateLabel = useMemo(
+      () =>
+        new Date().toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        }),
+      [],
+    )
+
+    const handleTriggerPrintPdf = () => {
+      if (typeof window === 'undefined') return
+      document.body.classList.add('mc-printing-dossier')
+      if (prevTitleRef.current === null) {
+        prevTitleRef.current = document.title
+      }
+      document.title =
+        'MineConnect — Tanzania District Supply & Activity Intelligence'
+      window.setTimeout(() => {
+        window.print()
+      }, 60)
     }
+
+    const printModal =
+      printModalOpen && districtUnlocked && canExport ? (
+        <div
+          id="mc-executive-dossier-portal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="District Supply & Activity Intelligence Print / PDF Export"
+          onClick={() => setPrintModalOpen(false)}
+          className="fixed inset-0 z-[90] flex items-center justify-center p-2 sm:p-6"
+        >
+          <div className="mc-no-print absolute inset-0 bg-[#1C1917]/65 backdrop-blur-xs" />
+
+          <div
+            id="mc-executive-dossier-modal-shell"
+            onClick={(e) => e.stopPropagation()}
+            className="relative z-10 flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#DDD4C4] bg-[#F3EFE6] text-[#1C1917] shadow-2xl"
+          >
+            {/* Non-Printing Action Bar */}
+            <div className="mc-no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD4C4] bg-[#FAF8F5] px-5 py-4 sm:px-6">
+              <div>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#B85D19]">
+                  District Supply &amp; Activity Intelligence Brief
+                </p>
+                <p className="mt-0.5 font-sans text-xs text-[#57534E]">
+                  Print or Save as PDF — aggregated verified district supply &amp; demand only.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleTriggerPrintPdf}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 font-sans text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12]"
+                >
+                  <Printer size={14} />
+                  <span>Print / Save as PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrintModalOpen(false)}
+                  aria-label="Close print preview"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#DDD4C4] bg-white text-[#57534E] transition hover:border-[#1C1917] hover:text-[#1C1917]"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            {/* Printable Executive Sheet */}
+            <div
+              id="mc-executive-dossier-scroll"
+              className="flex-1 overflow-y-auto p-4 sm:p-6"
+            >
+              <article
+                id="mc-executive-dossier-sheet"
+                className="mx-auto rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 text-[#1C1917] sm:p-8"
+              >
+                <header className="mc-print-avoid-break border-b border-[#DDD4C4] pb-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
+                    <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
+                      MineConnect · District-Level Supply &amp; Activity Intelligence
+                    </span>
+                    <span className="font-mono text-[10.5px] tabular-nums">
+                      Issued {reportDateLabel}
+                    </span>
+                  </div>
+                  <h1 className="mt-3 font-display text-3xl font-light text-[#1C1917]">
+                    Tanzania Mining Supply &amp; Demand by District (Wilaya)
+                  </h1>
+                  <p className="mt-1.5 font-sans text-xs text-[#57534E]">
+                    Scope:{' '}
+                    <strong className="font-semibold text-[#1C1917]">
+                      {selectedRegion === 'all'
+                        ? 'All Active Regions (Mikoa)'
+                        : `Mkoa wa ${selectedRegion}`}
+                    </strong>{' '}
+                    · {filteredDistrictRows.length} active{' '}
+                    {filteredDistrictRows.length === 1 ? 'district' : 'districts'} ·{' '}
+                    {highDemandCount} High Demand
+                  </p>
+                </header>
+
+                {payload && (
+                  <dl className="mc-print-avoid-break mt-5 grid grid-cols-3 divide-x divide-[#E6DFD3] rounded-xl border border-[#DDD4C4] bg-white">
+                    <div className="p-3.5">
+                      <dt className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#B85D19]">
+                        Verified Counterparties
+                      </dt>
+                      <dd className="mt-1 font-display text-2xl font-medium text-[#1C1917] tabular-nums">
+                        {payload.counters.verified_counterparties.toLocaleString()}
+                      </dd>
+                    </div>
+                    <div className="p-3.5">
+                      <dt className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#B85D19]">
+                        Active Opportunities
+                      </dt>
+                      <dd className="mt-1 font-display text-2xl font-medium text-[#1C1917] tabular-nums">
+                        {payload.counters.active_opportunities.toLocaleString()}
+                      </dd>
+                    </div>
+                    <div className="p-3.5">
+                      <dt className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#B85D19]">
+                        Regions Covered
+                      </dt>
+                      <dd className="mt-1 font-display text-2xl font-medium text-[#1C1917] tabular-nums">
+                        {payload.counters.regions_covered.toLocaleString()}
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+
+                <div className="mt-5 overflow-hidden rounded-xl border border-[#DDD4C4] bg-white">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E6DFD3] bg-[#F3EFE6] font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[#57534E]">
+                        <th className="px-3 py-2.5">Region (Mkoa)</th>
+                        <th className="px-3 py-2.5">District (Wilaya)</th>
+                        <th className="px-3 py-2.5 text-right">Live Opps</th>
+                        <th className="px-3 py-2.5 text-right">Reverse Tenders</th>
+                        <th className="px-3 py-2.5 text-right">Verified Services</th>
+                        <th className="px-3 py-2.5 text-right">Demand Signal</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EFEAE0]">
+                      {filteredDistrictRows.map((row) => {
+                        const highDemand = isDistrictHighDemand(row)
+                        return (
+                          <tr key={`print-${row.region}::${row.district}`}>
+                            <td className="px-3 py-2 text-[#57534E]">{row.region}</td>
+                            <td className="px-3 py-2 font-semibold text-[#1C1917]">
+                              {row.district}
+                            </td>
+                            <td className="px-3 py-2 text-right font-mono tabular-nums">
+                              {row.active_opportunities}
+                            </td>
+                            <td className="px-3 py-2 text-right font-mono text-[#B85D19] tabular-nums">
+                              {row.procurement_tenders}
+                            </td>
+                            <td className="px-3 py-2 text-right font-mono tabular-nums">
+                              {row.verified_services}
+                            </td>
+                            <td className="px-3 py-2 text-right font-mono text-[10px] font-semibold">
+                              {highDemand ? (
+                                <span className="rounded-full border border-[#E6C57A] bg-[#FEF3C7] px-2 py-0.5 text-[#78350F]">
+                                  High Demand
+                                </span>
+                              ) : (
+                                <span className="text-[#57534E]">Balanced</span>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <footer className="mc-print-avoid-break mt-5 border-t border-[#E6DFD3] pt-4 text-[11px] leading-relaxed text-[#57534E]">
+                  Factual Demand Signal: &ldquo;High Demand&rdquo; marks districts where
+                  active opportunity and reverse tender volume strictly exceeds local verified
+                  service provider supply. This brief contains aggregated activity metrics
+                  only; private counterparty contacts and KYC records are excluded.
+                </footer>
+              </article>
+            </div>
+          </div>
+        </div>
+      ) : null
 
     return (
       <section
-        aria-label="Live Network Counters and Regional Supply Intelligence"
-        className="border-t border-[#E4DDD0] bg-[#F3EFE6] px-4 py-12 text-[#1C1917] sm:px-6 lg:px-8 lg:py-14 xl:px-10"
+        aria-label="District-Level Supply and Activity Intelligence"
+        className="border-t border-[#DDD4C4] bg-[#F3EFE6] px-4 py-12 text-[#1C1917] sm:px-6 lg:px-8 lg:py-14 xl:px-10"
       >
-        <div className="mx-auto w-full max-w-[1920px] space-y-8">
+        <div className="mx-auto w-full max-w-[1920px] space-y-6">
           {/* Editorial Section Header */}
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
             <div className="max-w-3xl">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
                 {ui(
-                  'Live Network Intelligence',
-                  'Takwimu za Mtandao wa Madini',
-                  'Inteligencia de Red en Vivo',
+                  'Regional & District Supply Intelligence',
+                  'Takwimu za Ugavi na Mahitaji Kikanda na Kiwilaya',
+                  'Inteligencia de Oferta Regional y Distrital',
                 )}
               </p>
               <h2 className="mt-2 font-display text-3xl font-light leading-[1.08] text-[#1C1917] md:text-4xl">
                 {ui(
-                  'Tanzania Mining Supply & Regional Activity',
-                  'Usambazaji na Shughuli za Madini Kikanda',
-                  'Oferta Minera y Actividad Regional en Tanzania',
+                  'Supply & Activity Breakdown Across Tanzania (Mkoa / Wilaya)',
+                  'Mchanganuo wa Ugavi na Shughuli Tanzania (Mkoa / Wilaya)',
+                  'Desglose de Oferta y Actividad en Tanzania (Mkoa / Wilaya)',
                 )}
               </h2>
-              <p className="mt-2.5 font-sans text-sm leading-relaxed text-[#3F3F46] lg:text-[15px]">
+              <p className="mt-2 font-sans text-sm leading-relaxed text-[#3F3F46] lg:text-[15px]">
                 {ui(
-                  'Real aggregated counts from verified MineConnect counterparties and live marketplace records across Tanzania — isolated from live spot price and FX ticks.',
-                  'Hesabu halisi kutoka kwa wahusika waliothibitishwa wa MineConnect na fursa hai kote Tanzania — bila kuathiriwa na mabadiliko ya bei za soko au sarafu.',
-                  'Conteos agregados reales de contrapartes verificadas y listados activos en Tanzania — completamente aislados de los precios spot y FX.',
+                  'Compare live opportunities, open reverse tenders, and verified contractor supply across Tanzania — sourced from verified active records and completely isolated from live market/FX ticks.',
+                  'Linganisha fursa hai, zabuni za ukandarasi, na watoa huduma waliothibitishwa kote Tanzania — bila kuathiriwa na mabadiliko ya bei za soko au sarafu.',
+                  'Compare oportunidades vigentes, licitaciones abiertas y contratistas verificados en Tanzania — aislado de los precios spot y FX.',
                 )}
               </p>
             </div>
@@ -182,7 +517,7 @@ const DistrictSupplyIntelligenceSection = memo(
               <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#DDD4C4] bg-[#FAF8F5] px-3.5 py-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
                 <Lock size={12} className="text-[#B85D19]" />
                 {ui(
-                  'Regional Summary · District Locked',
+                  'Region (Mkoa) Summary · District Locked',
                   'Muhtasari wa Mkoa · Wilaya Imefungwa',
                   'Resumen Regional · Distrito Bloqueado',
                 )}
@@ -190,77 +525,7 @@ const DistrictSupplyIntelligenceSection = memo(
             )}
           </div>
 
-          {/* 1. LIVE NETWORK COUNTERS (3-Metric Editorial Strip) */}
-          <div className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5]">
-            <dl className="grid grid-cols-1 divide-y divide-[#E6DFD3] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-              <div className="p-6 sm:p-7">
-                <dt className="flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#B85D19]">
-                  <ShieldCheck size={14} className="shrink-0" />
-                  <span>
-                    {ui(
-                      'Verified Counterparties',
-                      'Wahusika Waliothibitishwa',
-                      'Contrapartes Verificadas',
-                    )}
-                  </span>
-                </dt>
-                <dd className="mt-2.5 font-display text-4xl font-light leading-none text-[#1C1917] tabular-nums sm:text-5xl">
-                  {loading && !payload ? '—' : counters.verified_counterparties.toLocaleString()}
-                </dd>
-                <p className="mt-2 font-sans text-xs text-[#57534E]">
-                  {ui(
-                    'Approved accounts cleared for direct publishing',
-                    'Akaunti zilizoidhinishwa kuchapisha moja kwa moja',
-                    'Cuentas aprobadas para publicación directa',
-                  )}
-                </p>
-              </div>
-
-              <div className="p-6 sm:p-7">
-                <dt className="flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#B85D19]">
-                  <Compass size={14} className="shrink-0" />
-                  <span>
-                    {ui(
-                      'Active Opportunities',
-                      'Fursa Hai za Madini',
-                      'Oportunidades Activas',
-                    )}
-                  </span>
-                </dt>
-                <dd className="mt-2.5 font-display text-4xl font-light leading-none text-[#1C1917] tabular-nums sm:text-5xl">
-                  {loading && !payload ? '—' : counters.active_opportunities.toLocaleString()}
-                </dd>
-                <p className="mt-2 font-sans text-xs text-[#57534E]">
-                  {ui(
-                    'Live asset/JV listings & open subcontract tenders',
-                    'Fursa za miradi na zabuni hai za ukandarasi',
-                    'Activos, JV y licitaciones vigentes',
-                  )}
-                </p>
-              </div>
-
-              <div className="p-6 sm:p-7">
-                <dt className="flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#B85D19]">
-                  <MapPin size={14} className="shrink-0" />
-                  <span>
-                    {ui('Regions Covered', 'Mikoa Iliyofikiwa', 'Regiones Cubiertas')}
-                  </span>
-                </dt>
-                <dd className="mt-2.5 font-display text-4xl font-light leading-none text-[#1C1917] tabular-nums sm:text-5xl">
-                  {loading && !payload ? '—' : counters.regions_covered.toLocaleString()}
-                </dd>
-                <p className="mt-2 font-sans text-xs text-[#57534E]">
-                  {ui(
-                    'Tanzanian Mikoa with verified active supply & demand',
-                    'Mikoa ya Tanzania yenye shughuli hai zilizothibitishwa',
-                    'Regiones de Tanzania con actividad verificada',
-                  )}
-                </p>
-              </div>
-            </dl>
-          </div>
-
-          {/* 2. TIER-GATED REGIONAL (MKOA) VS. DISTRICT (WILAYA) BREAKDOWN */}
+          {/* Warm Parchment Intelligence Card */}
           <div className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 sm:p-7">
             <div className="flex flex-col justify-between gap-4 border-b border-[#E6DFD3] pb-5 lg:flex-row lg:items-center">
               <div className="flex flex-wrap items-center gap-2">
@@ -342,22 +607,33 @@ const DistrictSupplyIntelligenceSection = memo(
                 )}
 
                 {districtUnlocked && canExport && (
-                  <button
-                    type="button"
-                    disabled={filteredDistrictRows.length === 0}
-                    onClick={() =>
-                      exportDistrictIntelligenceCsv(
-                        filteredDistrictRows,
-                        selectedRegion,
-                      )
-                    }
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-1.5 font-sans text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] disabled:opacity-45"
-                  >
-                    <Download size={13} />
-                    <span>
-                      {ui('Export CSV', 'Hamisha CSV', 'Exportar CSV')}
-                    </span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={filteredDistrictRows.length === 0}
+                      onClick={() =>
+                        exportDistrictIntelligenceCsv(
+                          filteredDistrictRows,
+                          selectedRegion,
+                        )
+                      }
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-1.5 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] disabled:opacity-45"
+                    >
+                      <Download size={13} className="text-[#B85D19]" />
+                      <span>{ui('Export CSV', 'Hamisha CSV', 'Exportar CSV')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={filteredDistrictRows.length === 0}
+                      onClick={() => setPrintModalOpen(true)}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-3.5 py-1.5 font-sans text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] disabled:opacity-45"
+                    >
+                      <Printer size={13} />
+                      <span>
+                        {ui('Print / PDF', 'Chapisha / PDF', 'Imprimir / PDF')}
+                      </span>
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -403,8 +679,8 @@ const DistrictSupplyIntelligenceSection = memo(
                       <thead>
                         <tr className="border-b border-[#E6DFD3] bg-[#F3EFE6]/70 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#57534E]">
                           <th className="px-4 py-3">Region (Mkoa)</th>
-                          <th className="px-4 py-3 text-right">Active Opportunities</th>
-                          <th className="px-4 py-3 text-right">Procurement Tenders</th>
+                          <th className="px-4 py-3 text-right">Live Opportunities</th>
+                          <th className="px-4 py-3 text-right">Open Reverse Tenders</th>
                           <th className="px-4 py-3 text-right">Verified Services</th>
                           <th className="px-4 py-3">Activity Share</th>
                         </tr>
@@ -470,18 +746,18 @@ const DistrictSupplyIntelligenceSection = memo(
                       <div className="text-xs leading-relaxed text-[#3F3F46] sm:text-sm">
                         <p className="font-semibold text-[#1C1917]">
                           {isDormant
-                            ? 'Renew your subscription to unlock District (Wilaya) Supply Intelligence & CSV Exports'
-                            : 'Unlock District (Wilaya) Supply & Demand Breakdown + CSV Export'}
+                            ? 'Renew your subscription to unlock District (Wilaya) Intelligence, High Demand Signals & Exports'
+                            : 'Unlock District (Wilaya) Supply & Demand Breakdown + CSV / PDF Exports'}
                         </p>
                         <p className="mt-0.5">
-                          Regional summaries are anonymized (no counterparty names, coordinates,
-                          or district details). Upgrade to{' '}
+                          Regional summaries are strictly anonymized (zero counterparty names,
+                          zero exact tender coordinates, zero district rows). Upgrade to{' '}
                           <strong className="text-[#1C1917]">Operator Pro</strong> or{' '}
                           <strong className="text-[#1C1917]">
                             Institutional / JV Desk
                           </strong>{' '}
-                          for full District (Wilaya) granularity across opportunities,
-                          procurement tenders, and verified service providers.
+                          for District (Wilaya) supply-and-demand visibility and CSV / PDF
+                          export (<strong className="text-[#1C1917]">Exports: Yes</strong>).
                         </p>
                       </div>
                     </div>
@@ -523,16 +799,15 @@ const DistrictSupplyIntelligenceSection = memo(
                         <Lock size={19} />
                       </span>
                       <h3 className="mt-4 font-display text-2xl font-medium text-[#1C1917]">
-                        District (Wilaya) Supply &amp; Activity Intelligence
+                        District (Wilaya) Supply &amp; Demand Intelligence
                       </h3>
                       <p className="mt-2 font-sans text-sm leading-relaxed text-[#3F3F46]">
-                        District-level breakdowns of active opportunities, open procurement
-                        tenders, and verified service providers per{' '}
-                        <strong className="font-semibold text-[#1C1917]">
-                          District (Wilaya)
-                        </strong>{' '}
-                        — along with CSV exports (<strong className="text-[#1C1917]">Exports: Yes</strong>)
-                        — are reserved for active{' '}
+                        District-level breakdowns of live opportunities, open reverse tenders,
+                        verified service providers, factual{' '}
+                        <strong className="font-semibold text-[#1C1917]">High Demand</strong>{' '}
+                        indicators, and CSV / Print PDF exports (
+                        <strong className="text-[#1C1917]">Exports: Yes</strong>) are reserved
+                        for active{' '}
                         <strong className="font-semibold text-[#1C1917]">Operator Pro</strong>{' '}
                         and{' '}
                         <strong className="font-semibold text-[#1C1917]">
@@ -571,58 +846,96 @@ const DistrictSupplyIntelligenceSection = memo(
                       : 'No districts match your current Region or Wilaya filter.'}
                   </div>
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-[#E6DFD3] bg-white">
-                    <table className="w-full min-w-[660px] text-left">
-                      <thead>
-                        <tr className="border-b border-[#E6DFD3] bg-[#F3EFE6]/70 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#57534E]">
-                          <th className="px-4 py-3">Region (Mkoa)</th>
-                          <th className="px-4 py-3">District (Wilaya)</th>
-                          <th className="px-4 py-3 text-right">Asset / JV Opps</th>
-                          <th className="px-4 py-3 text-right">Procurement Tenders</th>
-                          <th className="px-4 py-3 text-right">Verified Services</th>
-                          <th className="px-4 py-3 text-right">Total Activity</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#EFEAE0] text-sm">
-                        {filteredDistrictRows.map((row) => (
-                          <tr
-                            key={`${row.region}::${row.district}`}
-                            className="transition hover:bg-[#FAF8F5]"
-                          >
-                            <td className="px-4 py-3 font-sans text-xs font-medium text-[#57534E]">
-                              {row.region}
-                            </td>
-                            <td className="px-4 py-3 font-sans font-semibold text-[#1C1917]">
-                              <span className="inline-flex items-center gap-1.5">
-                                <MapPin
-                                  size={12}
-                                  className="shrink-0 text-[#B85D19]"
-                                />
-                                <span>{row.district}</span>
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-right font-mono text-xs font-semibold text-[#1C1917] tabular-nums">
-                              {row.asset_opportunities}
-                            </td>
-                            <td className="px-4 py-3 text-right font-mono text-xs font-semibold text-[#B85D19] tabular-nums">
-                              {row.procurement_tenders}
-                            </td>
-                            <td className="px-4 py-3 text-right font-mono text-xs text-[#3F3F46] tabular-nums">
-                              {row.verified_services}
-                            </td>
-                            <td className="px-4 py-3 text-right font-mono text-xs font-semibold text-[#14532D] tabular-nums">
-                              {row.total_activity}
-                            </td>
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#E6C57A] bg-[#FEF3C7] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#78350F]">
+                          <Flame size={10} />
+                          High Demand
+                        </span>
+                        <span>
+                          Marks districts where live opportunities &amp; reverse tenders exceed
+                          local verified service providers.
+                        </span>
+                      </span>
+                      <span className="font-mono text-[10.5px] tabular-nums">
+                        {highDemandCount} of {filteredDistrictRows.length} districts in High
+                        Demand
+                      </span>
+                    </div>
+
+                    <div className="overflow-x-auto rounded-xl border border-[#E6DFD3] bg-white">
+                      <table className="w-full min-w-[740px] text-left">
+                        <thead>
+                          <tr className="border-b border-[#E6DFD3] bg-[#F3EFE6]/70 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#57534E]">
+                            <th className="px-4 py-3">Region (Mkoa)</th>
+                            <th className="px-4 py-3">District (Wilaya)</th>
+                            <th className="px-4 py-3 text-right">Live Opportunities</th>
+                            <th className="px-4 py-3 text-right">Open Reverse Tenders</th>
+                            <th className="px-4 py-3 text-right">Verified Services</th>
+                            <th className="px-4 py-3 text-right">Demand Signal</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody className="divide-y divide-[#EFEAE0] text-sm">
+                          {filteredDistrictRows.map((row) => {
+                            const highDemand = isDistrictHighDemand(row)
+                            return (
+                              <tr
+                                key={`${row.region}::${row.district}`}
+                                className="transition hover:bg-[#FAF8F5]"
+                              >
+                                <td className="px-4 py-3 font-sans text-xs font-medium text-[#57534E]">
+                                  {row.region}
+                                </td>
+                                <td className="px-4 py-3 font-sans font-semibold text-[#1C1917]">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <MapPin
+                                      size={12}
+                                      className="shrink-0 text-[#B85D19]"
+                                    />
+                                    <span>{row.district}</span>
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-right font-mono text-xs font-semibold text-[#1C1917] tabular-nums">
+                                  {row.active_opportunities}
+                                </td>
+                                <td className="px-4 py-3 text-right font-mono text-xs font-semibold text-[#B85D19] tabular-nums">
+                                  {row.procurement_tenders}
+                                </td>
+                                <td className="px-4 py-3 text-right font-mono text-xs text-[#3F3F46] tabular-nums">
+                                  {row.verified_services}
+                                </td>
+                                <td className="px-4 py-3 text-right">
+                                  {highDemand ? (
+                                    <span
+                                      title="Active demand (opportunities & reverse tenders) exceeds local verified service providers"
+                                      className="inline-flex items-center gap-1 rounded-full border border-[#E6C57A] bg-[#FEF3C7] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#78350F]"
+                                    >
+                                      <Flame size={10} />
+                                      High Demand
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[#57534E]">
+                                      Balanced
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 )}
               </div>
             )}
           </div>
         </div>
+
+        {printModal && typeof document !== 'undefined'
+          ? createPortal(printModal, document.body)
+          : null}
       </section>
     )
   },
