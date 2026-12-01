@@ -728,6 +728,42 @@ export interface OpportunityDataRoomSummary {
   categories: string[];
 }
 
+export interface NetworkSupplyCounters {
+  verified_counterparties: number;
+  active_opportunities: number;
+  active_services: number;
+  regions_covered: number;
+}
+
+export interface RegionalActivityRow {
+  region: string;
+  active_opportunities: number;
+  procurement_tenders: number;
+  verified_services: number;
+  total_activity: number;
+}
+
+export interface DistrictActivityRow {
+  region: string;
+  district: string;
+  active_opportunities: number;
+  asset_opportunities: number;
+  procurement_tenders: number;
+  verified_services: number;
+  total_activity: number;
+}
+
+export interface NetworkSupplyIntelligencePayload {
+  counters: NetworkSupplyCounters;
+  access: {
+    district_unlocked: boolean;
+    can_export: boolean;
+  };
+  regional_summary: RegionalActivityRow[];
+  district_breakdown: DistrictActivityRow[];
+  generated_at: string;
+}
+
 export type SavedAlertDirectoryType = 'opportunities' | 'services';
 
 export interface SavedSearchAlertRecord {
@@ -1683,6 +1719,10 @@ export type Database = {
       can_access_jv_data_room: {
         Args: { uid: string };
         Returns: boolean;
+      };
+      get_network_supply_intelligence: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
       };
     };
     Enums: Record<string, never>;
