@@ -448,7 +448,7 @@ export function buildLiveProjectDossier(
         : proj.status,
     areaLabel: `${proj.region} · Target US$${Number(proj.investment_usd).toLocaleString('en-US')}`,
     verificationLevel: normalizeVerificationLevel(
-      proj.verification_level,
+      null,
       proj.approved || proj.status === 'VERIFIED' ? 'verified' : 'unverified',
     ),
     verificationStatus: 'Verified Counterparty',

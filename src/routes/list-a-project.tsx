@@ -73,7 +73,7 @@ function ListProject() {
     entitlements.active_listings_count,
   )
   const userVerificationLevel = normalizeVerificationLevel(
-    profile?.verification_level,
+    null,
     profile?.verification_status,
   )
   const quotaEval = evaluateListingQuotas({

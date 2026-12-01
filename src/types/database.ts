@@ -177,7 +177,6 @@ export interface UserProfile {
   role: UserRole;
   status: UserStatus;
   verification_status?: UserVerificationStatus;
-  verification_level?: VerificationLevelCode;
   verification_notes?: string | null;
   verified_at?: string | null;
   verified_by?: string | null;
@@ -275,7 +274,6 @@ export interface UserListedProject {
     | 'REJECTED';
   approved?: boolean;
   is_featured?: boolean;
-  verification_level?: VerificationLevelCode;
   rejection_reason?: string | null;
   moderation_notes?: string | null;
   reviewed_by?: string | null;
@@ -305,7 +303,6 @@ export interface QuoteRequestRecord {
     | 'REJECTED';
   approved?: boolean;
   is_featured?: boolean;
-  verification_level?: VerificationLevelCode;
   rejection_reason?: string | null;
   moderation_notes?: string | null;
   reviewed_by?: string | null;
@@ -489,7 +486,6 @@ export interface UserEntitlements {
   plan_name: string;
   subscription_tier?: 'explorer' | 'operator_pro' | 'institutional';
   verification_status?: 'unverified' | 'pending_review' | 'verified' | 'rejected';
-  verification_level?: VerificationLevelCode;
   can_publish_directly?: boolean;
   status: SubscriptionStatus;
   account_state: AccountBillingState;
@@ -798,7 +794,6 @@ export type Database = {
           role?: UserRole;
           status?: UserStatus;
           verification_status?: UserVerificationStatus;
-          verification_level?: VerificationLevelCode;
           verification_notes?: string | null;
           verified_at?: string | null;
           verified_by?: string | null;
@@ -814,7 +809,6 @@ export type Database = {
           role?: UserRole;
           status?: UserStatus;
           verification_status?: UserVerificationStatus;
-          verification_level?: VerificationLevelCode;
           verification_notes?: string | null;
           verified_at?: string | null;
           verified_by?: string | null;
@@ -1101,7 +1095,6 @@ export type Database = {
           role?: UserRole;
           status?: UserStatus;
           verification_status?: UserVerificationStatus;
-          verification_level?: VerificationLevelCode;
           verification_notes?: string | null;
           verified_at?: string | null;
           verified_by?: string | null;
@@ -1117,7 +1110,6 @@ export type Database = {
           role?: UserRole;
           status?: UserStatus;
           verification_status?: UserVerificationStatus;
-          verification_level?: VerificationLevelCode;
           verification_notes?: string | null;
           verified_at?: string | null;
           verified_by?: string | null;
@@ -1385,7 +1377,6 @@ export type Database = {
           role?: UserRole;
           status?: UserStatus;
           verification_status?: UserVerificationStatus;
-          verification_level?: VerificationLevelCode;
           verification_notes?: string | null;
           verified_at?: string | null;
           verified_by?: string | null;
@@ -1401,7 +1392,6 @@ export type Database = {
           role?: UserRole;
           status?: UserStatus;
           verification_status?: UserVerificationStatus;
-          verification_level?: VerificationLevelCode;
           verification_notes?: string | null;
           verified_at?: string | null;
           verified_by?: string | null;

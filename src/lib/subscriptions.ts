@@ -760,10 +760,6 @@ export async function fetchUserSubscriptionFromSupabase(
       plan_name: String(raw.plan_name ?? 'Explorer'),
       subscription_tier: resolvedSubTier,
       verification_status: resolvedVerifStatus,
-      verification_level:
-        typeof raw.verification_level === 'string'
-          ? (raw.verification_level as UserEntitlements['verification_level'])
-          : 'L0',
       can_publish_directly:
         typeof raw.can_publish_directly === 'boolean'
           ? raw.can_publish_directly

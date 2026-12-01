@@ -160,13 +160,12 @@ export function getSubscriptionTierLabel(tier: CanonicalSubscriptionTier): strin
 
 export function normalizeAccountVerificationStatus(
   rawStatus?: UserVerificationStatus | CanonicalVerificationStatus | string | null,
-  verificationLevel?: VerificationLevelCode | string | null,
+  _legacyUnused?: VerificationLevelCode | string | null,
   isAdmin?: boolean,
 ): CanonicalVerificationStatus {
   if (isAdmin) return 'verified'
   const status = String(rawStatus ?? '').trim().toLowerCase()
-  const level = String(verificationLevel ?? '').trim().toUpperCase()
-  if (status === 'verified' || ['L1', 'L2', 'L3', 'L4'].includes(level)) {
+  if (status === 'verified') {
     return 'verified'
   }
   if (status === 'pending' || status === 'pending_review') {
@@ -231,7 +230,7 @@ export function resolveAccountPublishingGate(params: {
   planId: SubscriptionPlanId
   isPaidActive: boolean
   isAdmin?: boolean
-  profile?: Pick<UserProfile, 'verification_status' | 'verification_level'> | null
+  profile?: Pick<UserProfile, 'verification_status'> | null
   activeListingsCount: number
   maxActiveListings: number
 }): UserEntitlementGateState {
@@ -241,7 +240,7 @@ export function resolveAccountPublishingGate(params: {
   )
   const verification_status = normalizeAccountVerificationStatus(
     params.profile?.verification_status,
-    params.profile?.verification_level,
+    undefined,
     params.isAdmin,
   )
   const isPaidActive = subscription_tier !== 'explorer'

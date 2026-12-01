@@ -13,7 +13,6 @@ import {
 import { validateStrongPassword } from './validations/auth'
 import {
   normalizeVerificationLevel,
-  VERIFICATION_LEVELS,
 } from './verificationLevels'
 import {
   VERIFICATION_STORAGE_BUCKET,
@@ -135,7 +134,6 @@ export function patchCachedProfileAvatar(avatarUrl: string | null): void {
       role: currentSession.user.role,
       status: currentSession.user.status,
       verification_status: 'unverified',
-      verification_level: 'L0',
       verification_notes: null,
       verified_at: null,
       verified_by: null,
@@ -212,7 +210,6 @@ function isSameProfilePayload(a: UserProfile | null, b: UserProfile | null): boo
     a.role === b.role &&
     a.status === b.status &&
     a.verification_status === b.verification_status &&
-    a.verification_level === b.verification_level &&
     a.verification_notes === b.verification_notes &&
     a.preferred_currency === b.preferred_currency
   )
@@ -341,10 +338,6 @@ function normalizeProfileRow(raw: Record<string, unknown>, fallbackId: string): 
     rawVerif === 'verified' || rawVerif === 'pending' || rawVerif === 'rejected'
       ? rawVerif
       : 'unverified'
-  const verificationLevel = normalizeVerificationLevel(
-    raw.verification_level as string | number | null | undefined,
-    verificationStatus,
-  )
   const nowIso = new Date().toISOString()
 
   return {
@@ -360,7 +353,6 @@ function normalizeProfileRow(raw: Record<string, unknown>, fallbackId: string): 
     role: rawRole === 'admin' ? 'admin' : 'user',
     status: rawStatus === 'suspended' ? 'suspended' : 'active',
     verification_status: verificationStatus,
-    verification_level: verificationLevel,
     verification_notes:
       typeof raw.verification_notes === 'string' ? raw.verification_notes : null,
     verified_at: typeof raw.verified_at === 'string' ? raw.verified_at : null,
@@ -2397,23 +2389,19 @@ export async function createGuidedOpportunitySubmission(input: {
     const profileTable = await resolveProfileTable()
     const { data: prof } = await supabase
       .from(profileTable)
-      .select('role, verification_status, verification_level')
+      .select('role, verification_status')
       .eq('id', session.user.id)
       .maybeSingle()
     if (prof) {
       const pRow = prof as {
         role?: string | null
         verification_status?: string | null
-        verification_level?: string | null
       }
       const verified =
         pRow.role === 'admin' ||
-        pRow.verification_status === 'verified' ||
-        ['L1', 'L2', 'L3', 'L4'].includes(String(pRow.verification_level || '').toUpperCase())
+        pRow.verification_status === 'verified'
       isVerifiedIssuer = isVerifiedIssuer || verified
-      if (pRow.verification_level) {
-        issuerVerificationLevel = String(pRow.verification_level).toUpperCase()
-      } else if (pRow.role === 'admin') {
+      if (pRow.role === 'admin') {
         issuerVerificationLevel = 'L4'
       }
     }
@@ -2651,23 +2639,19 @@ export async function createGuidedServiceSubmission(input: {
     const profileTable = await resolveProfileTable()
     const { data: prof } = await supabase
       .from(profileTable)
-      .select('role, verification_status, verification_level')
+      .select('role, verification_status')
       .eq('id', session.user.id)
       .maybeSingle()
     if (prof) {
       const pRow = prof as {
         role?: string | null
         verification_status?: string | null
-        verification_level?: string | null
       }
       const verified =
         pRow.role === 'admin' ||
-        pRow.verification_status === 'verified' ||
-        ['L1', 'L2', 'L3', 'L4'].includes(String(pRow.verification_level || '').toUpperCase())
+        pRow.verification_status === 'verified'
       isVerifiedIssuer = isVerifiedIssuer || verified
-      if (pRow.verification_level) {
-        issuerVerificationLevel = String(pRow.verification_level).toUpperCase()
-      } else if (pRow.role === 'admin') {
+      if (pRow.role === 'admin') {
         issuerVerificationLevel = 'L4'
       }
     }
@@ -3060,9 +3044,7 @@ export async function submitUserVerificationRequest(input: {
     : ''
 
   const combinedNotes = [
-    input.applicantType
-      ? `Applicant Type: ${applicantTypeLabel}`
-      : `Requested ${requestedLevel} (${VERIFICATION_LEVELS[requestedLevel].title})`,
+    `Applicant Type: ${applicantTypeLabel}`,
     input.licenceReference?.trim() ? `Ref: ${input.licenceReference.trim()}` : '',
     strippedPlainNotes,
     uploadedDocs.length > 0
@@ -3369,44 +3351,22 @@ export async function adminSetUserVerificationLevel(params: {
           ? 'unverified'
           : 'verified'
 
-  const effectiveLevel: VerificationLevelCode =
-    nextStatus === 'verified' ? (levelCode === 'L0' ? 'L1' : levelCode) : 'L0'
-
   const nowIso = new Date().toISOString()
   const cleanNotes = params.notes?.trim() || null
 
   const updatePayload = {
     verification_status: nextStatus,
-    verification_level: effectiveLevel,
     verification_notes: cleanNotes,
     verified_at: nextStatus === 'verified' ? nowIso : null,
     verified_by: nextStatus === 'verified' ? adminCheck.userId : null,
   }
 
-  let { data, error } = await supabase
+  const { data, error } = await supabase
     .from(profileTable)
-    .update(updatePayload as never)
+    .update(updatePayload)
     .eq('id', params.targetUserId)
     .select('*')
     .single()
-
-  // Graceful fallback if `verification_level` column is not yet migrated in remote DB
-  if (error && /verification_level|42703/i.test(`${error.code ?? ''} ${error.message}`)) {
-    const fallbackPayload = {
-      verification_status: nextStatus,
-      verification_notes: cleanNotes,
-      verified_at: nextStatus === 'verified' ? nowIso : null,
-      verified_by: nextStatus === 'verified' ? adminCheck.userId : null,
-    }
-    const retry = await supabase
-      .from(profileTable)
-      .update(fallbackPayload)
-      .eq('id', params.targetUserId)
-      .select('*')
-      .single()
-    data = retry.data
-    error = retry.error
-  }
 
   if (error || !data) {
     console.error('[MineConnect Admin] Verification standing update failed:', error)
@@ -3467,7 +3427,7 @@ export async function adminSetUserVerificationLevel(params: {
   }
 
   const normalized = normalizeProfileRow(
-    { ...(data as unknown as Record<string, unknown>), verification_level: effectiveLevel },
+    data as unknown as Record<string, unknown>,
     params.targetUserId,
   )
 

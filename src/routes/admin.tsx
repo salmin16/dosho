@@ -722,7 +722,6 @@ export function MasterAdminDashboard({
           ? {
               ...row,
               verification_status: nextStatus,
-              verification_level: decision === 'VERIFY' ? 'L1' : 'L0',
               verification_notes: nextNote,
               verified_at: decision === 'VERIFY' ? new Date().toISOString() : null,
             }
@@ -1285,7 +1284,7 @@ export function MasterAdminDashboard({
           const queueApplicants = users.filter((u) => {
             const normStatus = normalizeAccountVerificationStatus(
               u.verification_status,
-              u.verification_level,
+              undefined,
               u.role === 'admin',
             )
             const planInfo = planByUserId.get(u.id) ?? { label: 'Explorer', isPaid: false }
@@ -1362,7 +1361,7 @@ export function MasterAdminDashboard({
                     const latestSub = latestSubmissionByUser.get(u.id)
                     const normStatus = normalizeAccountVerificationStatus(
                       u.verification_status,
-                      u.verification_level,
+                      undefined,
                       u.role === 'admin',
                     )
                     const previewData = latestSub ? previewCache[latestSub.id] : undefined
@@ -1780,7 +1779,7 @@ export function MasterAdminDashboard({
                       const owner = profileMap.get(item.userId)
                       const issuerStatus = normalizeAccountVerificationStatus(
                         owner?.verification_status,
-                        owner?.verification_level,
+                        undefined,
                         owner?.role === 'admin',
                       )
                       const planMeta = planMetaByUser.get(item.userId) ?? {
@@ -2244,7 +2243,7 @@ export function MasterAdminDashboard({
                 const isSelf = u.id === session.user.id
                 const normStatus = normalizeAccountVerificationStatus(
                   u.verification_status,
-                  u.verification_level,
+                  undefined,
                   u.role === 'admin',
                 )
                 const currentStandingKey: 'verified' | 'pending_review' | 'unverified' =

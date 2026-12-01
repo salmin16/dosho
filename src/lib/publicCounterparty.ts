@@ -491,15 +491,14 @@ export async function fetchMyPublicProfileSlug(): Promise<{
   // Graceful fallback if migration is propagating: read caller's own profile row
   const { data: ownRow } = await supabase
     .from('profiles')
-    .select('slug, company_name, full_name, verification_status, verification_level, role')
+    .select('slug, company_name, full_name, verification_status, role')
     .eq('id', session.user.id)
     .maybeSingle()
 
   if (!ownRow) return { verified: false, slug: null, displayName: null }
   const isVerified =
     ownRow.verification_status === 'verified' ||
-    ownRow.role === 'admin' ||
-    ['L1', 'L2', 'L3', 'L4'].includes(String(ownRow.verification_level || '').toUpperCase())
+    ownRow.role === 'admin'
   if (!isVerified) return { verified: false, slug: null, displayName: null }
 
   const displayName =
