@@ -353,7 +353,11 @@ export async function uploadMyProfileAvatar(
     }
   }
 
-  void cleanupOldAvatarObjects(userId, objectPath, previousAvatarUrl)
+  try {
+    await cleanupOldAvatarObjects(userId, objectPath, previousAvatarUrl)
+  } catch {
+    // Never block successful upload if legacy object cleanup encounters a transient error
+  }
   notifyAvatarUpdated(publicUrl)
   return { avatarUrl: publicUrl }
 }

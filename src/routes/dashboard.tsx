@@ -39,7 +39,10 @@ import ExecutiveDossierExportButton from '../components/ExecutiveDossierExportBu
 import OwnerDataRoomManagerModal from '../components/OwnerDataRoomManagerModal'
 import ProfileAvatarUploader from '../components/ProfileAvatarUploader'
 import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
-import { resolveVerifiedCounterpartyAvatars } from '../lib/avatarUpload'
+import {
+  AVATAR_UPDATED_EVENT,
+  resolveVerifiedCounterpartyAvatars,
+} from '../lib/avatarUpload'
 import {
   getSubscriptionTierLabel,
   resolveAccountPublishingGate,
@@ -352,13 +355,23 @@ export function DashboardRouteComponent() {
     const onRefresh = () => {
       void loadWorkspaceData()
     }
+    const onAvatarUpdated = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ avatarUrl?: string | null }>).detail
+      if (detail && 'avatarUrl' in detail) {
+        setProfile((prev) =>
+          prev ? { ...prev, avatar_url: detail.avatarUrl ?? null } : prev,
+        )
+      }
+    }
     window.addEventListener(ENGAGEMENT_UPDATED_EVENT, onRefresh)
     window.addEventListener(FOLLOWS_UPDATED_EVENT, onRefresh)
     window.addEventListener(JV_DATA_ROOM_UPDATED_EVENT, onRefresh)
+    window.addEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated)
     return () => {
       window.removeEventListener(ENGAGEMENT_UPDATED_EVENT, onRefresh)
       window.removeEventListener(FOLLOWS_UPDATED_EVENT, onRefresh)
       window.removeEventListener(JV_DATA_ROOM_UPDATED_EVENT, onRefresh)
+      window.removeEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated)
     }
   }, [currentUserId, loadWorkspaceData])
 

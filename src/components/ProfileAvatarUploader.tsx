@@ -122,7 +122,13 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
             ) : (
               <Upload size={13} />
             )}
-            <span>{busy === 'uploading' ? 'Uploading...' : 'Upload Photo'}</span>
+            <span>
+              {busy === 'uploading'
+                ? 'Uploading...'
+                : avatarUrl
+                  ? 'Change Photo'
+                  : 'Upload Photo'}
+            </span>
           </button>
 
           {avatarUrl && (

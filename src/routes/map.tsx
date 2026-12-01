@@ -26,6 +26,7 @@ import TanzaniaMap, { MapLegend } from '../components/TanzaniaMap'
 import TenementDossierGate from '../components/TenementDossierGate'
 import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
 import CounterpartyAlertButton from '../components/CounterpartyAlertButton'
+import CounterpartyAvatar from '../components/CounterpartyAvatar'
 import { buildCounterpartyProfileId } from '../lib/counterpartyFollows'
 import {
   buildLiveOpportunityDossier,
@@ -601,6 +602,17 @@ function MapPage() {
                   <h2 className="font-display mt-2.5 break-words text-xl leading-snug text-paper sm:text-2xl">
                     {current.title}
                   </h2>
+
+                  {currentItem.liveDossier?.counterpartyAvatarUrl && (
+                    <div className="mt-2 flex items-center gap-2 text-xs text-paper/80">
+                      <CounterpartyAvatar
+                        src={currentItem.liveDossier.counterpartyAvatarUrl}
+                        name={current.owner.name}
+                        size="xs"
+                      />
+                      <span className="truncate font-medium">{current.owner.name}</span>
+                    </div>
+                  )}
 
                   <p className="mt-2 flex items-center gap-1.5 break-words text-xs text-paper/75 sm:text-sm">
                     <MapPin size={14} className="shrink-0 text-gold" />
