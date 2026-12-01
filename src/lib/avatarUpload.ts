@@ -1,5 +1,5 @@
 import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient'
-import { waitForAuthReady } from './supabaseAuth'
+import { patchCachedProfileAvatar, waitForAuthReady } from './supabaseAuth'
 
 export const AVATAR_STORAGE_BUCKET = 'avatars'
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024 // 2 MB
@@ -358,6 +358,7 @@ export async function uploadMyProfileAvatar(
   } catch {
     // Never block successful upload if legacy object cleanup encounters a transient error
   }
+  patchCachedProfileAvatar(publicUrl)
   notifyAvatarUpdated(publicUrl)
   return { avatarUrl: publicUrl }
 }
@@ -396,6 +397,7 @@ export async function removeMyProfileAvatar(
   }
 
   await cleanupOldAvatarObjects(userId, null, previousAvatarUrl)
+  patchCachedProfileAvatar(null)
   notifyAvatarUpdated(null)
   return { ok: true }
 }

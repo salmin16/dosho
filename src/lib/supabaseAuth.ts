@@ -112,6 +112,17 @@ export function clearPasswordRecoveryState(): void {
   notifyAuthListeners()
 }
 
+export function patchCachedProfileAvatar(avatarUrl: string | null): void {
+  if (currentProfile) {
+    currentProfile = {
+      ...currentProfile,
+      avatar_url: avatarUrl,
+      updated_at: new Date().toISOString(),
+    }
+    notifyAuthListeners()
+  }
+}
+
 export function evaluateIsAdmin(
   profile: Partial<UserProfile> | null | undefined,
   email?: string | null

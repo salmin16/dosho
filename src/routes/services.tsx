@@ -22,6 +22,8 @@ import { useI18n } from '../i18n'
 import { ServiceListingSkeletonGrid } from '../components/Skeletons'
 import TenementDossierGate from '../components/TenementDossierGate'
 import CounterpartyAlertButton from '../components/CounterpartyAlertButton'
+import CounterpartyAvatar from '../components/CounterpartyAvatar'
+import { resolveVerifiedCounterpartyAvatars } from '../lib/avatarUpload'
 import { buildCounterpartyProfileId } from '../lib/counterpartyFollows'
 import TurnstileWidget, {
   isTurnstileEnabled,
@@ -100,6 +102,7 @@ function Services() {
   } | null>(null)
   const [showRfqUpgrade, setShowRfqUpgrade] = useState(false)
   const [liveApprovedServices, setLiveApprovedServices] = useState<UserServiceRecord[]>([])
+  const [serviceAvatarMap, setServiceAvatarMap] = useState<Record<string, string>>({})
   const [loadingLiveServices, setLoadingLiveServices] = useState(true)
   const hasDossierUnlocked = isPaidActive || canAccessDataRoom
   const canRequestQuoteNow = Boolean(session) && isPaidActive && canSubmitRfq
@@ -118,7 +121,16 @@ function Services() {
     let active = true
     void fetchApprovedPublicServices()
       .then((rows) => {
-        if (active) setLiveApprovedServices(rows)
+        if (!active) return
+        setLiveApprovedServices(rows)
+        const userIds = rows.map((r) => r.user_id).filter(Boolean)
+        if (userIds.length > 0) {
+          void resolveVerifiedCounterpartyAvatars(userIds).then((map) => {
+            if (active && Object.keys(map).length > 0) {
+              setServiceAvatarMap(map)
+            }
+          })
+        }
       })
       .finally(() => {
         if (active) setLoadingLiveServices(false)
@@ -560,10 +572,20 @@ function Services() {
                         </span>
                       </div>
                     </div>
-                    <h3 className="mt-3 font-display text-2xl leading-tight">{srv.service_name}</h3>
-                    <p className="mt-1 text-sm text-ochre">
-                      {srv.provider_organization} · {displayCat}
-                    </p>
+                    <div className="mt-3 flex items-start gap-3">
+                      <CounterpartyAvatar
+                        src={serviceAvatarMap[srv.user_id] ?? null}
+                        name={srv.provider_organization}
+                        size="sm"
+                        className="mt-0.5"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-display text-2xl leading-tight">{srv.service_name}</h3>
+                        <p className="mt-1 truncate text-sm text-ochre">
+                          {srv.provider_organization} · {displayCat}
+                        </p>
+                      </div>
+                    </div>
                     <p className="mt-3 text-sm leading-relaxed text-stone">{srv.scope_description}</p>
                     {srv.certifications && (
                       <p className="mt-3 font-mono text-[11px] text-moss">
@@ -593,7 +615,10 @@ function Services() {
                               services: [srv.service_name],
                             }
                             setActiveDossier({
-                              dossier: buildLiveServiceDossier(srv),
+                              dossier: buildLiveServiceDossier(
+                                srv,
+                                serviceAvatarMap[srv.user_id] ?? null,
+                              ),
                               provider: mappedProvider,
                             })
                           }}

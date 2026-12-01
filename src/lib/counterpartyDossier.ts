@@ -204,6 +204,7 @@ export function buildServiceProviderDossier(
 
 export function buildLiveServiceDossier(
   service: UserServiceRecord,
+  avatarUrl?: string | null,
 ): CounterpartyDossierData {
   const contact = buildContactTokens(service.reference_code || service.id, service.provider_organization)
   const displayCategory = formatServiceCategory(service)
@@ -227,6 +228,7 @@ export function buildLiveServiceDossier(
       ownerId: service.user_id,
       name: service.provider_organization,
     }),
+    counterpartyAvatarUrl: avatarUrl ?? null,
     recordCode: service.reference_code,
     title: service.service_name,
     mineralsOrCategory: [displayCategory],
