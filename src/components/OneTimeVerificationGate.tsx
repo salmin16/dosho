@@ -347,10 +347,19 @@ export function OneTimeAccountVerificationCard({
     mine_operator: Pickaxe,
   }
 
+  const clarificationNote =
+    latestSubmission?.reviewer_notes ||
+    (verificationStatus === 'rejected' ? profile?.verification_notes : null)
+  const hasBodyContent = Boolean(clarificationNote || successMsg || showUpdateForm)
+
   return (
-    <section className="rounded-2xl border border-[#E4DDD0] bg-[#FAF8F5] p-6 shadow-2xs sm:p-8">
+    <section className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 shadow-2xs sm:p-8">
       {/* Header Row */}
-      <div className="flex flex-col justify-between gap-4 border-b border-[#EAE4DA] pb-5 lg:flex-row lg:items-center">
+      <div
+        className={`flex flex-col justify-between gap-4 lg:flex-row lg:items-center ${
+          hasBodyContent ? 'border-b border-[#E6DFD3] pb-5' : ''
+        }`}
+      >
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <AccountVerificationStatusPill status={verificationStatus} />
@@ -394,65 +403,8 @@ export function OneTimeAccountVerificationCard({
         </div>
       </div>
 
-      {/* Submitted Verification Details Summary (Pending Review / Clarification Requested) */}
-      {(verificationStatus === 'pending_review' ||
-        verificationStatus === 'rejected') && (
-        <div className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-[#E4DDD0] bg-[#F3EFE6]/70 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <span className="block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-              Applicant Type
-            </span>
-            <p className="mt-1 text-sm font-semibold text-[#1C1917]">
-              {
-                APPLICANT_VERIFICATION_PROFILES[
-                  latestSubmission?.applicant_type ?? applicantType
-                ].label
-              }
-            </p>
-          </div>
-          <div>
-            <span className="block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-              Active Plan
-            </span>
-            <p className="mt-1 text-sm font-semibold text-[#1C1917]">
-              {tierLabel}
-            </p>
-          </div>
-          <div>
-            <span className="block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-              Submitted Entity / Reference
-            </span>
-            <p className="mt-1 truncate text-sm font-medium text-[#1C1917]">
-              {latestSubmission?.company_name ||
-                profile?.company_name ||
-                profile?.full_name ||
-                'Account Holder'}
-              {latestSubmission?.licence_reference
-                ? ` · ${latestSubmission.licence_reference}`
-                : ''}
-            </p>
-          </div>
-          <div>
-            <span className="block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-              Credibility Packet
-            </span>
-            <p className="mt-1 font-mono text-xs font-semibold text-[#1C1917] tabular-nums">
-              {latestSubmission
-                ? `${latestSubmission.document_count} document${latestSubmission.document_count === 1 ? '' : 's'} attached`
-                : 'In Admin Review Queue'}
-            </p>
-          </div>
-        </div>
-      )}
-
       {/* Reviewer clarification callout if rejected or reviewer note exists */}
-      {(() => {
-        const clarificationNote =
-          latestSubmission?.reviewer_notes ||
-          (verificationStatus === 'rejected'
-            ? profile?.verification_notes
-            : null)
-        if (!clarificationNote) return null
+      {clarificationNote && (() => {
         const isRejected = verificationStatus === 'rejected'
         return (
           <div
