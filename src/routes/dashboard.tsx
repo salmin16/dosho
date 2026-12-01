@@ -33,6 +33,7 @@ import { useI18n } from '../i18n'
 import { DashboardWorkspaceSkeleton } from '../components/Skeletons'
 import { AccountVerificationStatusPill } from '../components/OneTimeVerificationGate'
 import CounterpartyAlertButton from '../components/CounterpartyAlertButton'
+import ExecutiveDossierExportButton from '../components/ExecutiveDossierExportButton'
 import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
 import {
   getSubscriptionTierLabel,
@@ -1587,6 +1588,10 @@ export function DashboardRouteComponent() {
                         {copiedProfileLink ? <Check size={13} /> : <Copy size={13} />}
                         <span>{copiedProfileLink ? 'Copied' : 'Copy Profile Link'}</span>
                       </button>
+                      <ExecutiveDossierExportButton
+                        profileSlug={myPublicSlug}
+                        size="sm"
+                      />
                       <Link
                         to="/counterparty/$slug"
                         params={{ slug: myPublicSlug }}

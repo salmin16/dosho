@@ -20,6 +20,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import CounterpartyAlertButton from '../components/CounterpartyAlertButton'
+import ExecutiveDossierExportButton from '../components/ExecutiveDossierExportButton'
 import TenementDossierGate from '../components/TenementDossierGate'
 import {
   VerificationLimitsNotice,
@@ -465,6 +466,8 @@ function PublicCounterpartyProfilePage() {
                   </>
                 )}
               </button>
+
+              <ExecutiveDossierExportButton profile={profile} size="md" />
 
               <CounterpartyAlertButton
                 counterpartyId={profile.counterpartyId}

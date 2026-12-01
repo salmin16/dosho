@@ -215,3 +215,50 @@ textarea:focus-visible,
 .leaflet-control-attribution {
   display: none !important;
 }
+
+/* Executive Capability & Dossier Print / PDF Export Layout */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 14mm 16mm 14mm;
+  }
+
+  body.mc-printing-dossier {
+    background: #ffffff !important;
+    color: #1c1917 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.mc-printing-dossier * {
+    visibility: hidden !important;
+  }
+
+  body.mc-printing-dossier #mc-executive-dossier-sheet,
+  body.mc-printing-dossier #mc-executive-dossier-sheet * {
+    visibility: visible !important;
+  }
+
+  body.mc-printing-dossier .mc-no-print {
+    display: none !important;
+  }
+
+  body.mc-printing-dossier #mc-executive-dossier-sheet {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  body.mc-printing-dossier .mc-print-avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}
