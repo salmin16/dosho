@@ -26,11 +26,7 @@ import TanzaniaMap, { MapLegend } from '../components/TanzaniaMap'
 import TenementDossierGate from '../components/TenementDossierGate'
 import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
 import CounterpartyAlertButton from '../components/CounterpartyAlertButton'
-import DistrictSupplyIntelligenceSection, {
-  LiveNetworkCountersStrip,
-} from '../components/DistrictSupplyIntelligenceSection'
 import { buildCounterpartyProfileId } from '../lib/counterpartyFollows'
-import { fetchNetworkSupplyIntelligence } from '../lib/supplyIntelligence'
 import {
   buildLiveOpportunityDossier,
   buildLiveProjectDossier,
@@ -39,7 +35,7 @@ import {
 import { img } from '../lib/img'
 import { formatOpportunityCategory } from '../lib/opportunityCategories'
 import { fetchApprovedPublicOpportunities, useAuthState } from '../lib/supabaseAuth'
-import { SUBSCRIPTION_UPDATED_EVENT, useSubscription } from '../lib/subscriptions'
+import { useSubscription } from '../lib/subscriptions'
 import {
   matchesDistrictFilter,
   parseAndValidateTanzaniaCoordinates,
@@ -48,11 +44,7 @@ import {
 } from '../lib/tanzaniaCoordinates'
 import { useI18n } from '../i18n'
 import { formatCurrencyFromUsd } from '../lib/currency'
-import type {
-  NetworkSupplyIntelligencePayload,
-  UserListedProject,
-  UserOpportunityRecord,
-} from '../types/database'
+import type { UserListedProject, UserOpportunityRecord } from '../types/database'
 
 export const Route = createFileRoute('/map')({
   head: () => ({ meta: [{ title: 'Tanzania Regional GIS Map (Mikoa) — MineConnect' }] }),
@@ -271,8 +263,8 @@ function liveProjectToProject(proj: UserListedProject): {
 
 function MapPage() {
   const { t, tv, localizeProject } = useI18n()
-  const { session, isAdmin } = useAuthState()
-  const { isPaidActive, subscriptionTier, canExportMarkets } = useSubscription()
+  const { session } = useAuthState()
+  const { isPaidActive, subscriptionTier } = useSubscription()
   const formatUsd = formatCurrencyFromUsd
   const navigate = useNavigate()
 
@@ -287,46 +279,6 @@ function MapPage() {
   const [liveProjects, setLiveProjects] = useState<UserListedProject[]>([])
   const [activeLiveDossier, setActiveLiveDossier] =
     useState<CounterpartyDossierData | null>(null)
-  const [supplyIntelligence, setSupplyIntelligence] =
-    useState<NetworkSupplyIntelligencePayload | null>(null)
-  const [supplyIntelligenceLoading, setSupplyIntelligenceLoading] =
-    useState(true)
-  const [supplyIntelligenceError, setSupplyIntelligenceError] = useState<
-    string | null
-  >(null)
-
-  const loadSupplyIntelligence = useCallback(async () => {
-    setSupplyIntelligenceLoading(true)
-    setSupplyIntelligenceError(null)
-    try {
-      const res = await fetchNetworkSupplyIntelligence()
-      setSupplyIntelligence(res.data)
-      if (res.error) setSupplyIntelligenceError(res.error)
-    } finally {
-      setSupplyIntelligenceLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void loadSupplyIntelligence()
-  }, [
-    loadSupplyIntelligence,
-    session?.user.id,
-    isAdmin,
-    isPaidActive,
-    subscriptionTier,
-    canExportMarkets,
-  ])
-
-  useEffect(() => {
-    const onSubUpdated = () => {
-      void loadSupplyIntelligence()
-    }
-    window.addEventListener(SUBSCRIPTION_UPDATED_EVENT, onSubUpdated)
-    return () => {
-      window.removeEventListener(SUBSCRIPTION_UPDATED_EVENT, onSubUpdated)
-    }
-  }, [loadSupplyIntelligence])
 
   useEffect(() => {
     let active = true
@@ -489,73 +441,66 @@ function MapPage() {
   }
 
   return (
-    <div className="min-h-[100dvh] overflow-x-hidden bg-[#F3EFE6] pt-[72px] text-[#1C1917]">
-      <div className="relative overflow-x-hidden bg-ink pb-12 text-paper">
-        <div className="contours absolute inset-0" aria-hidden />
-        <div className="relative mx-auto w-full max-w-[1920px] px-4 py-7 sm:px-6 sm:py-10 lg:px-8 xl:px-10">
-          {/* Header & Dependent GIS Filter Toolbar */}
-          <div className="flex min-w-0 flex-col justify-between gap-5 xl:flex-row xl:items-end xl:gap-6">
-            <div className="min-w-0">
-              <p className="eyebrow mb-2 text-gold sm:mb-3">
-                {t('mapPage.eyebrow')} · 31 MIKOA ADM1 GIS
-              </p>
-              <h1 className="font-display break-words text-3xl font-light leading-tight sm:text-5xl sm:leading-none md:text-6xl">
-                {t('mapPage.title')}
-              </h1>
-            </div>
-
-            <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:w-auto xl:min-w-[680px]">
-              <DarkSelect
-                value={selectedRegion ?? ''}
-                onChange={(val) => handleRegionChange(val || null)}
-                label="All Regions (Mkoa)"
-                options={TANZANIA_REGION_LIST}
-              />
-              <select
-                value={selectedDistrict}
-                disabled={!selectedRegion}
-                onChange={(e) => setSelectedDistrict(e.target.value)}
-                aria-label="Filter by District (Wilaya)"
-                className="h-10 min-w-0 w-full truncate rounded-md border border-paper/15 bg-ink-2 px-2.5 text-xs text-paper outline-none focus:border-gold disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:px-3 sm:text-sm"
-              >
-                <option value="">
-                  {selectedRegion ? `All Districts (${selectedRegion})` : 'Select region first'}
-                </option>
-                {availableDistricts.map((dist) => (
-                  <option key={dist} value={dist}>
-                    {dist}
-                  </option>
-                ))}
-              </select>
-              <DarkSelect
-                value={mineral}
-                onChange={setMineral}
-                label={t('mapPage.allMinerals')}
-                options={MINERALS}
-                renderOption={tv}
-              />
-              <DarkSelect
-                value={type}
-                onChange={setType}
-                label={t('mapPage.allTypes')}
-                options={OPPORTUNITY_TYPES}
-                renderOption={tv}
-              />
-              <DarkSelect
-                value={stage}
-                onChange={setStage}
-                label={t('mapPage.allStages')}
-                options={STAGES}
-                renderOption={tv}
-              />
-            </div>
+    <div className="relative min-h-[100dvh] overflow-x-hidden bg-ink pb-12 pt-[72px] text-paper">
+      <div className="contours absolute inset-0" aria-hidden />
+      <div className="relative mx-auto w-full max-w-[1920px] px-4 py-7 sm:px-6 sm:py-10 lg:px-8 xl:px-10">
+        {/* Header & Dependent GIS Filter Toolbar */}
+        <div className="flex min-w-0 flex-col justify-between gap-5 xl:flex-row xl:items-end xl:gap-6">
+          <div className="min-w-0">
+            <p className="eyebrow mb-2 text-gold sm:mb-3">
+              {t('mapPage.eyebrow')} · 31 MIKOA ADM1 GIS
+            </p>
+            <h1 className="font-display break-words text-3xl font-light leading-tight sm:text-5xl sm:leading-none md:text-6xl">
+              {t('mapPage.title')}
+            </h1>
           </div>
 
-          {/* 1. Live Network Counters Header Strip (Real Aggregated Supabase Counts, FX-Tick Isolated) */}
-          <LiveNetworkCountersStrip
-            counters={supplyIntelligence?.counters ?? null}
-            loading={supplyIntelligenceLoading}
-          />
+          <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:w-auto xl:min-w-[680px]">
+            <DarkSelect
+              value={selectedRegion ?? ''}
+              onChange={(val) => handleRegionChange(val || null)}
+              label="All Regions (Mkoa)"
+              options={TANZANIA_REGION_LIST}
+            />
+            <select
+              value={selectedDistrict}
+              disabled={!selectedRegion}
+              onChange={(e) => setSelectedDistrict(e.target.value)}
+              aria-label="Filter by District (Wilaya)"
+              className="h-10 min-w-0 w-full truncate rounded-md border border-paper/15 bg-ink-2 px-2.5 text-xs text-paper outline-none focus:border-gold disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:px-3 sm:text-sm"
+            >
+              <option value="">
+                {selectedRegion ? `All Districts (${selectedRegion})` : 'Select region first'}
+              </option>
+              {availableDistricts.map((dist) => (
+                <option key={dist} value={dist}>
+                  {dist}
+                </option>
+              ))}
+            </select>
+            <DarkSelect
+              value={mineral}
+              onChange={setMineral}
+              label={t('mapPage.allMinerals')}
+              options={MINERALS}
+              renderOption={tv}
+            />
+            <DarkSelect
+              value={type}
+              onChange={setType}
+              label={t('mapPage.allTypes')}
+              options={OPPORTUNITY_TYPES}
+              renderOption={tv}
+            />
+            <DarkSelect
+              value={stage}
+              onChange={setStage}
+              label={t('mapPage.allStages')}
+              options={STAGES}
+              renderOption={tv}
+            />
+          </div>
+        </div>
 
         {/* Active Filter Context Strip */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-paper/65">
@@ -790,16 +735,7 @@ function MapPage() {
             </div>
           </aside>
         </div>
-        </div>
       </div>
-
-      {/* 2. Tier-Gated Regional (Mkoa) vs. District (Wilaya) Supply & Activity Intelligence */}
-      <DistrictSupplyIntelligenceSection
-        payload={supplyIntelligence}
-        loading={supplyIntelligenceLoading}
-        loadError={supplyIntelligenceError}
-        mapSelectedRegion={selectedRegion}
-      />
 
       {activeLiveDossier && (
         <TenementDossierGate
