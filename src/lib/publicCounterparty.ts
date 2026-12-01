@@ -29,6 +29,7 @@ export interface PublicCounterpartyProfile {
   counterpartyId: string
   slug: string
   displayName: string
+  avatarUrl?: string | null
   applicantType: string
   applicantTypeLabel: string
   verificationStatus: 'verified'
@@ -429,6 +430,10 @@ export async function fetchPublicCounterpartyProfile(
                 : buildCounterpartyProfileId({ name: displayName }),
             slug,
             displayName,
+            avatarUrl:
+              typeof rec.avatar_url === 'string' && rec.avatar_url.trim()
+                ? rec.avatar_url.trim()
+                : null,
             applicantType,
             applicantTypeLabel: formatApplicantTypeLabel(applicantType),
             verificationStatus: 'verified',

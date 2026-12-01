@@ -167,6 +167,7 @@ export interface UserProfile {
   email: string;
   full_name: string | null;
   company_name?: string | null;
+  avatar_url?: string | null;
   slug?: string | null;
   applicant_type?: string | null;
   public_summary?: string | null;
@@ -362,6 +363,7 @@ export interface UserOpportunityRecord {
   is_featured?: boolean;
   is_redacted_tender?: boolean;
   counterparty_slug?: string | null;
+  avatar_url?: string | null;
   rejection_reason?: string | null;
   moderation_notes?: string | null;
   reviewed_by?: string | null;
@@ -1683,6 +1685,17 @@ export type Database = {
       can_access_jv_data_room: {
         Args: { uid: string };
         Returns: boolean;
+      };
+      update_my_profile_avatar: {
+        Args: { p_avatar_url: string | null };
+        Returns: Json;
+      };
+      resolve_verified_counterparty_avatars: {
+        Args: { p_user_ids: string[] };
+        Returns: {
+          user_id: string;
+          avatar_url: string | null;
+        }[];
       };
     };
     Enums: Record<string, never>;

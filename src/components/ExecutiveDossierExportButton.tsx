@@ -29,6 +29,7 @@ import {
   VerificationLimitsNotice,
   VerifiedCounterpartyBadge,
 } from './VerificationBadge'
+import CounterpartyAvatar from './CounterpartyAvatar'
 
 export interface ExecutiveDossierExportButtonProps {
   /** Pre-loaded public counterparty profile (used on /counterparty/[slug]) */
@@ -518,23 +519,32 @@ const ExecutiveDossierExportButton = memo(function ExecutiveDossierExportButton(
                     </span>
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <VerifiedCounterpartyBadge size="sm" />
-                    <span className="font-sans text-sm font-medium text-[#3F3F46]">
-                      {resolvedProfile.applicantTypeLabel}
-                    </span>
+                  <div className="mt-4 flex items-start gap-4">
+                    <CounterpartyAvatar
+                      src={resolvedProfile.avatarUrl}
+                      name={resolvedProfile.displayName}
+                      size="lg"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        <VerifiedCounterpartyBadge size="sm" />
+                        <span className="font-sans text-sm font-medium text-[#3F3F46]">
+                          {resolvedProfile.applicantTypeLabel}
+                        </span>
+                      </div>
+
+                      <h1 className="mt-2 font-display text-3xl font-light leading-tight text-[#1C1917] sm:text-4xl">
+                        {resolvedProfile.displayName}
+                      </h1>
+
+                      <p className="mt-1.5 font-mono text-[11px] text-[#57534E]">
+                        Public Verification Profile:{' '}
+                        <span className="text-[#1C1917]">
+                          {buildPublicCounterpartyUrl(resolvedProfile.slug)}
+                        </span>
+                      </p>
+                    </div>
                   </div>
-
-                  <h1 className="mt-3 font-display text-3xl font-light leading-tight text-[#1C1917] sm:text-4xl">
-                    {resolvedProfile.displayName}
-                  </h1>
-
-                  <p className="mt-2 font-mono text-[11px] text-[#57534E]">
-                    Public Verification Profile:{' '}
-                    <span className="text-[#1C1917]">
-                      {buildPublicCounterpartyUrl(resolvedProfile.slug)}
-                    </span>
-                  </p>
                 </header>
 
                 {/* 3-Cell Key Facts Strip */}

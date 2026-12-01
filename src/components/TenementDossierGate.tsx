@@ -39,6 +39,7 @@ import {
   VerificationLimitsNotice,
 } from './VerificationBadge'
 import CounterpartyAlertButton from './CounterpartyAlertButton'
+import CounterpartyAvatar from './CounterpartyAvatar'
 import JvDataRoomSection from './JvDataRoomSection'
 
 export interface TenementDossierGateProps {
@@ -589,14 +590,21 @@ export default function TenementDossierGate({
             <div className="mt-4 space-y-5">
               {/* Direct Contact Grid */}
               <div className="rounded-xl border border-[#E6DFD3] bg-white p-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <div>
-                    <p className="font-display text-lg font-medium text-[#1C1917]">
-                      {protectedRecord?.counterparty_name || dossier.counterpartyName}
-                    </p>
-                    <p className="text-xs text-[#57534E]">
-                      {protectedRecord?.counterparty_role || dossier.counterpartyRole}
-                    </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <CounterpartyAvatar
+                      src={dossier.counterpartyAvatarUrl}
+                      name={protectedRecord?.counterparty_name || dossier.counterpartyName}
+                      size="md"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-lg font-medium text-[#1C1917]">
+                        {protectedRecord?.counterparty_name || dossier.counterpartyName}
+                      </p>
+                      <p className="truncate text-xs text-[#57534E]">
+                        {protectedRecord?.counterparty_role || dossier.counterpartyRole}
+                      </p>
+                    </div>
                   </div>
                   {loadingProtected && (
                     <span className="font-mono text-[10px] text-[#57534E]">

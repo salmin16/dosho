@@ -6,6 +6,7 @@ import { useI18n } from '../i18n'
 import { buildCounterpartyProfileId } from '../lib/counterpartyFollows'
 import { VerifiedCounterpartyBadge } from './VerificationBadge'
 import CounterpartyAlertButton from './CounterpartyAlertButton'
+import CounterpartyAvatar from './CounterpartyAvatar'
 
 /**
  * Resolves a cover photo URL for an opportunity or listed project:
@@ -41,6 +42,7 @@ interface EditorialOpportunityCardProps {
   imageSrc: string
   title: string
   issuer: string
+  avatarUrl?: string | null
   counterpartyId?: string | null
   counterpartyRole?: string | null
   modeLabel?: string | null
@@ -138,6 +140,7 @@ export function EditorialOpportunityCard({
   imageSrc,
   title,
   issuer,
+  avatarUrl,
   counterpartyId,
   counterpartyRole,
   modeLabel,
@@ -184,9 +187,14 @@ export function EditorialOpportunityCard({
       <h3 className="line-clamp-2 text-[17px] font-bold leading-snug text-[#18181B]">
         {title}
       </h3>
-      <p className="mt-1.5 truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6B665E]">
-        {issuer}
-      </p>
+      <div className="mt-2 flex items-center gap-2">
+        {avatarUrl && (
+          <CounterpartyAvatar src={avatarUrl} name={issuer} size="xs" />
+        )}
+        <p className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6B665E]">
+          {issuer}
+        </p>
+      </div>
     </>
   )
 

@@ -20,6 +20,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import CounterpartyAlertButton from '../components/CounterpartyAlertButton'
+import CounterpartyAvatar from '../components/CounterpartyAvatar'
 import ExecutiveDossierExportButton from '../components/ExecutiveDossierExportButton'
 import TenementDossierGate from '../components/TenementDossierGate'
 import {
@@ -423,22 +424,30 @@ function PublicCounterpartyProfilePage() {
         {/* 1. COUNTERPARTY MASTHEAD CARD */}
         <section className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 sm:p-8 lg:p-10">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-start">
-            <div className="min-w-0 max-w-4xl">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <VerifiedCounterpartyBadge size="sm" />
-                <p className="font-sans text-sm font-medium text-[#3F3F46]">
-                  {profile.applicantTypeLabel}
+            <div className="flex min-w-0 max-w-4xl items-start gap-4 sm:gap-5">
+              <CounterpartyAvatar
+                src={profile.avatarUrl}
+                name={profile.displayName}
+                size="lg"
+                className="mt-0.5"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <VerifiedCounterpartyBadge size="sm" />
+                  <p className="font-sans text-sm font-medium text-[#3F3F46]">
+                    {profile.applicantTypeLabel}
+                  </p>
+                </div>
+
+                <h1 className="mt-3 font-display text-3xl font-light leading-[1.06] tracking-tight text-[#1C1917] sm:text-4xl lg:text-5xl">
+                  {profile.displayName}
+                </h1>
+
+                <p className="mt-3 flex flex-wrap items-center gap-1.5 font-sans text-sm text-[#57534E]">
+                  <MapPin size={15} className="shrink-0 text-[#B85D19]" />
+                  <span>{footprintSummary}</span>
                 </p>
               </div>
-
-              <h1 className="mt-4 font-display text-3xl font-light leading-[1.06] tracking-tight text-[#1C1917] sm:text-4xl lg:text-5xl">
-                {profile.displayName}
-              </h1>
-
-              <p className="mt-3 flex flex-wrap items-center gap-1.5 font-sans text-sm text-[#57534E]">
-                <MapPin size={15} className="shrink-0 text-[#B85D19]" />
-                <span>{footprintSummary}</span>
-              </p>
             </div>
 
             {/* Top-Right Action Group: Copy Profile Link + Multifunction CounterpartyAlertButton */}

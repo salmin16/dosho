@@ -976,6 +976,7 @@ function Opportunities() {
                         imageSrc={coverUrl}
                         title={opp.title}
                         issuer={opp.organization}
+                        avatarUrl={opp.avatar_url ?? null}
                         counterpartyId={opp.user_id}
                         counterpartyRole={
                           isProcurementTender

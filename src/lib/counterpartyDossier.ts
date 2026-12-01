@@ -22,6 +22,7 @@ export interface CounterpartyDossierData {
   ownerId?: string | null
   counterpartyId: string
   counterpartySlug?: string | null
+  counterpartyAvatarUrl?: string | null
   opportunityMode?: OpportunityMode
   isRedactedTender?: boolean
   submissionDeadline?: string | null
@@ -309,6 +310,7 @@ export function buildLiveOpportunityDossier(
       ownerId: null,
       counterpartyId: '',
       counterpartySlug: null,
+      counterpartyAvatarUrl: null,
       opportunityMode: 'procurement_tender',
       isRedactedTender: true,
       submissionDeadline: opp.submission_deadline ?? opp.deadline ?? null,
@@ -360,6 +362,7 @@ export function buildLiveOpportunityDossier(
       name: opp.organization,
     }),
     counterpartySlug: opp.counterparty_slug ?? null,
+    counterpartyAvatarUrl: opp.avatar_url ?? null,
     opportunityMode,
     isRedactedTender: false,
     submissionDeadline: opp.submission_deadline ?? opp.deadline ?? null,

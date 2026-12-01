@@ -34,9 +34,12 @@ import { useI18n } from '../i18n'
 import { DashboardWorkspaceSkeleton } from '../components/Skeletons'
 import { AccountVerificationStatusPill } from '../components/OneTimeVerificationGate'
 import CounterpartyAlertButton from '../components/CounterpartyAlertButton'
+import CounterpartyAvatar from '../components/CounterpartyAvatar'
 import ExecutiveDossierExportButton from '../components/ExecutiveDossierExportButton'
 import OwnerDataRoomManagerModal from '../components/OwnerDataRoomManagerModal'
+import ProfileAvatarUploader from '../components/ProfileAvatarUploader'
 import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
+import { resolveVerifiedCounterpartyAvatars } from '../lib/avatarUpload'
 import {
   getSubscriptionTierLabel,
   resolveAccountPublishingGate,
@@ -275,6 +278,7 @@ export function DashboardRouteComponent() {
   const [myPublicSlug, setMyPublicSlug] = useState<string | null>(null)
   const [copiedProfileLink, setCopiedProfileLink] = useState(false)
   const [followedSlugMap, setFollowedSlugMap] = useState<Record<string, string>>({})
+  const [followedAvatarMap, setFollowedAvatarMap] = useState<Record<string, string>>({})
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({})
   const [savingNoteId, setSavingNoteId] = useState<string | null>(null)
   const [savedNoteId, setSavedNoteId] = useState<string | null>(null)
@@ -368,9 +372,16 @@ export function DashboardRouteComponent() {
     if (follows.length === 0) return
     const ids = follows.map((f) => f.counterparty_id)
     let active = true
-    void resolveVerifiedCounterpartySlugs(ids).then((resolved) => {
-      if (active && Object.keys(resolved).length > 0) {
-        setFollowedSlugMap((prev) => ({ ...prev, ...resolved }))
+    void Promise.all([
+      resolveVerifiedCounterpartySlugs(ids),
+      resolveVerifiedCounterpartyAvatars(ids),
+    ]).then(([resolvedSlugs, resolvedAvatars]) => {
+      if (!active) return
+      if (Object.keys(resolvedSlugs).length > 0) {
+        setFollowedSlugMap((prev) => ({ ...prev, ...resolvedSlugs }))
+      }
+      if (Object.keys(resolvedAvatars).length > 0) {
+        setFollowedAvatarMap((prev) => ({ ...prev, ...resolvedAvatars }))
       }
     })
     return () => {
@@ -793,16 +804,23 @@ export function DashboardRouteComponent() {
       <div className="mx-auto w-full max-w-[1920px] px-4 sm:px-6 lg:px-8 xl:px-10">
         {/* Clean Editorial Workspace Header */}
         <header className="flex flex-col justify-between gap-4 border-b border-[#E4DDD0] pb-6 sm:flex-row sm:items-end">
-          <div className="min-w-0">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
-              Workspace Dashboard
-            </p>
-            <h1 className="mt-1.5 font-display text-3xl font-light text-[#1C1917] sm:text-4xl">
-              {profile?.full_name || session.user.fullName}
-            </h1>
-            <p className="mt-0.5 truncate font-sans text-sm text-[#57534E]">
-              {session.user.email}
-            </p>
+          <div className="flex min-w-0 items-center gap-4">
+            <CounterpartyAvatar
+              src={profile?.avatar_url}
+              name={profile?.company_name || profile?.full_name || session.user.fullName}
+              size="lg"
+            />
+            <div className="min-w-0">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
+                Workspace Dashboard
+              </p>
+              <h1 className="mt-1 truncate font-display text-3xl font-light text-[#1C1917] sm:text-4xl">
+                {profile?.full_name || session.user.fullName}
+              </h1>
+              <p className="mt-0.5 truncate font-sans text-sm text-[#57534E]">
+                {session.user.email}
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -1804,23 +1822,32 @@ export function DashboardRouteComponent() {
                           />
                         </div>
 
-                        <h3 className="mt-3 font-display text-xl font-medium text-[#1C1917]">
-                          {targetSlug ? (
-                            <Link
-                              to="/counterparty/$slug"
-                              params={{ slug: targetSlug }}
-                              className="transition hover:text-[#B85D19] hover:underline"
-                            >
-                              {follow.counterparty_name}
-                            </Link>
-                          ) : (
-                            follow.counterparty_name
-                          )}
-                        </h3>
-                        <p className="mt-0.5 font-sans text-xs text-[#57534E]">
-                          {follow.counterparty_role ||
-                            formatCounterpartyKindLabel(follow.counterparty_kind)}
-                        </p>
+                        <div className="mt-3 flex items-center gap-3">
+                          <CounterpartyAvatar
+                            src={followedAvatarMap[follow.counterparty_id] ?? null}
+                            name={follow.counterparty_name}
+                            size="sm"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <h3 className="truncate font-display text-xl font-medium text-[#1C1917]">
+                              {targetSlug ? (
+                                <Link
+                                  to="/counterparty/$slug"
+                                  params={{ slug: targetSlug }}
+                                  className="transition hover:text-[#B85D19] hover:underline"
+                                >
+                                  {follow.counterparty_name}
+                                </Link>
+                              ) : (
+                                follow.counterparty_name
+                              )}
+                            </h3>
+                            <p className="mt-0.5 truncate font-sans text-xs text-[#57534E]">
+                              {follow.counterparty_role ||
+                                formatCounterpartyKindLabel(follow.counterparty_kind)}
+                            </p>
+                          </div>
+                        </div>
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                           <p className="font-sans text-[11px] text-[#57534E] tabular-nums">
                             Followed {new Date(follow.created_at).toLocaleDateString()}
@@ -1936,6 +1963,18 @@ export function DashboardRouteComponent() {
                     </div>
                   </div>
                 )}
+
+                <ProfileAvatarUploader
+                  avatarUrl={profile?.avatar_url}
+                  displayName={
+                    profile?.company_name || profile?.full_name || session.user.fullName
+                  }
+                  onUpdated={(nextUrl) =>
+                    setProfile((prev) =>
+                      prev ? { ...prev, avatar_url: nextUrl } : prev,
+                    )
+                  }
+                />
 
                 <dl className="grid grid-cols-1 gap-4 border-t border-[#E6DFD3] pt-4 text-sm sm:grid-cols-3">
                   <div>

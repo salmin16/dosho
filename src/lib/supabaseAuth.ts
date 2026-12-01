@@ -316,6 +316,10 @@ function normalizeProfileRow(raw: Record<string, unknown>, fallbackId: string): 
     email: typeof raw.email === 'string' ? raw.email : '',
     full_name: typeof raw.full_name === 'string' ? raw.full_name : null,
     company_name: typeof raw.company_name === 'string' ? raw.company_name : null,
+    avatar_url:
+      typeof raw.avatar_url === 'string' && raw.avatar_url.trim()
+        ? raw.avatar_url.trim()
+        : null,
     phone: typeof raw.phone === 'string' ? raw.phone : null,
     role: rawRole === 'admin' ? 'admin' : 'user',
     status: rawStatus === 'suspended' ? 'suspended' : 'active',
@@ -3696,6 +3700,12 @@ export async function fetchApprovedPublicOpportunities(): Promise<{
         is_redacted_tender: Boolean(rec.is_redacted_tender),
         counterparty_slug:
           typeof rec.counterparty_slug === 'string' ? rec.counterparty_slug : null,
+        avatar_url:
+          !rec.is_redacted_tender &&
+          typeof rec.avatar_url === 'string' &&
+          rec.avatar_url.trim()
+            ? rec.avatar_url.trim()
+            : null,
       }
     })
   } else {
