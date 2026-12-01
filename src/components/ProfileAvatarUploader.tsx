@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle2, Loader2, Trash2, Upload } from 'lucide-react'
 import {
   removeMyProfileAvatar,
@@ -27,11 +27,21 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
   onUpdated,
 }: ProfileAvatarUploaderProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const [optimisticUrl, setOptimisticUrl] = useState<string | null | undefined>(
+    undefined,
+  )
   const [busy, setBusy] = useState<'uploading' | 'removing' | null>(null)
   const [feedback, setFeedback] = useState<{
     type: 'ok' | 'err'
     text: string
   } | null>(null)
+
+  useEffect(() => {
+    setOptimisticUrl(undefined)
+  }, [avatarUrl])
+
+  const effectiveAvatarUrl =
+    optimisticUrl !== undefined ? optimisticUrl : (avatarUrl ?? null)
 
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -42,7 +52,7 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
     setFeedback(null)
     setBusy('uploading')
     try {
-      const res = await uploadMyProfileAvatar(file, avatarUrl)
+      const res = await uploadMyProfileAvatar(file, effectiveAvatarUrl)
       if (res.error || !res.avatarUrl) {
         setFeedback({
           type: 'err',
@@ -50,6 +60,7 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
         })
         return
       }
+      setOptimisticUrl(res.avatarUrl)
       onUpdated(res.avatarUrl)
       setFeedback({
         type: 'ok',
@@ -64,7 +75,7 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
     setFeedback(null)
     setBusy('removing')
     try {
-      const res = await removeMyProfileAvatar(avatarUrl)
+      const res = await removeMyProfileAvatar(effectiveAvatarUrl)
       if (!res.ok) {
         setFeedback({
           type: 'err',
@@ -72,6 +83,7 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
         })
         return
       }
+      setOptimisticUrl(null)
       onUpdated(null)
       setFeedback({
         type: 'ok',
@@ -87,7 +99,7 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
           <CounterpartyAvatar
-            src={avatarUrl}
+            src={effectiveAvatarUrl}
             name={displayName}
             size="lg"
           />
@@ -125,13 +137,13 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
             <span>
               {busy === 'uploading'
                 ? 'Uploading...'
-                : avatarUrl
+                : effectiveAvatarUrl
                   ? 'Change Photo'
                   : 'Upload Photo'}
             </span>
           </button>
 
-          {avatarUrl && (
+          {effectiveAvatarUrl && (
             <button
               type="button"
               disabled={busy !== null}

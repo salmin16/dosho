@@ -260,6 +260,28 @@ async function cleanupOldAvatarObjects(
 }
 
 /**
+ * Verifies that a newly uploaded public avatar URL actually loads and decodes
+ * in the browser (prevents reporting false success if bucket public-read or RLS blocks access).
+ */
+async function verifyPublicAvatarReadable(publicUrl: string): Promise<boolean> {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return true
+  return await new Promise<boolean>((resolve) => {
+    let settled = false
+    const finish = (ok: boolean) => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(timer)
+      resolve(ok)
+    }
+    const timer = window.setTimeout(() => finish(false), 8000)
+    const img = new Image()
+    img.onload = () => finish((img.naturalWidth || 0) > 0 && (img.naturalHeight || 0) > 0)
+    img.onerror = () => finish(false)
+    img.src = publicUrl
+  })
+}
+
+/**
  * Persists `avatar_url` to `public.profiles` (keyed by `id = auth.uid()`),
  * verifying strictly that >= 1 row was updated via `.select('id, avatar_url').single()`
  * so silent 0-row updates are impossible.
@@ -283,7 +305,7 @@ async function persistProfileAvatarUrl(
   if (!rpcErr && rpcData && typeof rpcData === 'object') {
     const rec = rpcData as Record<string, unknown>
     const updatedRows =
-      typeof rec.updated_rows === 'number' ? rec.updated_rows : 1
+      typeof rec.updated_rows === 'number' ? rec.updated_rows : 0
     const returnedUrl =
       typeof rec.avatar_url === 'string' && rec.avatar_url.trim()
         ? rec.avatar_url.trim()
@@ -435,6 +457,16 @@ export async function uploadMyProfileAvatar(
   if (!publicUrl) {
     await supabase.storage.from(AVATAR_STORAGE_BUCKET).remove([objectPath])
     return { avatarUrl: null, error: 'Could not generate public avatar URL.' }
+  }
+
+  const readable = await verifyPublicAvatarReadable(publicUrl)
+  if (!readable) {
+    await supabase.storage.from(AVATAR_STORAGE_BUCKET).remove([objectPath])
+    return {
+      avatarUrl: null,
+      error:
+        'Uploaded photo could not be loaded from public avatar storage. Please verify bucket public access and try again.',
+    }
   }
 
   const persisted = await persistProfileAvatarUrl(userId, publicUrl)

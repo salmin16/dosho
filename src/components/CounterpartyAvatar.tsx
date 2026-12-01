@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useEffect, useState } from 'react'
+import { memo, useState } from 'react'
 import { getInitialsMonogram, isSafeHttpAvatarUrl } from '../lib/avatarUpload'
 
 export interface CounterpartyAvatarProps {
@@ -31,13 +31,9 @@ const CounterpartyAvatar = memo(function CounterpartyAvatar({
   className = '',
   alt,
 }: CounterpartyAvatarProps) {
-  const [imgFailed, setImgFailed] = useState(false)
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
 
-  useEffect(() => {
-    setImgFailed(false)
-  }, [src])
-
-  const safeSrc = isSafeHttpAvatarUrl(src) && !imgFailed ? src : null
+  const safeSrc = isSafeHttpAvatarUrl(src) && failedSrc !== src ? src : null
   const initials = getInitialsMonogram(name)
 
   return (
@@ -52,7 +48,7 @@ const CounterpartyAvatar = memo(function CounterpartyAvatar({
           alt={alt || (name ? `${name} logo` : 'Profile photo')}
           loading={size === 'lg' ? 'eager' : 'lazy'}
           decoding="async"
-          onError={() => setImgFailed(true)}
+          onError={() => setFailedSrc(safeSrc)}
           className="h-full w-full object-cover"
         />
       ) : (

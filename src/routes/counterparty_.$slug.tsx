@@ -72,7 +72,7 @@ function PublicCounterpartyProfilePage() {
   const ui = (en: string, sw: string, es: string) =>
     lang === 'sw' ? sw : lang === 'es' ? es : en
 
-  const { session, isAdmin } = useAuthState()
+  const { session, profile: authProfile, isAdmin } = useAuthState()
   const {
     plan,
     subscriptionTier,
@@ -164,6 +164,19 @@ function PublicCounterpartyProfilePage() {
     window.addEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated)
     return () => window.removeEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated)
   }, [session?.user.id])
+
+  useEffect(() => {
+    const uid = session?.user.id
+    if (!uid || !authProfile || authProfile.id !== uid) return
+    setProfile((prev) =>
+      prev &&
+      prev.source === 'database' &&
+      prev.counterpartyId === uid &&
+      prev.avatarUrl !== (authProfile.avatar_url ?? null)
+        ? { ...prev, avatarUrl: authProfile.avatar_url ?? null }
+        : prev,
+    )
+  }, [session?.user.id, authProfile])
 
   const isOwner = Boolean(
     session?.user.id &&
