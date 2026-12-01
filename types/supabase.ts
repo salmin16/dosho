@@ -247,6 +247,124 @@ export type Database = {
         }
         Relationships: []
       }
+      jv_data_room_items: {
+        Row: {
+          category: string
+          created_at: string
+          file_name: string
+          file_size_bytes: number | null
+          id: string
+          mime_type: string | null
+          opportunity_id: string
+          owner_id: string
+          storage_bucket: string
+          storage_path: string
+          summary: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          file_name: string
+          file_size_bytes?: number | null
+          id?: string
+          mime_type?: string | null
+          opportunity_id: string
+          owner_id: string
+          storage_bucket?: string
+          storage_path: string
+          summary?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          file_name?: string
+          file_size_bytes?: number | null
+          id?: string
+          mime_type?: string | null
+          opportunity_id?: string
+          owner_id?: string
+          storage_bucket?: string
+          storage_path?: string
+          summary?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "jv_data_room_items_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "opportunities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      jv_data_room_requests: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          id: string
+          nda_acknowledged: boolean
+          opportunity_id: string
+          opportunity_title: string
+          owner_decision_note: string | null
+          owner_id: string
+          purpose: string
+          requester_email: string | null
+          requester_id: string
+          requester_name: string
+          requester_organization: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          nda_acknowledged?: boolean
+          opportunity_id: string
+          opportunity_title: string
+          owner_decision_note?: string | null
+          owner_id: string
+          purpose: string
+          requester_email?: string | null
+          requester_id: string
+          requester_name: string
+          requester_organization?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          nda_acknowledged?: boolean
+          opportunity_id?: string
+          opportunity_title?: string
+          owner_decision_note?: string | null
+          owner_id?: string
+          purpose?: string
+          requester_email?: string | null
+          requester_id?: string
+          requester_name?: string
+          requester_organization?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "jv_data_room_requests_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "opportunities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       listing_inquiries: {
         Row: {
           created_at: string
@@ -1518,6 +1636,7 @@ export type Database = {
         Args: { p_uid: string }
         Returns: number
       }
+      can_access_jv_data_room: { Args: { uid: string }; Returns: boolean }
       can_create_listing: { Args: { uid: string }; Returns: boolean }
       can_create_saved_search_alert: {
         Args: { p_instant_enabled: boolean; uid: string }
@@ -1551,6 +1670,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      get_opportunity_data_room_summary: {
+        Args: { p_opportunity_id: string }
+        Returns: Json
+      }
       get_protected_counterparty_contact: {
         Args: { p_counterparty_id: string }
         Returns: Json
@@ -1562,12 +1685,20 @@ export type Database = {
       get_public_opportunities_feed: { Args: never; Returns: Json }
       get_user_entitlement: { Args: { uid: string }; Returns: Json }
       get_user_entitlements: { Args: { uid: string }; Returns: Json }
+      has_approved_jv_data_room_access: {
+        Args: { p_opportunity_id: string; p_uid: string }
+        Returns: boolean
+      }
       is_active_admin: { Args: never; Returns: boolean }
       is_active_paid_subscriber: { Args: { uid: string }; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
       is_billing_admin: { Args: never; Returns: boolean }
       is_eligible_live_publisher: { Args: { uid: string }; Returns: boolean }
       is_platform_admin: { Args: { uid: string }; Returns: boolean }
+      is_verified_opportunity_owner: {
+        Args: { p_opportunity_id: string; p_uid: string }
+        Returns: boolean
+      }
       is_verified_publisher: { Args: { uid: string }; Returns: boolean }
       owner_set_listing_status: {
         Args: { p_action: string; p_listing_id: string; p_listing_type: string }
