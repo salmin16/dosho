@@ -1,5 +1,5 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
-import { useEffect, useMemo, useState } from 'react'
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,12 +22,35 @@ import {
   formatKnowledgeDate,
   formatKnowledgeFileSize,
   getLocalizedPillarMeta,
+  isValidKnowledgePillar,
   KNOWLEDGE_UPDATED_EVENT,
   resolveLocalizedArticle,
 } from '../lib/knowledgeDesk'
-import type { KnowledgeArticleRecord } from '../types/database'
+import type { KnowledgeArticleRecord, KnowledgePillar } from '../types/database'
+
+export interface KnowledgeBriefSearch {
+  from?: string
+}
+
+/**
+ * Strictly validates an internal relative return path to prevent open redirects
+ * or protocol/path injection (`//evil.com`, `javascript:`, backslashes, control chars).
+ */
+function sanitizeInternalReturnPath(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > 300) return undefined
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return undefined
+  if (/[\\\r\n\0]/.test(trimmed)) return undefined
+  if (/^\/[a-z][a-z0-9+.-]*:/i.test(trimmed)) return undefined
+  return trimmed
+}
 
 export const Route = createFileRoute('/knowledge_/$slug')({
+  validateSearch: (raw: Record<string, unknown>): KnowledgeBriefSearch => {
+    const from = sanitizeInternalReturnPath(raw.from)
+    return from ? { from } : {}
+  },
   head: () => ({
     meta: [{ title: 'Knowledge Brief — MineConnect' }],
   }),
@@ -42,6 +65,14 @@ function getReaderCopy(lang: LanguageCode) {
       notFoundBody:
         'Mwongozo au tangazo hili linaweza kuwa limehamishwa, kubadilishwa jina au kuondolewa.',
       returnDesk: 'Rudi kwenye Dawati la Maarifa',
+      returnTo: (dest: string) => `Rudi kwenye ${dest}`,
+      returnPrevious: 'Rudi ulipotoka',
+      returnAdmin: 'Dashibodi ya Msimamizi',
+      returnBarEyebrow: 'Umemaliza Kusoma Taarifa Hii?',
+      returnBarSubtitle: (dest: string) =>
+        `Endelea pale ulipokuwa katika ${dest} bila kupoteza vichujio vyako.`,
+      returnBarSubtitlePrevious:
+        'Rudi moja kwa moja kwenye ukurasa uliokuwa ukitazama kabla ya kufungua taarifa hii.',
       published: 'Imechapishwa',
       lastVerified: 'Ilithibitishwa',
       authorityLabel: 'Mamlaka ya Rejea / Chanzo:',
@@ -69,6 +100,14 @@ function getReaderCopy(lang: LanguageCode) {
       notFoundBody:
         'Esta guía o aviso del sector puede haber sido movido, renombrado o despublicado.',
       returnDesk: 'Volver a Conocimiento',
+      returnTo: (dest: string) => `Volver a ${dest}`,
+      returnPrevious: 'Volver a donde estabas',
+      returnAdmin: 'Panel de Administración',
+      returnBarEyebrow: '¿Terminó de leer este informe?',
+      returnBarSubtitle: (dest: string) =>
+        `Regrese directamente a ${dest} conservando su vista y filtros activos.`,
+      returnBarSubtitlePrevious:
+        'Regrese directamente a la página donde se encontraba antes de abrir este informe.',
       published: 'Publicado',
       lastVerified: 'Verificado',
       authorityLabel: 'Autoridad de Referencia:',
@@ -95,6 +134,14 @@ function getReaderCopy(lang: LanguageCode) {
     notFoundBody:
       'This guide or sector notice may have been moved, renamed, or unpublished.',
     returnDesk: 'Return to Knowledge Desk',
+    returnTo: (dest: string) => `Return to ${dest}`,
+    returnPrevious: 'Return to where you were',
+    returnAdmin: 'Admin Dashboard',
+    returnBarEyebrow: 'Finished Reading This Brief?',
+    returnBarSubtitle: (dest: string) =>
+      `Head straight back to ${dest} with your active browsing view preserved.`,
+    returnBarSubtitlePrevious:
+      'Head straight back to the page you were viewing before opening this brief.',
     published: 'Published',
     lastVerified: 'Last Verified',
     authorityLabel: 'Issuing / Reference Authority:',
@@ -113,6 +160,102 @@ function getReaderCopy(lang: LanguageCode) {
     moreIn: (label: string) => `More in ${label}`,
     allPillars: 'All Pillars',
     readBrief: 'Read brief',
+  }
+}
+
+interface ReturnTargetInfo {
+  href: string
+  useHistoryBack: boolean
+  buttonLabel: string
+  destinationName: string | null
+  isKnowledgeAll: boolean
+}
+
+function getSameOriginReferrerPath(currentSlug: string): string | undefined {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return undefined
+  }
+  const ref = document.referrer
+  if (!ref) return undefined
+  try {
+    const refUrl = new URL(ref)
+    if (refUrl.origin !== window.location.origin) return undefined
+    const candidate = sanitizeInternalReturnPath(
+      `${refUrl.pathname}${refUrl.search}`,
+    )
+    if (!candidate) return undefined
+    if (candidate.split('?')[0] === `/knowledge/${currentSlug}`) return undefined
+    return candidate
+  } catch {
+    return undefined
+  }
+}
+
+function resolveReturnTarget({
+  fromParam,
+  sameOriginRef,
+  currentSlug,
+  articlePillar,
+  lang,
+  copy,
+}: {
+  fromParam?: string
+  sameOriginRef?: string
+  currentSlug: string
+  articlePillar?: KnowledgePillar
+  lang: LanguageCode
+  copy: ReturnType<typeof getReaderCopy>
+}): ReturnTargetInfo {
+  const safeFrom =
+    fromParam && fromParam.split('?')[0] !== `/knowledge/${currentSlug}`
+      ? fromParam
+      : undefined
+  const fallbackHref = articlePillar
+    ? `/knowledge?pillar=${articlePillar}`
+    : '/knowledge'
+
+  const effectiveHref = safeFrom || sameOriginRef || fallbackHref
+  const useHistoryBack = Boolean(!safeFrom && sameOriginRef)
+
+  const [pathname, queryStr = ''] = effectiveHref.split('?')
+  if (pathname === '/knowledge') {
+    const params = new URLSearchParams(queryStr)
+    const pillarParam = params.get('pillar')
+    if (isValidKnowledgePillar(pillarParam)) {
+      const label = getLocalizedPillarMeta(pillarParam, lang).label
+      return {
+        href: effectiveHref,
+        useHistoryBack,
+        buttonLabel: copy.returnTo(label),
+        destinationName: label,
+        isKnowledgeAll: false,
+      }
+    }
+    return {
+      href: effectiveHref,
+      useHistoryBack,
+      buttonLabel: copy.returnTo(copy.deskLabel),
+      destinationName: copy.deskLabel,
+      isKnowledgeAll: true,
+    }
+  }
+
+  if (pathname === '/admin') {
+    return {
+      href: effectiveHref,
+      useHistoryBack,
+      buttonLabel: copy.returnTo(copy.returnAdmin),
+      destinationName: copy.returnAdmin,
+      isKnowledgeAll: false,
+    }
+  }
+
+  return {
+    href: effectiveHref,
+    useHistoryBack,
+    buttonLabel: copy.returnPrevious,
+    destinationName: null,
+    isKnowledgeAll: false,
   }
 }
 
@@ -204,12 +347,22 @@ function RelatedCardBanner({
  */
 function KnowledgeArticleReaderPage() {
   const { slug } = Route.useParams()
+  const search = Route.useSearch()
+  const router = useRouter()
   const lang = useActiveLanguage()
   const copy = useMemo(() => getReaderCopy(lang), [lang])
 
   const [rawArticle, setRawArticle] = useState<KnowledgeArticleRecord | null>(null)
   const [rawRelated, setRawRelated] = useState<KnowledgeArticleRecord[]>([])
   const [loading, setLoading] = useState(true)
+
+  const sameOriginRef = useMemo(() => getSameOriginReferrerPath(slug), [slug])
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    }
+  }, [slug])
 
   useEffect(() => {
     let active = true
@@ -262,6 +415,31 @@ function KnowledgeArticleReaderPage() {
     [rawRelated, lang],
   )
 
+  const returnTarget = useMemo(
+    () =>
+      resolveReturnTarget({
+        fromParam: search.from,
+        sameOriginRef,
+        currentSlug: slug,
+        articlePillar: article?.pillar,
+        lang,
+        copy,
+      }),
+    [search.from, sameOriginRef, slug, article?.pillar, lang, copy],
+  )
+
+  const handleReturn = useCallback(() => {
+    if (
+      returnTarget.useHistoryBack &&
+      typeof window !== 'undefined' &&
+      window.history.length > 1
+    ) {
+      router.history.back()
+      return
+    }
+    void router.navigate({ href: returnTarget.href })
+  }, [returnTarget, router])
+
   useEffect(() => {
     if (article && typeof document !== 'undefined') {
       document.title = `${article.title} — MineConnect ${copy.deskLabel}`
@@ -290,13 +468,14 @@ function KnowledgeArticleReaderPage() {
             <p className="mt-2 font-sans text-sm text-[#57534E]">
               {copy.notFoundBody}
             </p>
-            <Link
-              to="/knowledge"
+            <button
+              type="button"
+              onClick={handleReturn}
               className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
             >
               <ArrowLeft size={15} />
-              <span>{copy.returnDesk}</span>
-            </Link>
+              <span>{returnTarget.buttonLabel}</span>
+            </button>
           </div>
         </div>
       </div>
@@ -311,6 +490,8 @@ function KnowledgeArticleReaderPage() {
       : article.updated_at || article.published_at,
     lang,
   )
+  const preservedReturnFrom =
+    search.from || sameOriginRef || `/knowledge?pillar=${article.pillar}`
 
   return (
     <div
@@ -318,22 +499,38 @@ function KnowledgeArticleReaderPage() {
       className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#F3EFE6] pb-20 pt-[84px] text-[#1C1917]"
     >
       <div className="mx-auto w-full max-w-3xl min-w-0 px-4 py-6 sm:px-6 lg:py-10">
-        {/* Editorial Breadcrumb */}
+        {/* Top Smart Return Control & Clickable Pillar Breadcrumb */}
         <nav
           aria-label="Breadcrumb"
-          className="mb-6 flex flex-wrap items-center gap-2 font-sans text-xs font-medium text-[#57534E]"
+          className="mb-6 flex flex-wrap items-center justify-between gap-3"
         >
-          <Link
-            to="/knowledge"
-            className="inline-flex items-center gap-1.5 text-[#1C1917] transition hover:text-[#B85D19]"
+          <button
+            type="button"
+            onClick={handleReturn}
+            className="inline-flex min-h-[38px] max-w-full items-center gap-2 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-3.5 py-1.5 font-sans text-xs font-semibold text-[#1C1917] shadow-2xs transition hover:border-[#B85D19] hover:text-[#B85D19]"
           >
-            <ArrowLeft size={14} />
-            <span>{copy.deskLabel}</span>
-          </Link>
-          <span aria-hidden="true" className="text-[#C7BEB0]">
-            /
-          </span>
-          <span className="text-[#B85D19]">{pillarMeta.label}</span>
+            <ArrowLeft size={14} className="shrink-0 text-[#B85D19]" />
+            <span className="truncate">{returnTarget.buttonLabel}</span>
+          </button>
+
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-sans text-xs font-medium text-[#57534E]">
+            <Link
+              to="/knowledge"
+              className="transition hover:text-[#B85D19]"
+            >
+              {copy.deskLabel}
+            </Link>
+            <span aria-hidden="true" className="text-[#C7BEB0]">
+              /
+            </span>
+            <Link
+              to="/knowledge"
+              search={{ pillar: article.pillar }}
+              className="truncate text-[#B85D19] transition hover:underline"
+            >
+              {pillarMeta.label}
+            </Link>
+          </div>
         </nav>
 
         {/* Main Editorial Reader Card */}
@@ -589,9 +786,10 @@ function KnowledgeArticleReaderPage() {
               </h2>
               <Link
                 to="/knowledge"
+                search={{ pillar: article.pillar }}
                 className="inline-flex items-center gap-1 font-sans text-xs font-semibold text-[#B85D19] hover:underline"
               >
-                <span>{copy.allPillars}</span>
+                <span>{pillarMeta.shortLabel}</span>
                 <ArrowRight size={13} />
               </Link>
             </div>
@@ -601,6 +799,7 @@ function KnowledgeArticleReaderPage() {
                   key={item.id}
                   to="/knowledge/$slug"
                   params={{ slug: item.slug }}
+                  search={{ from: preservedReturnFrom }}
                   className="group flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] transition hover:border-[#B85D19]"
                 >
                   <div>
@@ -630,6 +829,45 @@ function KnowledgeArticleReaderPage() {
             </div>
           </section>
         )}
+
+        {/* Prominent End-of-Article Smart Return Section */}
+        <section
+          aria-label={returnTarget.buttonLabel}
+          className="mt-10 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 shadow-2xs sm:p-6"
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
+                {copy.returnBarEyebrow}
+              </p>
+              <p className="mt-1 break-words font-sans text-sm leading-relaxed text-[#44403C]">
+                {returnTarget.destinationName
+                  ? copy.returnBarSubtitle(returnTarget.destinationName)
+                  : copy.returnBarSubtitlePrevious}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                onClick={handleReturn}
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 font-sans text-sm font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] sm:w-auto"
+              >
+                <ArrowLeft size={15} className="shrink-0" />
+                <span className="truncate">{returnTarget.buttonLabel}</span>
+              </button>
+
+              {!returnTarget.isKnowledgeAll && (
+                <Link
+                  to="/knowledge"
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] px-4 py-2.5 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] sm:w-auto"
+                >
+                  <span>{copy.allPillars}</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   )

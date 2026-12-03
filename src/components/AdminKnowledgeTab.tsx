@@ -1508,6 +1508,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                     <Link
                       to="/knowledge/$slug"
                       params={{ slug: article.slug }}
+                      search={{ from: '/admin' }}
                       className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
                     >
                       <span>{ui('View', 'Tazama', 'Ver')}</span>

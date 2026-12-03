@@ -24,6 +24,7 @@ import {
   fetchPublishedKnowledgeArticles,
   formatKnowledgeDate,
   getLocalizedPillarMeta,
+  isValidKnowledgePillar,
   KNOWLEDGE_PILLAR_ORDER,
   KNOWLEDGE_UPDATED_EVENT,
   resolveLocalizedArticle,
@@ -31,7 +32,23 @@ import {
 } from '../lib/knowledgeDesk'
 import type { KnowledgeArticleRecord, KnowledgePillar } from '../types/database'
 
+export interface KnowledgeIndexSearch {
+  pillar?: KnowledgePillar
+  q?: string
+}
+
 export const Route = createFileRoute('/knowledge')({
+  validateSearch: (raw: Record<string, unknown>): KnowledgeIndexSearch => {
+    const pillar = isValidKnowledgePillar(raw.pillar) ? raw.pillar : undefined
+    const q =
+      typeof raw.q === 'string' && raw.q.trim()
+        ? raw.q.trim().slice(0, 120)
+        : undefined
+    return {
+      ...(pillar ? { pillar } : {}),
+      ...(q ? { q } : {}),
+    }
+  },
   head: () => ({
     meta: [
       {
@@ -221,10 +238,12 @@ function KnowledgeCardHeaderBanner({
   slug,
   imageUrl,
   title,
+  returnFrom,
 }: {
   slug: string
   imageUrl: string
   title: string
+  returnFrom: string
 }) {
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -237,6 +256,7 @@ function KnowledgeCardHeaderBanner({
     <Link
       to="/knowledge/$slug"
       params={{ slug }}
+      search={{ from: returnFrom }}
       className="block aspect-[16/9] w-full overflow-hidden rounded-t-2xl border-b border-[#DDD4C4] bg-[#F3EFE6]"
     >
       <img
@@ -254,10 +274,12 @@ function KnowledgeArticleCard({
   article,
   lang,
   copy,
+  returnFrom,
 }: {
   article: ResolvedKnowledgeArticle
   lang: LanguageCode
   copy: ReturnType<typeof getKnowledgeUiCopy>
+  returnFrom: string
 }) {
   const meta = getLocalizedPillarMeta(article.pillar, lang)
   const isNews = meta.isDatedNews
@@ -282,6 +304,7 @@ function KnowledgeArticleCard({
             slug={article.slug}
             imageUrl={article.featured_image_url}
             title={article.title}
+            returnFrom={returnFrom}
           />
         )}
 
@@ -316,6 +339,7 @@ function KnowledgeArticleCard({
             <Link
               to="/knowledge/$slug"
               params={{ slug: article.slug }}
+              search={{ from: returnFrom }}
               className="focus-visible:outline-none"
             >
               {article.title}
@@ -367,6 +391,7 @@ function KnowledgeArticleCard({
         <Link
           to="/knowledge/$slug"
           params={{ slug: article.slug }}
+          search={{ from: returnFrom }}
           className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[#1C1917] bg-[#FAF8F5] px-3.5 py-1.5 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:bg-[#B85D19] hover:text-[#FAF8F5]"
         >
           <span>{isNews ? copy.readBrief : copy.readGuide}</span>
@@ -383,13 +408,62 @@ function KnowledgeArticleCard({
  * from background live market/FX price ticks.
  */
 function KnowledgeDeskPage() {
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
   const lang = useActiveLanguage()
   const copy = useMemo(() => getKnowledgeUiCopy(lang), [lang])
 
   const [articles, setArticles] = useState<KnowledgeArticleRecord[]>([])
   const [loading, setLoading] = useState(true)
-  const [selectedPillar, setSelectedPillar] = useState<'all' | KnowledgePillar>('all')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(search.q ?? '')
+
+  const selectedPillar: 'all' | KnowledgePillar = search.pillar ?? 'all'
+
+  useEffect(() => {
+    setQuery(search.q ?? '')
+  }, [search.q])
+
+  const setSelectedPillar = useCallback(
+    (next: 'all' | KnowledgePillar) => {
+      void navigate({
+        search: (prev) => {
+          const nextSearch: KnowledgeIndexSearch = {}
+          if (next !== 'all') nextSearch.pillar = next
+          const cleanQ = (prev.q ?? '').trim()
+          if (cleanQ) nextSearch.q = cleanQ
+          return nextSearch
+        },
+        replace: true,
+      })
+    },
+    [navigate],
+  )
+
+  const handleQueryChange = useCallback(
+    (nextValue: string) => {
+      setQuery(nextValue)
+      const trimmed = nextValue.trim().slice(0, 120)
+      void navigate({
+        search: (prev) => {
+          const nextSearch: KnowledgeIndexSearch = {}
+          if (prev.pillar) nextSearch.pillar = prev.pillar
+          if (trimmed) nextSearch.q = trimmed
+          return nextSearch
+        },
+        replace: true,
+      })
+    },
+    [navigate],
+  )
+
+  const currentContextPath = useMemo(() => {
+    const params = new URLSearchParams()
+    if (selectedPillar !== 'all') params.set('pillar', selectedPillar)
+    const trimmed = query.trim().slice(0, 120)
+    if (trimmed) params.set('q', trimmed)
+    const qs = params.toString()
+    return qs ? `/knowledge?${qs}` : '/knowledge'
+  }, [selectedPillar, query])
 
   const loadArticles = useCallback(async () => {
     try {
@@ -573,7 +647,7 @@ function KnowledgeDeskPage() {
               <input
                 type="search"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => handleQueryChange(e.target.value)}
                 placeholder={copy.searchPlaceholder}
                 aria-label={copy.searchAria}
                 className="min-h-[42px] w-full rounded-xl border border-[#DDD4C4] bg-white py-2 pl-10 pr-9 font-sans text-sm text-[#1C1917] placeholder-[#8C857B] focus:border-[#B85D19] focus:outline-none focus:ring-2 focus:ring-[#B85D19]/20"
@@ -581,7 +655,7 @@ function KnowledgeDeskPage() {
               {query && (
                 <button
                   type="button"
-                  onClick={() => setQuery('')}
+                  onClick={() => handleQueryChange('')}
                   aria-label={copy.clearSearch}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#57534E] hover:text-[#1C1917]"
                 >
@@ -617,7 +691,7 @@ function KnowledgeDeskPage() {
               type="button"
               onClick={() => {
                 setQuery('')
-                setSelectedPillar('all')
+                void navigate({ search: {}, replace: true })
               }}
               className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
             >
@@ -687,6 +761,7 @@ function KnowledgeDeskPage() {
                           article={article}
                           lang={lang}
                           copy={copy}
+                          returnFrom={currentContextPath}
                         />
                       ))}
                     </div>
@@ -737,6 +812,7 @@ function KnowledgeDeskPage() {
                       article={article}
                       lang={lang}
                       copy={copy}
+                      returnFrom={currentContextPath}
                     />
                   ))}
                 </div>
