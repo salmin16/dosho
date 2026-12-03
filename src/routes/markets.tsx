@@ -2,7 +2,7 @@ import { memo, useCallback } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import IndicativeMineralPrices from '../components/IndicativeMineralPrices'
 import type { MarketTerminalView } from '../components/MineralPricesBoard'
-import TierAccessGate from '../components/TierAccessGate'
+import TierAccessGate, { AuthRequiredGate } from '../components/TierAccessGate'
 import { useI18n } from '../i18n'
 import { useAuthState } from '../lib/supabaseAuth'
 import { useSubscription } from '../lib/subscriptions'
@@ -157,9 +157,10 @@ function MarketsPageComponent() {
     [navigate, symbol],
   )
 
-  // Open browsing for unauthenticated visitors until registration (`Signup / Login`).
-  // Once signed in, Markets requires Operator Pro or Institutional / JV Desk (or Admin).
-  if (session && (authLoading || subLoading)) {
+  // Strict authentication + subscription tier enforcement:
+  // 1) Unauthenticated visitors must sign in or create an account before accessing Markets.
+  // 2) Signed-in members require Operator Pro or Institutional / JV Desk (or Admin).
+  if (authLoading || (session && subLoading)) {
     return (
       <div
         data-language={lang}
@@ -172,7 +173,11 @@ function MarketsPageComponent() {
     )
   }
 
-  if (session && !isAdmin && !canAccessMarkets) {
+  if (!session) {
+    return <AuthRequiredGate feature="markets" nextPath="/markets" />
+  }
+
+  if (!isAdmin && !canAccessMarkets) {
     return <TierAccessGate feature="markets" accountState={accountState} />
   }
 

@@ -857,16 +857,23 @@ function readLocalizedFromJsonb(
 }
 
 /**
- * Public read-only localization mode for already-published `knowledge_articles`
+ * Authenticated read-only localization mode for already-published `knowledge_articles`
  * missing accurate `en` or `sw` translations in Postgres.
- * Never translates caller-supplied arbitrary text; fetches strictly `status = 'published'`
- * rows directly from Supabase under public RLS.
+ * Requires a verified Supabase member JWT (Free Explorer, Operator Pro, Institutional, or Admin)
+ * and queries `knowledge_articles` under that member's authenticated RLS context.
  */
 async function handlePublishedArticleLocalization(
   req: Request,
   slugRaw: string,
   targetLang: LangCode,
 ): Promise<Response> {
+  const authHeader = req.headers.get('authorization') || req.headers.get('Authorization') || ''
+  const tokenMatch = /^Bearer\s+(.+)$/i.exec(authHeader.trim())
+  if (!tokenMatch?.[1]) {
+    return jsonRes({ ok: false, error: 'Member sign-in required to access Knowledge Desk.' }, 401)
+  }
+  const token = tokenMatch[1].trim()
+
   const slug = slugRaw.trim().toLowerCase()
   if (!SLUG_RE.test(slug)) {
     return jsonRes({ ok: false, error: 'Invalid article slug.' }, 400)
@@ -874,12 +881,20 @@ async function handlePublishedArticleLocalization(
 
   const { url: supabaseUrl, anonKey: supabaseAnonKey } = readSupabaseServerEnv(req)
   if (!supabaseUrl || !supabaseAnonKey) {
-    return jsonRes({ ok: false, error: 'Supabase public environment not configured.' }, 503)
+    return jsonRes({ ok: false, error: 'Supabase environment not configured.' }, 503)
   }
 
   const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      headers: { Authorization: `Bearer ${token}` },
+    },
   })
+
+  const { data: userData, error: userErr } = await supabase.auth.getUser(token)
+  if (userErr || !userData?.user) {
+    return jsonRes({ ok: false, error: 'Invalid or expired member session.' }, 401)
+  }
 
   const { data, error } = await supabase
     .from('knowledge_articles')
@@ -971,7 +986,7 @@ async function handlePublishedArticleLocalization(
         attachment_labels: attLabels,
       },
       200,
-      'public, max-age=3600, s-maxage=86400',
+      'private, no-store',
     )
   }
 
@@ -999,7 +1014,7 @@ async function handlePublishedArticleLocalization(
       attachment_labels: attachmentLabels,
     },
     200,
-    provider !== 'fallback' ? 'public, max-age=3600, s-maxage=86400' : 'no-store',
+    'private, no-store',
   )
 }
 

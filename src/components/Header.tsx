@@ -9,10 +9,10 @@ import CurrencySwitcher from './CurrencySwitcher'
 
 const NAV: { to: string; key: TranslationKey; public?: boolean }[] = [
   { to: '/opportunities', key: 'nav.opportunities' },
-  { to: '/map', key: 'nav.map', public: true },
+  { to: '/map', key: 'nav.map' },
   { to: '/services', key: 'nav.services' },
   { to: '/verification', key: 'nav.verification' },
-  { to: '/knowledge', key: 'nav.knowledge', public: true },
+  { to: '/knowledge', key: 'nav.knowledge' },
   { to: '/pricing', key: 'nav.pricing' },
 ]
 
@@ -123,6 +123,7 @@ export default function Header({ overlay = false }: { overlay?: boolean }) {
                 : '!border-ochre !text-ochre font-bold',
             }}
           >
+            {!session && <Lock size={11} className="opacity-85" />}
             {ui('Markets', 'Masoko', 'Mercados')}
           </Link>
           {NAV.map((n) => (
@@ -231,6 +232,7 @@ export default function Header({ overlay = false }: { overlay?: boolean }) {
               <span>
                 {ui('Indicative Mineral Markets', 'Bei Elekezi za Madini', 'Mercados de Minerales')}
               </span>
+              {!session && <Lock size={13} className="shrink-0 text-stone" />}
             </Link>
             {NAV.map((n) => (
               <Link

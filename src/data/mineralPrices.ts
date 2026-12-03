@@ -343,6 +343,10 @@ export function computeStatutoryTiersFromSpot(
 let supabaseMineralFetchStarted = false;
 
 export async function fetchMineralPricesFromSupabase(): Promise<MineralPriceRecord[]> {
+  const session = await waitForAuthReady();
+  if (!session) {
+    return inMemoryMineralCache ?? INITIAL_MINERAL_PRICES;
+  }
   const supabase = getSupabaseClient();
   if (!supabase) {
     return inMemoryMineralCache ?? INITIAL_MINERAL_PRICES;

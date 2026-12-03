@@ -1536,6 +1536,11 @@ export async function fetchPublishedKnowledgeArticles(): Promise<{
   articles: KnowledgeArticleRecord[]
   source: 'database' | 'seed'
 }> {
+  const session = await waitForAuthReady()
+  if (!session) {
+    return { articles: [], source: 'database' }
+  }
+
   if (!isSupabaseConfigured()) {
     return {
       articles: sortKnowledgeArticles([...SEED_KNOWLEDGE_ARTICLES]),
@@ -1596,6 +1601,9 @@ export async function fetchPublishedKnowledgeArticles(): Promise<{
 export async function fetchPublishedKnowledgeArticleBySlug(
   slug: string,
 ): Promise<KnowledgeArticleRecord | null> {
+  const session = await waitForAuthReady()
+  if (!session) return null
+
   const cleanSlug = (slug || '').trim().toLowerCase()
   if (!cleanSlug) return null
 

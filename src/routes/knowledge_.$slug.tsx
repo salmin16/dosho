@@ -13,7 +13,9 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import KnowledgeRichBody from '../components/KnowledgeRichBody'
+import { AuthRequiredGate } from '../components/TierAccessGate'
 import { useActiveLanguage } from '../i18n'
+import { useAuthState } from '../lib/supabaseAuth'
 import {
   fetchPublishedKnowledgeArticleBySlug,
   fetchPublishedKnowledgeArticles,
@@ -293,6 +295,7 @@ function KnowledgeArticleReaderPage() {
   const { slug } = Route.useParams()
   const search = Route.useSearch()
   const router = useRouter()
+  const { session, loading: authLoading } = useAuthState()
   const lang = toKnowledgeLang(useActiveLanguage())
   const copy = useMemo(() => getReaderCopy(lang), [lang])
 
@@ -309,6 +312,13 @@ function KnowledgeArticleReaderPage() {
   }, [slug])
 
   useEffect(() => {
+    if (authLoading) return
+    if (!session) {
+      setRawArticle(null)
+      setRawRelated([])
+      setLoading(false)
+      return
+    }
     let active = true
     const load = async () => {
       setLoading(true)
@@ -347,7 +357,7 @@ function KnowledgeArticleReaderPage() {
         window.removeEventListener(KNOWLEDGE_UPDATED_EVENT, onUpdated)
       }
     }
-  }, [slug])
+  }, [slug, authLoading, session])
 
   const article = useMemo(
     () => (rawArticle ? resolveLocalizedArticle(rawArticle, lang) : null),
@@ -361,7 +371,7 @@ function KnowledgeArticleReaderPage() {
 
   // Automatically localize legacy published DB article if missing `translations[lang]` (EN <-> SW)
   useEffect(() => {
-    if (!rawArticle || !article?.needsAutoLocalization) return
+    if (authLoading || !session || !rawArticle || !article?.needsAutoLocalization) return
     let active = true
     void localizePublishedKnowledgeArticle(rawArticle, lang).then((res) => {
       if (!active || !res.ok) return
@@ -374,10 +384,11 @@ function KnowledgeArticleReaderPage() {
     return () => {
       active = false
     }
-  }, [rawArticle, article?.needsAutoLocalization, lang])
+  }, [authLoading, session, rawArticle, article?.needsAutoLocalization, lang])
 
   // Automatically localize related cards if missing `translations[lang]`
   useEffect(() => {
+    if (authLoading || !session) return
     const missingRelated = rawRelated.filter(
       (r) => resolveLocalizedArticle(r, lang).needsAutoLocalization,
     )
@@ -404,7 +415,7 @@ function KnowledgeArticleReaderPage() {
     return () => {
       active = false
     }
-  }, [rawRelated, lang])
+  }, [authLoading, session, rawRelated, lang])
 
   const returnTarget = useMemo(
     () =>
@@ -436,6 +447,25 @@ function KnowledgeArticleReaderPage() {
       document.title = `${article.title} — MineConnect ${copy.deskLabel}`
     }
   }, [article, copy.deskLabel])
+
+  if (authLoading) {
+    return (
+      <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#F3EFE6] pb-20 pt-[88px] text-[#1C1917]">
+        <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+          <div className="h-72 animate-pulse rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5]" />
+        </div>
+      </div>
+    )
+  }
+
+  if (!session) {
+    return (
+      <AuthRequiredGate
+        feature="knowledge"
+        nextPath={`/knowledge/${slug}`}
+      />
+    )
+  }
 
   if (loading) {
     return (

@@ -18,7 +18,9 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
+import { AuthRequiredGate } from '../components/TierAccessGate'
 import { useActiveLanguage } from '../i18n'
+import { useAuthState } from '../lib/supabaseAuth'
 import {
   fetchPublishedKnowledgeArticles,
   formatKnowledgeDate,
@@ -361,6 +363,7 @@ function KnowledgeArticleCard({
 function KnowledgeDeskPage() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
+  const { session, loading: authLoading } = useAuthState()
   const lang = toKnowledgeLang(useActiveLanguage())
   const copy = useMemo(() => getKnowledgeUiCopy(lang), [lang])
 
@@ -417,26 +420,38 @@ function KnowledgeDeskPage() {
   }, [selectedPillar, query])
 
   const loadArticles = useCallback(async () => {
+    if (!session) {
+      setArticles([])
+      setLoading(false)
+      return
+    }
+    setLoading(true)
     try {
       const res = await fetchPublishedKnowledgeArticles()
       setArticles(res.articles)
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [session])
 
   useEffect(() => {
+    if (authLoading) return
+    if (!session) {
+      setArticles([])
+      setLoading(false)
+      return
+    }
     void loadArticles()
-  }, [loadArticles])
+  }, [authLoading, session, loadArticles])
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
+    if (typeof window === 'undefined' || authLoading || !session) return
     const onUpdated = () => {
       void loadArticles()
     }
     window.addEventListener(KNOWLEDGE_UPDATED_EVENT, onUpdated)
     return () => window.removeEventListener(KNOWLEDGE_UPDATED_EVENT, onUpdated)
-  }, [loadArticles])
+  }, [authLoading, session, loadArticles])
 
   const localizedPillars = useMemo(
     () => KNOWLEDGE_PILLAR_ORDER.map((id) => getLocalizedPillarMeta(id, lang)),
@@ -454,6 +469,7 @@ function KnowledgeDeskPage() {
 
   // Automatically localize any legacy published DB article missing `translations[lang]` (EN <-> SW)
   useEffect(() => {
+    if (authLoading || !session) return
     const missing = resolvedEntries
       .filter(({ resolved }) => resolved.needsAutoLocalization)
       .map(({ raw }) => raw)
@@ -482,7 +498,7 @@ function KnowledgeDeskPage() {
     return () => {
       active = false
     }
-  }, [resolvedEntries, lang])
+  }, [authLoading, session, resolvedEntries, lang])
 
   const normalizedQuery = query.trim().toLowerCase()
 
@@ -538,6 +554,26 @@ function KnowledgeDeskPage() {
     selectedPillar !== 'all' ? articlesByPillar[selectedPillar] : []
 
   const totalMatching = searchFiltered.length
+
+  // Strict authentication enforcement for Knowledge Desk:
+  // Unauthenticated visitors must sign in or create an account first.
+  // Once signed in, Knowledge Desk is open across Free Explorer, Operator Pro, and Institutional / JV Desk.
+  if (authLoading) {
+    return (
+      <div
+        data-language={lang}
+        className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#F3EFE6] pb-20 pt-[88px] text-[#1C1917]"
+      >
+        <div className="mx-auto w-full max-w-[1920px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
+          <div className="mx-auto h-72 max-w-xl animate-pulse rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5]" />
+        </div>
+      </div>
+    )
+  }
+
+  if (!session) {
+    return <AuthRequiredGate feature="knowledge" nextPath="/knowledge" />
+  }
 
   return (
     <div

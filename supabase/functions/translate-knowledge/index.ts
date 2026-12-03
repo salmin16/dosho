@@ -508,16 +508,29 @@ Deno.serve(async (req: Request) => {
   }
 
   if (body.mode === 'published') {
+    const pubAuthHeader = req.headers.get('authorization') ?? ''
+    const pubTokenMatch = /^Bearer\s+(.+)$/i.exec(pubAuthHeader.trim())
+    if (!pubTokenMatch?.[1]) {
+      return jsonRes({ ok: false, error: 'Member sign-in required to access Knowledge Desk.' }, 401)
+    }
+    const pubToken = pubTokenMatch[1].trim()
+
     const slug = typeof body.slug === 'string' ? body.slug.trim().toLowerCase() : ''
     if (!SLUG_RE.test(slug)) {
       return jsonRes({ ok: false, error: 'Invalid article slug.' }, 400)
     }
     const targetLang: LangCode = isLangCode(body.target_lang) ? body.target_lang : 'sw'
-    const publicClient = createClient(supabaseUrl, supabaseAnonKey, {
+    const memberClient = createClient(supabaseUrl, supabaseAnonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${pubToken}` } },
     })
 
-    const { data, error } = await publicClient
+    const { data: pubUserData, error: pubUserErr } = await memberClient.auth.getUser(pubToken)
+    if (pubUserErr || !pubUserData?.user) {
+      return jsonRes({ ok: false, error: 'Invalid or expired member session.' }, 401)
+    }
+
+    const { data, error } = await memberClient
       .from('knowledge_articles')
       .select(
         'slug, title, subtopic_tag, summary, body_content, content_sections, checklist, source_authority, attachments, translations',
@@ -572,7 +585,7 @@ Deno.serve(async (req: Request) => {
         attachment_labels: attachmentLabels,
       },
       200,
-      provider !== 'fallback' ? 'public, max-age=3600, s-maxage=86400' : 'no-store',
+      'private, no-store',
     )
   }
 

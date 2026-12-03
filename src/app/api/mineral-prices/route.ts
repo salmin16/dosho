@@ -15,8 +15,9 @@ let cachedMineralPrices: MineralCacheEntry | null = null;
 
 /**
  * GET /api/mineral-prices
- * Queries `public.mineral_prices`, applies lightweight caching and optional currency conversion,
- * and falls back gracefully to static LBMA/LME benchmarks if the database table is not yet migrated.
+ * Requires an authenticated session AND Operator Pro / Institutional (or Admin) tier.
+ * Queries `public.mineral_prices` under RLS, applies lightweight conversion,
+ * and blocks unauthenticated (401) or Free Explorer / dormant (403) callers.
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -24,36 +25,75 @@ export async function GET(request: NextRequest) {
   const rateParam = Number(searchParams.get('rate') || '1');
   const multiplier = Number.isFinite(rateParam) && rateParam > 0 ? rateParam : 1;
 
-  const now = Date.now();
-
-  if (cachedMineralPrices && now - cachedMineralPrices.timestamp < CACHE_TTL_MS) {
-    const converted = cachedMineralPrices.data.map((m) => ({
-      ...m,
-      currency,
-      converted_world_price: Number((m.world_market_price_usd * multiplier).toFixed(2)),
-      converted_local_price: Number((m.local_market_price_usd * multiplier).toFixed(2)),
-      converted_buying_centre_price: Number(
-        (m.buying_centre_price_usd * multiplier).toFixed(2)
-      ),
-    }));
-
-    return NextResponse.json(
-      {
-        source: 'cache',
-        currency,
-        multiplier,
-        minerals: converted,
-      },
-      {
-        headers: {
-          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
-        },
-      }
-    );
-  }
-
   try {
     const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: 'Unauthorized: Sign in to access Markets intelligence.' },
+        { status: 401, headers: { 'Cache-Control': 'private, no-store' } }
+      );
+    }
+
+    const [{ data: isAdminRpc }, { data: activeSub }] = await Promise.all([
+      supabase.rpc('is_admin'),
+      supabase
+        .from('user_subscriptions')
+        .select('plan_id, status, expires_at')
+        .eq('user_id', user.id)
+        .eq('status', 'active')
+        .in('plan_id', ['pro', 'enterprise'])
+        .order('expires_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    const hasActivePaidTier =
+      Boolean(activeSub) &&
+      (!activeSub?.expires_at || Date.parse(activeSub.expires_at) > Date.now());
+
+    if (isAdminRpc !== true && !hasActivePaidTier) {
+      return NextResponse.json(
+        {
+          error:
+            'Forbidden: Operator Pro or Institutional / JV Desk subscription required to access Markets.',
+          code: 'TIER_UPGRADE_REQUIRED',
+        },
+        { status: 403, headers: { 'Cache-Control': 'private, no-store' } }
+      );
+    }
+
+    const now = Date.now();
+    if (cachedMineralPrices && now - cachedMineralPrices.timestamp < CACHE_TTL_MS) {
+      const converted = cachedMineralPrices.data.map((m) => ({
+        ...m,
+        currency,
+        converted_world_price: Number((m.world_market_price_usd * multiplier).toFixed(2)),
+        converted_local_price: Number((m.local_market_price_usd * multiplier).toFixed(2)),
+        converted_buying_centre_price: Number(
+          (m.buying_centre_price_usd * multiplier).toFixed(2)
+        ),
+      }));
+
+      return NextResponse.json(
+        {
+          source: 'cache',
+          currency,
+          multiplier,
+          minerals: converted,
+        },
+        {
+          headers: {
+            'Cache-Control': 'private, no-store',
+          },
+        }
+      );
+    }
+
     const { data, error } = await supabase
       .from('mineral_prices')
       .select('*')
@@ -88,17 +128,15 @@ export async function GET(request: NextRequest) {
       },
       {
         headers: {
-          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+          'Cache-Control': 'private, no-store',
         },
       }
     );
   } catch {
-    return NextResponse.json({
-      source: 'fallback',
-      currency,
-      multiplier,
-      minerals: INITIAL_MINERAL_PRICES,
-    });
+    return NextResponse.json(
+      { error: 'Unable to verify Markets access authorization.' },
+      { status: 503, headers: { 'Cache-Control': 'private, no-store' } }
+    );
   }
 }
 

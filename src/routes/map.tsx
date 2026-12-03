@@ -24,7 +24,7 @@ import {
 import { resolveRegionMetadata } from '../data/tanzaniaRegionsGeoJson'
 import TanzaniaMap, { MapLegend } from '../components/TanzaniaMap'
 import TenementDossierGate from '../components/TenementDossierGate'
-import TierAccessGate from '../components/TierAccessGate'
+import TierAccessGate, { AuthRequiredGate } from '../components/TierAccessGate'
 import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
 import CounterpartyAlertButton from '../components/CounterpartyAlertButton'
 import CounterpartyAvatar from '../components/CounterpartyAvatar'
@@ -289,10 +289,15 @@ function MapPage() {
     useState<CounterpartyDossierData | null>(null)
 
   useEffect(() => {
+    if (authLoading || !session || (!isAdmin && (subLoading || !canAccessMap))) {
+      setLiveOpps([])
+      setLiveProjects([])
+      return
+    }
     let active = true
     void fetchApprovedPublicOpportunities().then((res) => {
       if (!active) return
-      // Exclude redacted procurement tenders from GIS map pins (zero district/GPS clues for Explorer/signed-out)
+      // Exclude redacted procurement tenders from GIS map pins
       setLiveOpps(
         res.opportunities.filter(
           (opp) =>
@@ -309,7 +314,7 @@ function MapPage() {
     return () => {
       active = false
     }
-  }, [session?.user.id, isPaidActive, subscriptionTier])
+  }, [authLoading, session, isAdmin, subLoading, canAccessMap, isPaidActive, subscriptionTier])
 
   // Whenever Region changes (via dropdown, polygon click, or Reset), cleanly reset District
   const handleRegionChange = useCallback((nextRegion: string | null) => {
@@ -448,9 +453,10 @@ function MapPage() {
     setSelectedDistrict('')
   }
 
-  // Open browsing for unauthenticated visitors until registration (`Signup / Login`).
-  // Once signed in, GIS Map requires Operator Pro or Institutional / JV Desk (or Admin).
-  if (session && (authLoading || subLoading)) {
+  // Strict authentication + subscription tier enforcement:
+  // 1) Unauthenticated visitors must sign in or create an account before accessing GIS Map.
+  // 2) Signed-in members require Operator Pro or Institutional / JV Desk (or Admin).
+  if (authLoading || (session && subLoading)) {
     return (
       <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#F3EFE6] pb-20 pt-[88px] text-[#1C1917]">
         <div className="mx-auto w-full max-w-[1920px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
@@ -460,7 +466,11 @@ function MapPage() {
     )
   }
 
-  if (session && !isAdmin && !canAccessMap) {
+  if (!session) {
+    return <AuthRequiredGate feature="map" nextPath="/map" />
+  }
+
+  if (!isAdmin && !canAccessMap) {
     return <TierAccessGate feature="map" accountState={accountState} />
   }
 

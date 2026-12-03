@@ -788,12 +788,18 @@ export function getCachedArticleLocalization(
 /**
  * Fetches an on-demand EN <-> SW localization for an already-published Knowledge article
  * that does not yet have a valid `translations[targetLang]` stored in Postgres.
- * Safe & read-only: the server reads strictly `status = 'published'` rows by slug.
+ * Requires an active authenticated member session; the server reads strictly
+ * `status = 'published'` rows under authenticated Supabase RLS.
  */
 export async function localizePublishedKnowledgeArticle(
   article: KnowledgeArticleRecord,
   targetLang: KnowledgeLang,
 ): Promise<PublishedLocalizationResult> {
+  const authSession = await waitForAuthReady()
+  if (!authSession) {
+    return { ok: false, targetLang }
+  }
+
   const cacheKey = buildPublishedCacheKey(article, targetLang)
   const cached = readCachedPublished(cacheKey)
   if (cached) return cached
@@ -807,6 +813,18 @@ export async function localizePublishedKnowledgeArticle(
   if (existingPromise) return existingPromise
 
   const publicAnonKey = readPublicAnonKey()
+  let accessToken: string | undefined
+  if (isSupabaseConfigured()) {
+    const sb = getSupabaseClient()
+    if (sb) {
+      const { data: sessionData } = await sb.auth.getSession()
+      accessToken = sessionData.session?.access_token
+    }
+  }
+
+  if (!accessToken) {
+    return { ok: false, targetLang }
+  }
 
   const work = (async (): Promise<PublishedLocalizationResult> => {
     const payload = {
@@ -826,6 +844,7 @@ export async function localizePublishedKnowledgeArticle(
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
             ...(publicAnonKey ? { apikey: publicAnonKey } : {}),
           },
           body: JSON.stringify(payload),
