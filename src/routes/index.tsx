@@ -282,13 +282,27 @@ function SectionHead({
   dark?: boolean
 }) {
   return (
-    <div className="mb-12 flex flex-col justify-between gap-6 md:flex-row md:items-end">
-      <div className="max-w-2xl">
-        <p className={`eyebrow mb-4 ${dark ? 'text-gold' : 'text-ochre'}`}>{eyebrow}</p>
-        <h2 className="font-display text-4xl font-light leading-[1.05] md:text-5xl">{title}</h2>
-        {body && <p className={`mt-5 text-lg leading-relaxed ${dark ? 'text-paper/65' : 'text-stone'}`}>{body}</p>}
+    <div className="mb-10 flex w-full min-w-0 flex-col justify-between gap-6 lg:mb-12 lg:flex-row lg:items-end">
+      <div className="min-w-0 flex-1">
+        <p className={`eyebrow mb-3 ${dark ? 'text-gold' : 'text-[#B85D19]'}`}>{eyebrow}</p>
+        <h2
+          className={`w-full max-w-5xl font-display break-words text-3xl font-light leading-[1.08] tracking-tight text-balance sm:text-4xl lg:text-5xl ${
+            dark ? 'text-white' : 'text-[#1C1917]'
+          }`}
+        >
+          {title}
+        </h2>
+        {body && (
+          <p
+            className={`mt-4 max-w-4xl break-words text-base leading-relaxed sm:text-lg ${
+              dark ? 'text-paper/75' : 'text-[#44403C]'
+            }`}
+          >
+            {body}
+          </p>
+        )}
       </div>
-      {action}
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   )
 }
@@ -297,15 +311,15 @@ function OpportunityStreamsShowcase() {
   const { t } = useI18n()
 
   return (
-    <section className="border-b border-ink/10 bg-paper-2 px-4 py-16 sm:px-6 lg:px-8 lg:py-20 xl:px-10">
-      <div className="mx-auto flex w-full max-w-[1920px] flex-col items-start justify-between gap-6 md:flex-row md:items-end">
-        <div className="max-w-2xl">
-          <p className="eyebrow mb-4 text-ochre">{t('opp.streams.eyebrow')}</p>
-          <h2 className="font-display text-4xl font-light leading-[1.05] md:text-5xl">
+    <section className="w-full max-w-full overflow-x-hidden border-b border-[#DDD4C4] bg-[#F3EFE6] px-4 py-14 sm:px-6 sm:py-16 lg:px-8 lg:py-20 xl:px-10">
+      <div className="mx-auto flex w-full max-w-[1920px] min-w-0 flex-col items-start justify-between gap-6 lg:flex-row lg:items-end">
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow mb-3 text-[#B85D19]">{t('opp.streams.eyebrow')}</p>
+          <h2 className="w-full max-w-5xl font-display break-words text-3xl font-light leading-[1.08] tracking-tight text-[#1C1917] text-balance sm:text-4xl lg:text-5xl">
             {t('opp.streams.titlePre')}
-            <em className="italic text-ochre">{t('opp.streams.titleEm')}</em>
+            <em className="italic">{t('opp.streams.titleEm')}</em>
           </h2>
-          <p className="mt-5 text-lg leading-relaxed text-stone">
+          <p className="mt-4 max-w-4xl break-words text-base leading-relaxed text-[#44403C] sm:text-lg">
             {t('opp.streams.subtitle')}
           </p>
         </div>
@@ -323,14 +337,14 @@ function Featured() {
   const { isSaved, toggle } = useSavedProjects()
   const featured = PROJECTS.filter((p) => p.featured)
   return (
-    <section className="px-5 py-24 lg:px-8 lg:py-32">
-      <div className="mx-auto w-full max-w-[1920px]">
+    <section className="w-full max-w-full overflow-x-hidden bg-[#FAF8F5] px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24 xl:px-10">
+      <div className="mx-auto w-full max-w-[1920px] min-w-0">
         <SectionHead
           eyebrow={t('home.featured.eyebrow')}
           title={
             <>
               {t('home.featured.titlePre')}
-              <em className="italic text-ochre">{t('home.featured.titleEm')}</em>
+              <em className="italic">{t('home.featured.titleEm')}</em>
               {t('home.featured.titlePost')}
             </>
           }
@@ -341,7 +355,7 @@ function Featured() {
             </Link>
           }
         />
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 items-stretch gap-6 sm:grid-cols-2 xl:grid-cols-4">
           {featured.map((p) => (
             <ProjectCard key={p.id} project={p} saved={isSaved(p.id)} onToggleSave={toggle} />
           ))}
@@ -370,22 +384,22 @@ function HowItWorks() {
   return (
     <section
       id="how-it-works"
-      className="scroll-mt-20 border-y border-[#E4DDD0] bg-[#F3EFE6] px-4 py-14 sm:px-6 lg:px-8 lg:py-20 xl:px-10"
+      className="scroll-mt-20 w-full max-w-full overflow-x-hidden border-y border-[#DDD4C4] bg-[#F3EFE6] px-4 py-14 sm:px-6 sm:py-16 lg:px-8 lg:py-20 xl:px-10"
     >
-      <div className="mx-auto w-full max-w-[1920px]">
-        <div className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end lg:mb-10">
-          <div className="max-w-2xl">
-            <p className="eyebrow mb-2.5 text-[#B85D19]">{t('home.how.eyebrow')}</p>
-            <h2 className="font-display text-3xl font-light leading-[1.08] text-[#1C1917] sm:text-4xl lg:text-5xl">
+      <div className="mx-auto w-full max-w-[1920px] min-w-0">
+        <div className="mb-8 flex w-full min-w-0 flex-col justify-between gap-6 lg:mb-10 lg:flex-row lg:items-end">
+          <div className="min-w-0 flex-1">
+            <p className="eyebrow mb-3 text-[#B85D19]">{t('home.how.eyebrow')}</p>
+            <h2 className="w-full max-w-5xl font-display break-words text-3xl font-light leading-[1.08] tracking-tight text-[#1C1917] text-balance sm:text-4xl lg:text-5xl">
               {t('home.how.title')}
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-[#57534E] sm:text-base">
+            <p className="mt-3.5 max-w-4xl break-words text-base leading-relaxed text-[#44403C] sm:text-lg">
               {t('home.how.subtitle')}
             </p>
           </div>
 
           <div
-            className="inline-flex w-fit flex-wrap rounded-xl border border-[#E4DDD0] bg-[#FAF8F5] p-1"
+            className="inline-flex w-fit shrink-0 flex-wrap rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] p-1"
             role="tablist"
             aria-label={t('home.how.eyebrow')}
           >
@@ -418,20 +432,20 @@ function HowItWorks() {
 
         <ol
           role="tabpanel"
-          className="grid grid-cols-1 gap-5 lg:grid-cols-3"
+          className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-3 lg:gap-6"
         >
           {steps.map((s) => (
             <li
               key={`${tab}-${s.num}`}
-              className="flex flex-col rounded-xl border border-[#E4DDD0] bg-[#FAF8F5] p-5 lg:p-6"
+              className="flex h-full min-w-0 flex-col rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 lg:p-7"
             >
               <span className="font-mono text-xs font-bold tracking-[0.14em] text-[#B85D19] tabular-nums">
                 {s.num}
               </span>
-              <h3 className="mt-3 font-display text-xl font-medium leading-snug text-[#18181B] lg:text-2xl">
+              <h3 className="mt-3 font-display break-words text-xl font-medium leading-snug text-[#1C1917] lg:text-2xl">
                 {s.t}
               </h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#44403C] lg:text-[15px]">
+              <p className="mt-2.5 break-words text-sm leading-relaxed text-[#44403C] lg:text-[15px]">
                 {s.d}
               </p>
             </li>
@@ -445,19 +459,21 @@ function HowItWorks() {
 function VerificationLadder() {
   const { t } = useI18n()
   return (
-    <section className="px-4 py-20 sm:px-6 lg:px-8 lg:py-24 xl:px-10">
-      <div className="mx-auto w-full max-w-[1920px]">
-        <div className="max-w-2xl">
-          <p className="eyebrow mb-4 text-ochre">{t('home.ladder.eyebrow')}</p>
-          <h2 className="font-display text-4xl font-light leading-[1.05] md:text-5xl">
-            {t('home.ladder.title1')} <br />
+    <section className="w-full max-w-full overflow-x-hidden bg-[#FAF8F5] px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24 xl:px-10">
+      <div className="mx-auto flex w-full max-w-[1920px] min-w-0 flex-col items-start justify-between gap-6 lg:flex-row lg:items-end">
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow mb-3 text-[#B85D19]">{t('home.ladder.eyebrow')}</p>
+          <h2 className="w-full max-w-5xl font-display break-words text-3xl font-light leading-[1.08] tracking-tight text-[#1C1917] text-balance sm:text-4xl lg:text-5xl">
+            {t('home.ladder.title1')}{' '}
             <em className="italic">{t('home.ladder.title2')}</em>
           </h2>
-          <p className="mt-5 text-lg leading-relaxed text-stone">{t('home.ladder.body')}</p>
-          <Link to="/verification" className="btn-ghost mt-8">
-            {t('home.ladder.cta')} <ArrowRight size={16} />
-          </Link>
+          <p className="mt-4 max-w-4xl break-words text-base leading-relaxed text-[#44403C] sm:text-lg">
+            {t('home.ladder.body')}
+          </p>
         </div>
+        <Link to="/verification" className="btn-ghost shrink-0">
+          {t('home.ladder.cta')} <ArrowRight size={16} />
+        </Link>
       </div>
     </section>
   )
@@ -472,24 +488,30 @@ function MapTeaser() {
     t('home.mapTeaser.zone4'),
   ]
   return (
-    <section className="relative overflow-hidden bg-ink px-5 py-24 text-paper lg:px-8 lg:py-32">
+    <section className="relative w-full max-w-full overflow-hidden bg-ink px-4 py-16 text-paper sm:px-6 sm:py-20 lg:px-8 lg:py-28 xl:px-10">
       <div className="contours absolute inset-0" aria-hidden />
-      <div className="relative mx-auto grid w-full max-w-[1920px] items-center gap-12 lg:grid-cols-2">
-        <div>
-          <p className="eyebrow mb-4 text-gold">{t('home.mapTeaser.eyebrow')}</p>
-          <h2 className="font-display text-4xl font-light leading-[1.05] md:text-5xl">
+      <div className="relative mx-auto grid w-full max-w-[1920px] min-w-0 grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-14">
+        <div className="min-w-0">
+          <p className="eyebrow mb-3 text-gold">{t('home.mapTeaser.eyebrow')}</p>
+          <h2 className="w-full max-w-3xl font-display break-words text-3xl font-light leading-[1.08] tracking-tight text-white text-balance sm:text-4xl lg:text-5xl">
             {t('home.mapTeaser.titlePre')}
-            <em className="italic text-gold">{t('home.mapTeaser.titleEm')}</em>
+            <em className="italic">{t('home.mapTeaser.titleEm')}</em>
           </h2>
-          <p className="mt-5 max-w-lg text-lg leading-relaxed text-paper/65">{t('home.mapTeaser.body')}</p>
-          <ul className="mt-8 grid max-w-md grid-cols-1 gap-4 text-sm text-paper/75 sm:grid-cols-2">
+          <p className="mt-4 max-w-2xl break-words text-base leading-relaxed text-paper/75 sm:text-lg">
+            {t('home.mapTeaser.body')}
+          </p>
+          <ul className="mt-7 grid w-full max-w-2xl grid-cols-1 gap-3 text-sm text-paper/85 sm:grid-cols-2">
             {zones.map((x) => (
-              <li key={x} className="flex items-center gap-2">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" /> {x}
+              <li
+                key={x}
+                className="flex min-w-0 items-center gap-2.5 rounded-xl border border-paper/12 bg-paper/[0.04] px-3.5 py-2.5"
+              >
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+                <span className="min-w-0 break-words">{x}</span>
               </li>
             ))}
           </ul>
-          <Link to="/map" className="btn-primary mt-10">
+          <Link to="/map" className="btn-primary mt-8 inline-flex">
             {t('home.mapTeaser.cta')} <Compass size={16} />
           </Link>
         </div>
@@ -507,9 +529,9 @@ function MapTeaser() {
 function Audiences() {
   const { t } = useI18n()
   return (
-    <section className="px-5 py-24 lg:px-8 lg:py-32">
-      <div className="mx-auto grid w-full max-w-[1920px] gap-6 lg:grid-cols-2">
-        <article className="relative isolate overflow-hidden rounded-2xl bg-ink p-10 text-paper md:p-14">
+    <section className="w-full max-w-full overflow-x-hidden bg-[#FAF8F5] px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24 xl:px-10">
+      <div className="mx-auto grid w-full max-w-[1920px] min-w-0 grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+        <article className="relative isolate flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl bg-ink p-8 text-paper sm:p-10 md:p-14">
           <img
             src={img('field', 1200)}
             alt={t('home.audiences.fieldAlt')}
@@ -518,19 +540,32 @@ function Audiences() {
           />
           <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink via-ink/70 to-ink/20" />
           <Briefcase className="text-gold" />
-          <h3 className="font-display mt-28 text-4xl font-light leading-tight md:mt-40">{t('home.audiences.investorsTitle')}</h3>
-          <p className="mt-4 max-w-md leading-relaxed text-paper/75">{t('home.audiences.investorsBody')}</p>
-          <Link to="/pricing" className="btn-primary mt-8">
-            {t('home.audiences.investorsCta')} <ArrowRight size={16} />
-          </Link>
+          <div className="mt-20 md:mt-32">
+            <h3 className="font-display break-words text-3xl font-light leading-tight text-white sm:text-4xl">
+              {t('home.audiences.investorsTitle')}
+            </h3>
+            <p className="mt-4 max-w-xl break-words leading-relaxed text-paper/80">
+              {t('home.audiences.investorsBody')}
+            </p>
+            <Link to="/pricing" className="btn-primary mt-8 inline-flex">
+              {t('home.audiences.investorsCta')} <ArrowRight size={16} />
+            </Link>
+          </div>
         </article>
-        <article className="relative overflow-hidden rounded-2xl border border-ink/10 bg-ochre p-10 text-paper md:p-14">
+        <article className="relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-[#DDD4C4] bg-[#B85D19] p-8 text-[#FAF8F5] sm:p-10 md:p-14">
           <div className="contours absolute inset-0 opacity-80 mix-blend-overlay" aria-hidden />
-          <div className="relative">
-            <Pickaxe className="text-paper" />
-            <h3 className="font-display mt-28 text-4xl font-light leading-tight md:mt-40">{t('home.audiences.ownersTitle')}</h3>
-            <p className="mt-4 max-w-md leading-relaxed text-paper/85">{t('home.audiences.ownersBody')}</p>
-            <Link to="/list-a-project" className="mt-8 inline-flex items-center gap-2 rounded-md bg-ink px-5 py-3 text-sm font-semibold text-paper transition hover:bg-ink-2">
+          <Pickaxe className="relative text-[#FAF8F5]" />
+          <div className="relative mt-20 md:mt-32">
+            <h3 className="font-display break-words text-3xl font-light leading-tight text-white sm:text-4xl">
+              {t('home.audiences.ownersTitle')}
+            </h3>
+            <p className="mt-4 max-w-xl break-words leading-relaxed text-white/90">
+              {t('home.audiences.ownersBody')}
+            </p>
+            <Link
+              to="/list-a-project"
+              className="mt-8 inline-flex items-center gap-2 rounded-md bg-ink px-5 py-3 text-sm font-semibold text-paper transition hover:bg-ink-2"
+            >
               {t('home.audiences.ownersCta')} <ArrowRight size={16} />
             </Link>
           </div>
@@ -543,14 +578,14 @@ function Audiences() {
 function Services() {
   const { t } = useI18n()
   return (
-    <section className="border-t border-ink/10 px-4 py-16 sm:px-6 lg:px-8 lg:py-20 xl:px-10">
-      <div className="mx-auto flex w-full max-w-[1920px] flex-col items-start justify-between gap-6 md:flex-row md:items-end">
-        <div className="max-w-2xl">
-          <p className="eyebrow mb-4 text-ochre">{t('home.services.eyebrow')}</p>
-          <h2 className="font-display text-4xl font-light leading-[1.05] md:text-5xl">
+    <section className="w-full max-w-full overflow-x-hidden border-t border-[#DDD4C4] bg-[#FAF8F5] px-4 py-14 sm:px-6 sm:py-16 lg:px-8 lg:py-20 xl:px-10">
+      <div className="mx-auto flex w-full max-w-[1920px] min-w-0 flex-col items-start justify-between gap-6 lg:flex-row lg:items-end">
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow mb-3 text-[#B85D19]">{t('home.services.eyebrow')}</p>
+          <h2 className="w-full max-w-5xl font-display break-words text-3xl font-light leading-[1.08] tracking-tight text-[#1C1917] text-balance sm:text-4xl lg:text-5xl">
             {t('home.services.title')}
           </h2>
-          <p className="mt-5 text-lg leading-relaxed text-stone">
+          <p className="mt-4 max-w-4xl break-words text-base leading-relaxed text-[#44403C] sm:text-lg">
             {t('home.services.body')}
           </p>
         </div>
@@ -573,36 +608,39 @@ function Trust() {
     { icon: Flag, t: t('home.trust.t6'), d: t('home.trust.d6') },
   ]
   return (
-    <section className="border-y border-[#E4DDD0] bg-[#F3EFE6] px-4 py-16 sm:px-6 lg:px-8 lg:py-24 xl:px-10">
-      <div className="mx-auto w-full max-w-[1920px]">
-        <div className="mb-12 max-w-2xl">
+    <section className="w-full max-w-full overflow-x-hidden border-y border-[#DDD4C4] bg-[#F3EFE6] px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24 xl:px-10">
+      <div className="mx-auto w-full max-w-[1920px] min-w-0">
+        <div className="mb-10 w-full min-w-0 lg:mb-12">
           <p className="eyebrow mb-3 text-[#B85D19]">{t('home.trust.eyebrow')}</p>
-          <h2 className="font-display text-4xl font-light leading-[1.06] text-[#1C1917] md:text-5xl">
+          <h2 className="w-full max-w-5xl font-display break-words text-3xl font-light leading-[1.08] tracking-tight text-[#1C1917] text-balance sm:text-4xl lg:text-5xl">
             {t('home.trust.titlePre')}
-            <em className="italic text-[#B85D19]">{t('home.trust.titleEm')}</em>
+            <em className="italic">{t('home.trust.titleEm')}</em>
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-[#3F3F46] lg:text-lg">
+          <p className="mt-4 max-w-4xl break-words text-base leading-relaxed text-[#44403C] sm:text-lg">
             {t('home.trust.body')}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
           {trustItems.map(({ icon: Icon, t: title, d }) => (
-            <div key={title} className="border-t border-[#D6CEC0] pt-6">
-              <Icon className="text-[#B85D19]" size={22} strokeWidth={1.75} />
-              <h3 className="mt-4 font-display text-2xl font-normal text-[#1C1917]">
+            <div
+              key={title}
+              className="flex h-full min-w-0 flex-col rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6"
+            >
+              <Icon className="shrink-0 text-[#B85D19]" size={22} strokeWidth={1.75} />
+              <h3 className="mt-4 font-display break-words text-xl font-medium leading-snug text-[#1C1917] lg:text-2xl">
                 {title}
               </h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#3F3F46] lg:text-[15px]">
+              <p className="mt-2.5 break-words text-sm leading-relaxed text-[#44403C] lg:text-[15px]">
                 {d}
               </p>
             </div>
           ))}
         </div>
 
-        <div className="mt-14 flex flex-col gap-3.5 rounded-xl border border-[#D6CEC0] bg-[#FAF8F5] p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="mt-10 flex w-full min-w-0 flex-col gap-3.5 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 sm:flex-row sm:items-center sm:p-6">
           <Users className="shrink-0 text-[#B85D19]" size={20} />
-          <p className="text-sm leading-relaxed text-[#3F3F46]">
+          <p className="min-w-0 flex-1 break-words text-sm leading-relaxed text-[#44403C]">
             <strong className="font-semibold text-[#1C1917]">
               {t('home.trust.scamTitle')}
             </strong>{' '}
@@ -619,29 +657,29 @@ function Insights() {
   const [activeBriefing, setActiveBriefing] = useState<number | null>(null)
 
   return (
-    <section className="px-5 py-24 lg:px-8 lg:py-32">
-      <div className="mx-auto w-full max-w-[1920px]">
+    <section className="w-full max-w-full overflow-x-hidden bg-[#FAF8F5] px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24 xl:px-10">
+      <div className="mx-auto w-full max-w-[1920px] min-w-0">
         <SectionHead eyebrow={t('home.insights.eyebrow')} title={t('home.insights.title')} />
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-3">
           {fixtures.insights.map((a, i) => (
             <button
               key={a.title}
               type="button"
               onClick={() => setActiveBriefing(i)}
-              className="group flex flex-col rounded-xl border border-ink/12 bg-paper p-7 text-left transition duration-200 hover:border-ochre/45 hover:bg-white/75 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ochre"
+              className="group flex h-full min-w-0 flex-col rounded-2xl border border-[#DDD4C4] bg-[#F3EFE6]/55 p-7 text-left transition duration-200 hover:border-[#B85D19]/60 hover:bg-[#FAF8F5] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B85D19]"
             >
-              <div className="flex w-full items-center justify-between font-mono text-[11px] uppercase tracking-wider text-stone">
-                <span className="font-semibold text-ochre">{a.tag}</span>
-                <span>{t('home.insights.minRead', { minutes: a.minutes })}</span>
+              <div className="flex w-full items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-wider text-[#57534E]">
+                <span className="truncate font-semibold text-[#B85D19]">{a.tag}</span>
+                <span className="shrink-0">{t('home.insights.minRead', { minutes: a.minutes })}</span>
               </div>
-              <span className="font-display mt-10 text-6xl font-light text-ink/10">
+              <span className="font-display mt-8 text-5xl font-light text-[#1C1917]/15">
                 {String(i + 1).padStart(2, '0')}
               </span>
-              <h3 className="font-display mt-4 text-2xl leading-snug text-ink transition group-hover:text-ochre">
+              <h3 className="font-display mt-4 break-words text-2xl leading-snug text-[#1C1917] transition group-hover:text-[#B85D19]">
                 {a.title}
               </h3>
-              <p className="mt-3 text-sm leading-relaxed text-stone">{a.excerpt}</p>
-              <span className="mt-auto inline-flex items-center gap-1.5 pt-8 text-sm font-semibold text-ink transition group-hover:text-ochre">
+              <p className="mt-3 break-words text-sm leading-relaxed text-[#44403C]">{a.excerpt}</p>
+              <span className="mt-auto inline-flex items-center gap-1.5 pt-8 text-sm font-semibold text-[#1C1917] transition group-hover:text-[#B85D19]">
                 <span>{t('home.insights.comingSoon')}</span>
                 <ArrowRight
                   size={15}
@@ -665,19 +703,21 @@ function Insights() {
 function FinalCta() {
   const { t } = useI18n()
   return (
-    <section className="relative overflow-hidden border-t border-ink/10 px-5 py-28 text-center lg:px-8">
-      <p className="eyebrow mb-6 text-ochre">{t('home.finalCta.eyebrow')}</p>
-      <h2 className="font-display mx-auto max-w-4xl text-5xl font-light leading-[1] md:text-7xl">
-        {t('home.finalCta.titlePre')}
-        <em className="italic text-ochre">{t('home.finalCta.titleEm')}</em>
-      </h2>
-      <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-        <Link to="/list-a-project" className="btn-primary">
-          {t('home.finalCta.listBtn')} <ArrowRight size={16} />
-        </Link>
-        <Link to="/opportunities" className="btn-ghost">
-          {t('home.finalCta.browseBtn')}
-        </Link>
+    <section className="relative w-full max-w-full overflow-hidden border-t border-[#DDD4C4] bg-[#F3EFE6] px-4 py-20 text-center sm:px-6 sm:py-24 lg:px-8 lg:py-28 xl:px-10">
+      <div className="mx-auto flex w-full max-w-[1920px] min-w-0 flex-col items-center">
+        <p className="eyebrow mb-4 text-[#B85D19]">{t('home.finalCta.eyebrow')}</p>
+        <h2 className="w-full max-w-5xl font-display break-words text-4xl font-light leading-[1.06] tracking-tight text-[#1C1917] text-balance sm:text-5xl lg:text-6xl">
+          {t('home.finalCta.titlePre')}
+          <em className="italic">{t('home.finalCta.titleEm')}</em>
+        </h2>
+        <div className="mt-9 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
+          <Link to="/list-a-project" className="btn-primary min-h-[46px] w-full justify-center sm:w-auto">
+            {t('home.finalCta.listBtn')} <ArrowRight size={16} />
+          </Link>
+          <Link to="/opportunities" className="btn-ghost min-h-[46px] w-full justify-center sm:w-auto">
+            {t('home.finalCta.browseBtn')}
+          </Link>
+        </div>
       </div>
     </section>
   )
