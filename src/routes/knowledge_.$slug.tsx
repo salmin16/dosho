@@ -725,46 +725,18 @@ function KnowledgeArticleReaderPage() {
               </section>
             )}
 
-            {/* End-of-Guide Return Action (Directly Inside Opened Guide After Body / Checklist / Attachments) */}
-            <div
-              role="region"
-              aria-label={returnTarget.buttonLabel}
-              className="mt-8 w-full max-w-full min-w-0 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 shadow-2xs sm:p-6"
-            >
-              <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0 flex-1">
-                  <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
-                    {copy.returnBarEyebrow}
-                  </p>
-                  <p className="mt-1 break-words font-sans text-sm leading-relaxed text-[#44403C]">
-                    {returnTarget.destinationName
-                      ? copy.returnBarSubtitle(returnTarget.destinationName)
-                      : copy.returnBarSubtitlePrevious}
-                  </p>
-                </div>
-
-                <div className="flex min-w-0 shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
-                  <button
-                    type="button"
-                    onClick={handleReturn}
-                    className="inline-flex min-h-[44px] w-full max-w-full min-w-0 items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 font-sans text-sm font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] sm:w-auto"
-                  >
-                    <ArrowLeft size={15} className="shrink-0" />
-                    <span className="min-w-0 break-words text-left sm:text-center">
-                      {returnTarget.buttonLabel}
-                    </span>
-                  </button>
-
-                  {!returnTarget.isKnowledgeAll && (
-                    <Link
-                      to="/knowledge"
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] px-4 py-2.5 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] sm:w-auto"
-                    >
-                      <span>{copy.allPillars}</span>
-                    </Link>
-                  )}
-                </div>
-              </div>
+            {/* Standalone End-of-Guide Return Button */}
+            <div className="mt-8 border-t border-[#DDD4C4] pt-6">
+              <button
+                type="button"
+                onClick={handleReturn}
+                className="inline-flex min-h-[44px] w-full max-w-full min-w-0 items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 font-sans text-sm font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] sm:w-auto"
+              >
+                <ArrowLeft size={15} className="shrink-0" />
+                <span className="min-w-0 break-words text-left sm:text-center">
+                  {copy.returnDesk}
+                </span>
+              </button>
             </div>
           </div>
         </article>
