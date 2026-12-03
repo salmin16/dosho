@@ -33,7 +33,7 @@ export type SpotFeedFilterGroup =
   | 'ALL'
   | 'Precious Metals'
   | 'Gemstones'
-  | 'Battery & Industrial'
+  | 'Battery and Industrial'
 
 export type SpotFeedSortKey =
   | 'default'
@@ -72,7 +72,7 @@ function matchesSpotFilterGroup(
   group: SpotFeedFilterGroup,
 ): boolean {
   if (group === 'ALL') return true
-  if (group === 'Battery & Industrial') {
+  if (group === 'Battery and Industrial') {
     return (
       category === 'Critical & Battery Minerals' ||
       category === 'Base & Industrial Metals'
@@ -329,8 +329,8 @@ export default function LiveMarketTicker({
       'Metales Preciosos',
     ),
     Gemstones: ui('Gemstones', 'Vito vya Thamani', 'Piedras Preciosas'),
-    'Battery & Industrial': ui(
-      'Battery & Industrial',
+    'Battery and Industrial': ui(
+      'Battery and Industrial',
       'Betri na Viwandani',
       'Baterías e Industriales',
     ),
@@ -433,7 +433,7 @@ export default function LiveMarketTicker({
                 'ALL',
                 'Precious Metals',
                 'Gemstones',
-                'Battery & Industrial',
+                'Battery and Industrial',
               ] as const
             ).map((group) => {
               const active = spotFilter === group
@@ -712,7 +712,7 @@ export default function LiveMarketTicker({
         <span className="inline-flex items-center gap-1.5">
           <ShieldCheck size={12} className="shrink-0 text-gold" />
           {ui(
-            'Indicative Soko la Madini & Buying Centre rates adjusted for Mining Act Cap. 123 royalties.',
+            'Indicative Soko la Madini and Buying Centre rates adjusted for Mining Act Cap. 123 royalties.',
             'Bei elekezi za Soko la Madini na Vituo vya Ununuzi zimekokotolewa kulingana na Sheria ya Madini Sura 123.',
             'Tarifas indicativas de Soko la Madini y Centros de Compra ajustadas según la Ley de Minería Cap. 123.',
           )}

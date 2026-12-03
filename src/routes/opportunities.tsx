@@ -922,7 +922,7 @@ function Opportunities() {
                       <CheckCircle2 size={13} /> Live Verified Marketplace
                     </span>
                     <h2 className="mt-0.5 font-display text-2xl font-semibold text-ink tabular-nums">
-                      Verified Member Opportunities &amp; Projects (
+                      Verified Member Opportunities and Projects (
                       {filteredLiveOpportunities.length + filteredLiveProjects.length})
                     </h2>
                   </div>

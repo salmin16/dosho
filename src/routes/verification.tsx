@@ -233,7 +233,7 @@ function VerificationPage() {
           </div>
         ) : gate.requiresPaidUpgrade ? (
           <PaidPublishingUpgradeCard
-            contextLabel="Opportunities & Technical Services"
+            contextLabel="Opportunities and Technical Services"
             accountState={accountState}
           />
         ) : gate.requiresOneTimeVerification ? (
@@ -243,7 +243,7 @@ function VerificationPage() {
             verificationStatus={gate.verification_status}
             activeListingsCount={gate.activeListingsCount}
             maxActiveListings={gate.maxActiveListings}
-            contextLabel="Opportunities & Technical Services"
+            contextLabel="Opportunities and Technical Services"
             latestSubmission={latestSubmission}
             onSubmitted={() => {
               void loadAccountVerificationContext()
@@ -481,14 +481,14 @@ function VerificationPage() {
                     <BadgeCheck size={14} className="mt-0.5 shrink-0 text-[#166534]" />
                     <span>
                       <strong className="text-[#1C1917]">Operator Pro:</strong>{' '}
-                      {ui('up to 3 active listings & 25 monthly RFQs.', 'hadi matangazo 3 hai na maombi 25 ya nukuu kwa mwezi.', 'hasta 3 anuncios activos y 25 RFQs mensuales.')}
+                      {ui('up to 3 active listings and 25 monthly RFQs.', 'hadi matangazo 3 hai na maombi 25 ya nukuu kwa mwezi.', 'hasta 3 anuncios activos y 25 RFQs mensuales.')}
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <BadgeCheck size={14} className="mt-0.5 shrink-0 text-[#166534]" />
                     <span>
                       <strong className="text-[#1C1917]">Institutional / JV Desk:</strong>{' '}
-                      {ui('unlimited active listings, unlimited RFQs & NDA data rooms.', 'matangazo bila kikomo, maombi bila kikomo na vyumba vya NDA.', 'anuncios ilimitados, RFQs ilimitados y salas NDA.')}
+                      {ui('unlimited active listings, unlimited RFQs and NDA data rooms.', 'matangazo bila kikomo, maombi bila kikomo na vyumba vya NDA.', 'anuncios ilimitados, RFQs ilimitados y salas NDA.')}
                     </span>
                   </li>
                 </ul>
@@ -591,7 +591,7 @@ function VerificationPage() {
               <ShieldCheck size={18} />
               <span className="font-mono text-[11px] font-semibold uppercase tracking-wider">
                 {ui(
-                  'Regulatory Scope & Marketplace Integrity',
+                  'Regulatory Scope and Marketplace Integrity',
                   'Wigo wa Kisheria na Uaminifu wa Soko',
                   'Alcance Regulatorio e Integridad',
                 )}

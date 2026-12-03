@@ -48,14 +48,14 @@ import type {
 } from '../types/database';
 
 const TENDER_DISCIPLINES = [
-  'Drilling & Core Recovery',
-  'Ore Haulage & Earthworks',
-  'Assay & Laboratory',
-  'Blasting & Mine Engineering',
-  'Processing & Metallurgy',
-  'ESIA & Environmental',
-  'Equipment & Fleet Hire',
-  'Site Logistics & Supply',
+  'Drilling and Core Recovery',
+  'Ore Haulage and Earthworks',
+  'Assay and Laboratory',
+  'Blasting and Mine Engineering',
+  'Processing and Metallurgy',
+  'ESIA and Environmental',
+  'Equipment and Fleet Hire',
+  'Site Logistics and Supply',
   'General Mining Subcontract',
 ] as const;
 
@@ -110,7 +110,7 @@ const OPPORTUNITY_CATEGORIES: ReadonlyArray<{
   {
     label: 'Offtake / Supply',
     dbCategory: 'Equipment Supply',
-    badge: 'OFFTAKE & PLANT',
+    badge: 'OFFTAKE AND PLANT',
     desc: 'Concentrate/ore offtake, crushing circuits, ball mills, or fleet supply',
   },
   {
@@ -183,49 +183,49 @@ const SERVICE_DISCIPLINES: ReadonlyArray<{
     desc: 'Diamond core (HQ/NQ), Reverse Circulation (RC), and grade control drilling',
   },
   {
-    label: 'Geological & Resource Modeling',
+    label: 'Geological and Resource Modeling',
     dbExpertise: 'Geological & Exploration',
     code: 'GEO',
     desc: 'Mapping, geochemistry, geophysics, and JORC / NI 43-101 resource modeling',
   },
   {
-    label: 'Assay & Laboratory',
+    label: 'Assay and Laboratory',
     dbExpertise: 'Assay & Laboratory Testing',
     code: 'LAB',
     desc: 'Fire assay, ICP-MS multi-element, bottle-roll, and metallurgical testing',
   },
   {
-    label: 'ESIA & Environmental',
+    label: 'ESIA and Environmental',
     dbExpertise: 'Environmental (ESIA) & ESG',
     code: 'ESIA',
     desc: 'NEMC ESIA studies, environmental audits, mine closure, and community ESG',
   },
   {
-    label: 'Mining Legal & Licensing',
+    label: 'Mining Legal and Licensing',
     dbExpertise: 'Legal, Licensing & Cadastre',
     code: 'LEG',
     desc: 'Mining Commission PL/ML/PML filings, JV agreements, and local content compliance',
   },
   {
-    label: 'Mine Engineering & Blasting',
+    label: 'Mine Engineering and Blasting',
     dbExpertise: 'Mine Engineering & EPCM',
     code: 'ENG',
-    desc: 'Pit optimization, drill & blast design, geotech, and mine planning',
+    desc: 'Pit optimization, drill and blast design, geotech, and mine planning',
   },
   {
-    label: 'Metallurgy & Processing',
+    label: 'Metallurgy and Processing',
     dbExpertise: 'Mine Engineering & EPCM',
     code: 'MET',
     desc: 'CIL/CIP plant design, comminution, gravity recovery, and tailings engineering',
   },
   {
-    label: 'Surveying & GIS',
+    label: 'Surveying and GIS',
     dbExpertise: 'Geological & Exploration',
     code: 'GIS',
     desc: 'Boundary pegging, drone photogrammetry, cadastral survey, and spatial GIS deliverables',
   },
   {
-    label: 'Equipment & Suppliers',
+    label: 'Equipment and Suppliers',
     dbExpertise: 'Mine Engineering & EPCM',
     code: 'EQP',
     desc: 'Heavy mining fleet hire, crushers, compressors, generators, and consumables supply',
@@ -543,7 +543,7 @@ export function GuidedOpportunityWizard({
         if (
           typeof d.requirementsText === 'string' &&
           d.requirementsText.trim() !==
-            'Valid Tanzania Mining Commission Local Content Certificate\nTIN & Tax Clearance Certificate\nProven technical and HSE track record'
+            'Valid Tanzania Mining Commission Local Content Certificate\nTIN and Tax Clearance Certificate\nProven technical and HSE track record'
         ) {
           setRequirementsText(d.requirementsText);
         }
@@ -751,7 +751,7 @@ export function GuidedOpportunityWizard({
 
     if (!allChecksComplete) {
       setError(
-        'Step 3 Validation: Please confirm all statutory & compliance declarations before publishing.',
+        'Step 3 Validation: Please confirm all statutory and compliance declarations before publishing.',
       );
       return;
     }
@@ -903,13 +903,13 @@ export function GuidedOpportunityWizard({
               <div className="mt-0.5 font-bold text-gold">{submittedRecord.reference_code}</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase text-paper/50">Category &amp; Commodity</div>
+              <div className="text-[10px] uppercase text-paper/50">Category and Commodity</div>
               <div className="mt-0.5 text-paper">
                 {selectedCategorySpec.label} · {primaryCommodity}
               </div>
             </div>
             <div>
-              <div className="text-[10px] uppercase text-paper/50">Location &amp; Status</div>
+              <div className="text-[10px] uppercase text-paper/50">Location and Status</div>
               <div className="mt-0.5 text-paper">
                 {submittedRecord.location} · <span className="text-gold">PENDING REVIEW</span>
               </div>
@@ -972,9 +972,9 @@ export function GuidedOpportunityWizard({
         {/* 3-Step Indicator */}
         <ol className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           {[
-            { num: 1 as const, label: 'Opportunity & Location' },
-            { num: 2 as const, label: 'Tenement & Commercial Terms' },
-            { num: 3 as const, label: 'Attachments & Review' },
+            { num: 1 as const, label: 'Opportunity and Location' },
+            { num: 2 as const, label: 'Tenement and Commercial Terms' },
+            { num: 3 as const, label: 'Attachments and Review' },
           ].map((s) => {
             const active = step === s.num;
             const completed = step > s.num;
@@ -1073,7 +1073,7 @@ export function GuidedOpportunityWizard({
               </div>
               {opportunityMode === 'procurement_tender' && (
                 <p className="mt-2.5 rounded-lg border border-gold/30 bg-gold/10 px-3.5 py-2 text-xs leading-relaxed text-paper/85">
-                  <strong className="text-gold">Anti-Circumvention Protection:</strong> Free &amp; signed-out visitors only see an anonymized Region-level preview. Only active{' '}
+                  <strong className="text-gold">Anti-Circumvention Protection:</strong> Free and signed-out visitors only see an anonymized Region-level preview. Only active{' '}
                   <strong>Operator Pro</strong> and <strong>Institutional / JV Desk</strong> contractors can unmask your entity, District placement, deliverables, and submit bids.
                 </p>
               )}
@@ -1113,7 +1113,7 @@ export function GuidedOpportunityWizard({
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. RC Drilling & Resource Upgrade Partner — Lake Victoria Belt"
+                  placeholder="e.g. RC Drilling and Resource Upgrade Partner — Lake Victoria Belt"
                   className="mt-1.5 min-h-[44px] w-full rounded-lg border border-paper/20 bg-ink-2 px-3.5 py-2.5 text-base text-paper placeholder-paper/40 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
                 />
               </div>
@@ -1284,7 +1284,7 @@ export function GuidedOpportunityWizard({
 
             <div className="field-group">
               <label htmlFor="opp-scope" className="block text-xs font-semibold uppercase tracking-wider text-paper/80">
-                Detailed Scope &amp; Technical Context *
+                Detailed Scope and Technical Context *
               </label>
               <textarea
                 id="opp-scope"
@@ -1306,18 +1306,18 @@ export function GuidedOpportunityWizard({
                   htmlFor="opp-deliverables"
                   className="block text-xs font-semibold uppercase tracking-wider text-paper/80"
                 >
-                  Structured Scope &amp; Deliverables (One per line)
+                  Structured Scope and Deliverables (One per line)
                 </label>
                 <textarea
                   id="opp-deliverables"
                   rows={3}
                   value={deliverablesText}
                   onChange={(e) => setDeliverablesText(e.target.value)}
-                  placeholder={'e.g.\n3,500m RC drilling at 100m average depth\nMobilization & pad preparation within 14 days\nCertified daily geological logs & QA/QC sample delivery'}
+                  placeholder={'e.g.\n3,500m RC drilling at 100m average depth\nMobilization and pad preparation within 14 days\nCertified daily geological logs and QA/QC sample delivery'}
                   className="mt-1.5 w-full rounded-lg border border-paper/20 bg-ink-2 px-3.5 py-2.5 text-base text-paper placeholder-paper/40 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
                 />
                 <p className="mt-1 font-mono text-[10.5px] text-paper/55">
-                  Unmasked strictly for active Operator Pro &amp; Institutional / JV Desk bidders.
+                  Unmasked strictly for active Operator Pro and Institutional / JV Desk bidders.
                 </p>
               </div>
             )}
@@ -1330,7 +1330,7 @@ export function GuidedOpportunityWizard({
                 }}
                 className="btn-primary text-xs"
               >
-                Continue to Step 2: Tenement &amp; Commercial Terms
+                Continue to Step 2: Tenement and Commercial Terms
                 <ArrowRight size={15} />
               </button>
             </div>
@@ -1487,7 +1487,7 @@ export function GuidedOpportunityWizard({
                 }}
                 className="btn-primary text-xs"
               >
-                Continue to Step 3: Attachments &amp; Review
+                Continue to Step 3: Attachments and Review
                 <ArrowRight size={15} />
               </button>
             </div>
@@ -1520,7 +1520,7 @@ export function GuidedOpportunityWizard({
                   <dd className="text-[11px] text-paper/65">{organization}</dd>
                 </div>
                 <div>
-                  <dt className="font-mono text-[10px] uppercase text-paper/50">Category &amp; Commodity</dt>
+                  <dt className="font-mono text-[10px] uppercase text-paper/50">Category and Commodity</dt>
                   <dd className="mt-0.5 font-semibold text-gold">
                     {categoryLabel === 'Others' && customCategory.trim()
                       ? `Others · ${customCategory.trim()}`
@@ -1584,7 +1584,7 @@ export function GuidedOpportunityWizard({
             <div className="space-y-2.5 rounded-xl border border-paper/15 bg-ink-2/70 p-4 text-xs text-paper/85">
               <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-gold">
                 <ShieldCheck size={13} />
-                Compliance &amp; Anti-Fraud Declarations
+                Compliance and Anti-Fraud Declarations
               </div>
               {[
                 {
@@ -1620,7 +1620,7 @@ export function GuidedOpportunityWizard({
                   checked: checkListingAgreement,
                   onChange: setCheckListingAgreement,
                   label:
-                    'I accept the MineConnect Listing Guidelines & Terms of Use.',
+                    'I accept the MineConnect Listing Guidelines and Terms of Use.',
                 },
               ].map((item) => (
                 <label
@@ -2104,7 +2104,7 @@ export function GuidedServiceWizard({
               <div className="mt-0.5 font-bold text-gold">{submittedRecord.reference_code}</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase text-paper/50">Discipline &amp; Pricing</div>
+              <div className="text-[10px] uppercase text-paper/50">Discipline and Pricing</div>
               <div className="mt-0.5 text-paper">
                 {selectedDisciplineSpec.label} · {submittedRecord.rate_or_pricing_model}
               </div>
@@ -2170,9 +2170,9 @@ export function GuidedServiceWizard({
 
         <ol className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           {[
-            { num: 1 as const, label: 'Discipline & Coverage' },
-            { num: 2 as const, label: 'Rates & Accreditation' },
-            { num: 3 as const, label: 'Credentials, Attachments & Review' },
+            { num: 1 as const, label: 'Discipline and Coverage' },
+            { num: 2 as const, label: 'Rates and Accreditation' },
+            { num: 3 as const, label: 'Credentials, Attachments and Review' },
           ].map((s) => {
             const active = step === s.num;
             const completed = step > s.num;
@@ -2234,7 +2234,7 @@ export function GuidedServiceWizard({
                   required
                   value={serviceName}
                   onChange={(e) => setServiceName(e.target.value)}
-                  placeholder="e.g. Multi-Purpose RC & Diamond Core Drilling Rig Services"
+                  placeholder="e.g. Multi-Purpose RC and Diamond Core Drilling Rig Services"
                   className="mt-1.5 min-h-[44px] w-full rounded-lg border border-paper/20 bg-ink-2 px-3.5 py-2.5 text-base text-paper placeholder-paper/40 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
                 />
               </div>
@@ -2378,7 +2378,7 @@ export function GuidedServiceWizard({
 
             <div className="field-group">
               <label htmlFor="srv-description" className="block text-xs font-semibold uppercase tracking-wider text-paper/80">
-                Service Description &amp; Deliverables *
+                Service Description and Deliverables *
               </label>
               <textarea
                 id="srv-description"
@@ -2402,7 +2402,7 @@ export function GuidedServiceWizard({
                 }}
                 className="btn-primary text-xs"
               >
-                Continue to Step 2: Rates &amp; Accreditation
+                Continue to Step 2: Rates and Accreditation
                 <ArrowRight size={15} />
               </button>
             </div>
@@ -2484,7 +2484,7 @@ export function GuidedServiceWizard({
 
             <div className="field-group">
               <span className="block text-xs font-semibold uppercase tracking-wider text-paper/80">
-                Accreditations &amp; Regulatory Registrations
+                Accreditations and Regulatory Registrations
               </span>
               <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {SERVICE_ACCREDITATIONS.map((acc) => {
@@ -2555,7 +2555,7 @@ export function GuidedServiceWizard({
                 }}
                 className="btn-primary text-xs"
               >
-                Continue to Step 3: Credentials, Attachments &amp; Review
+                Continue to Step 3: Credentials, Attachments and Review
                 <ArrowRight size={15} />
               </button>
             </div>
@@ -2583,7 +2583,7 @@ export function GuidedServiceWizard({
               </div>
               <dl className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
                 <div>
-                  <dt className="font-mono text-[10px] uppercase text-paper/50">Service &amp; Provider</dt>
+                  <dt className="font-mono text-[10px] uppercase text-paper/50">Service and Provider</dt>
                   <dd className="mt-0.5 font-semibold text-paper">{serviceName}</dd>
                   <dd className="text-[11px] text-paper/65">{providerOrganization}</dd>
                 </div>
@@ -2603,7 +2603,7 @@ export function GuidedServiceWizard({
                   <dd className="mt-0.5 text-paper">{combinedCoverage}</dd>
                 </div>
                 <div>
-                  <dt className="font-mono text-[10px] uppercase text-paper/50">Pricing &amp; Rate</dt>
+                  <dt className="font-mono text-[10px] uppercase text-paper/50">Pricing and Rate</dt>
                   <dd className="mt-0.5 font-mono text-paper tabular-nums">
                     {pricingModel}
                     {pricingModel !== 'RFQ Only'
@@ -2628,7 +2628,7 @@ export function GuidedServiceWizard({
             <div className="space-y-2.5 rounded-xl border border-paper/15 bg-ink-2/70 p-4 text-xs text-paper/85">
               <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-gold">
                 <ShieldCheck size={13} />
-                Provider Verification &amp; Compliance Declarations
+                Provider Verification and Compliance Declarations
               </div>
               {[
                 {
@@ -2664,7 +2664,7 @@ export function GuidedServiceWizard({
                   checked: checkServiceListingAgreement,
                   onChange: setCheckServiceListingAgreement,
                   label:
-                    'I accept the MineConnect Service Provider Listing Guidelines & Terms of Use.',
+                    'I accept the MineConnect Service Provider Listing Guidelines and Terms of Use.',
                 },
               ].map((item) => (
                 <label

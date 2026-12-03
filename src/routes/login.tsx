@@ -290,7 +290,7 @@ function LoginRouteComponent() {
               </h1>
               <p className="mt-1.5 text-sm text-stone">
                 {ui(
-                  'Access your MineConnect investor & operator workspace.',
+                  'Access your MineConnect investor and operator workspace.',
                   'Fungua eneo lako la kazi la mwekezaji na mwendeshaji wa MineConnect.',
                   'Acceda a su espacio de trabajo de inversor y operador en MineConnect.',
                 )}

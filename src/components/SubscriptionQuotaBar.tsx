@@ -135,7 +135,7 @@ export default function SubscriptionQuotaBar({
                       'Modo solo vista: 0 listados, 0 cotizaciones ni solicitudes hasta renovar tu plan.',
                     )
                   : ui(
-                      'View-only market, GIS & public listing access (0 listings · 0 quote/info requests · no dossier or contact unlock).',
+                      'View-only market, GIS and public listing access (0 listings · 0 quote/info requests · no dossier or contact unlock).',
                       'Mtazamaji pekee wa soko, GIS na matangazo ya wazi (miradi 0 · maombi 0 ya bei/taarifa · hakuna faili la leseni).',
                       'Acceso solo de vista al mercado y GIS (0 listados · 0 cotizaciones · sin acceso a expedientes).',
                     )}

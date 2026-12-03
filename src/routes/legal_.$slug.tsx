@@ -69,7 +69,7 @@ function LegalDocumentPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/35 bg-ochre/20 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-gold">
               <Scale size={12} />
-              Mine Connect Legal &amp; Compliance Center
+              Mine Connect Legal and Compliance Center
             </span>
             <span className="rounded-full border border-paper/15 bg-paper/5 px-3 py-1 font-mono text-[11px] text-paper/80">
               {doc.category}
@@ -103,7 +103,7 @@ function LegalDocumentPage() {
           <aside className="lg:sticky lg:top-24">
             <div className="rounded-xl border border-ink/12 bg-white p-4 shadow-xs">
               <p className="mb-3 px-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-stone">
-                Legal &amp; Governance Policies
+                Legal and Governance Policies
               </p>
               <nav className="space-y-1" aria-label="Legal policies">
                 {LEGAL_DOCUMENTS.map((item) => {
@@ -270,13 +270,13 @@ function ComplianceComplaintSection() {
       <div className="rounded-xl border border-ink/12 bg-paper-2/70 p-6">
         <p className="eyebrow text-ochre">Escalation SLA</p>
         <h2 className="mt-1 font-display text-2xl font-medium text-ink">
-          4-Step Compliance &amp; Dispute Timeline
+          4-Step Compliance and Dispute Timeline
         </h2>
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
             ['01', 'Intake Logged', 'Immediate reference assigned in compliance desk.'],
             ['02', 'Acknowledgment', 'Formal written acknowledgment within 48 hours.'],
-            ['03', 'Investigation', 'Licence & claim audit completed within 7 business days.'],
+            ['03', 'Investigation', 'Licence and claim audit completed within 7 business days.'],
             ['04', 'Remediation', 'Listing removal, badge action, or dispute closure notice.'],
           ].map(([num, title, desc]) => (
             <div
@@ -399,7 +399,7 @@ function ComplianceComplaintSection() {
 
             <div>
               <label htmlFor="complaint-desc" className="label">
-                Detailed Description &amp; Supporting Facts *
+                Detailed Description and Supporting Facts *
               </label>
               <textarea
                 id="complaint-desc"

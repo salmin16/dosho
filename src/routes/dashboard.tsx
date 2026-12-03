@@ -837,7 +837,7 @@ export function DashboardRouteComponent() {
     },
     {
       id: 'rfqs_alerts',
-      label: ui('RFQs & Alerts', 'Maombi na Arifa', 'RFQs y Alertas'),
+      label: ui('RFQs and Alerts', 'Maombi na Arifa', 'RFQs y Alertas'),
       icon: Inbox,
       badge:
         rfqAlertBadgeCount > 0
@@ -852,7 +852,7 @@ export function DashboardRouteComponent() {
     },
     {
       id: 'account',
-      label: ui('Account & Plan', 'Akaunti na Mpango', 'Cuenta y Plan'),
+      label: ui('Account and Plan', 'Akaunti na Mpango', 'Cuenta y Plan'),
       icon: UserCircle2,
     },
   ]
@@ -1237,7 +1237,7 @@ export function DashboardRouteComponent() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] pb-4">
                 <div>
                   <h2 className="font-display text-2xl font-medium text-[#1C1917]">
-                    {ui('Incoming RFQs & Inquiries', 'Maombi na Maswali Yanayoingia', 'RFQs y Consultas Entrantes')}
+                    {ui('Incoming RFQs and Inquiries', 'Maombi na Maswali Yanayoingia', 'RFQs y Consultas Entrantes')}
                   </h2>
                   <p className="mt-1 text-xs text-[#57534E] sm:text-sm">
                     {ui(
@@ -2068,7 +2068,7 @@ export function DashboardRouteComponent() {
                               'Se requiere aclaración de verificación',
                             )
                           : ui(
-                              'Account standing & subscription',
+                              'Account standing and subscription',
                               'Hali ya akaunti na usajili',
                               'Estado de cuenta y suscripción',
                             )}
@@ -2330,7 +2330,7 @@ export function DashboardRouteComponent() {
                   htmlFor="edit-listing-description"
                   className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]"
                 >
-                  {ui('Scope & Technical Summary *', 'Maelezo na Muhtasari wa Kiufundi *', 'Alcance y Resumen Técnico *')}
+                  {ui('Scope and Technical Summary *', 'Maelezo na Muhtasari wa Kiufundi *', 'Alcance y Resumen Técnico *')}
                 </label>
                 <textarea
                   id="edit-listing-description"

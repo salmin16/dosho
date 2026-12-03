@@ -625,7 +625,7 @@ function Services() {
                           className="btn-ghost !py-2 !px-3 text-xs"
                         >
                           {hasDossierUnlocked ? <Unlock size={13} className="text-moss" /> : <FileCheck2 size={13} className="text-ochre" />}
-                          Dossier &amp; Contact
+                          Dossier and Contact
                         </button>
                         <button
                           type="button"
@@ -744,7 +744,7 @@ function Services() {
                         className="btn-ghost !py-2 !px-3 text-xs"
                       >
                         {hasDossierUnlocked ? <Unlock size={13} className="text-moss" /> : <FileCheck2 size={13} className="text-ochre" />}
-                        Dossier &amp; Contact
+                        Dossier and Contact
                       </button>
                       <button
                         onClick={() => handleRequestQuoteClick(s)}
@@ -922,7 +922,7 @@ function QuoteModal({
                 return
               }
               if (!acceptedInvestorTerms) {
-                setErr('Please acknowledge the Investor Terms and Facilitation & Success-Fee Terms before submitting.')
+                setErr('Please acknowledge the Investor Terms and Facilitation and Success-Fee Terms before submitting.')
                 return
               }
               if (turnstileEnabled && !captchaToken) {
@@ -1074,7 +1074,7 @@ function QuoteModal({
                     rel="noopener noreferrer"
                     className="font-semibold text-ochre underline hover:text-ochre-dark"
                   >
-                    Facilitation &amp; Success-Fee Terms
+                    Facilitation and Success-Fee Terms
                   </a>{' '}
                   (including non-circumvention).
                 </span>

@@ -118,7 +118,7 @@ export const INITIAL_MINERAL_PRICES: MineralPriceRecord[] = [
   },
   {
     id: 'min-rby-009',
-    mineral_name: 'Ruby & Red Spinel (Yakuti)',
+    mineral_name: 'Ruby and Red Spinel (Yakuti)',
     symbol: 'RBY',
     category: 'Gemstones',
     unit: 'USD/carat',
@@ -244,7 +244,7 @@ export const INITIAL_MINERAL_PRICES: MineralPriceRecord[] = [
     unit: 'USD/tonne',
     local_statutory_unit: 'kg',
     purity_note: 'LME 99.85% Refined Tin (Kyerwa Benchmark)',
-    producing_regions: 'Kyerwa & Karagwe (Kagera)',
+    producing_regions: 'Kyerwa and Karagwe (Kagera)',
     world_market_price_usd: 31450.0,
     local_market_price_usd: 29248.5,
     buying_centre_price_usd: 27990.5,
@@ -644,7 +644,7 @@ export function getTradingDeskSessions(now = new Date()): Array<{
       sessionNote: darOpen ? 'Regional Floors Open' : 'Indicative Spot Active',
     },
     {
-      desk: 'LBMA & LME Metals Desk',
+      desk: 'LBMA and LME Metals Desk',
       city: 'London',
       open: londonOpen || true,
       sessionNote: londonOpen ? 'London Fixing Active' : 'Electronic Spot Feed',

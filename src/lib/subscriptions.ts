@@ -90,13 +90,13 @@ export const PLAN_FEATURE_BULLETS: Record<SubscriptionPlanId, string[]> = {
   pro: [
     'Publish up to 3 active projects, opportunities, or services',
     'Send up to 25 quote and due-diligence requests each month',
-    'Unlock direct counterparty contacts & unlimited instant alerts',
+    'Unlock direct counterparty contacts and unlimited instant alerts',
     'Export live market valuation snapshots to CSV',
   ],
   enterprise: [
     'Publish unlimited projects, opportunities, and technical services',
     'Unlimited quote, information, and due-diligence requests',
-    'Full NDA data room, direct contacts & unlimited instant alerts',
+    'Full NDA data room, direct contacts and unlimited instant alerts',
     'Multi-currency market valuation CSV exports for deal teams',
   ],
 };
@@ -128,8 +128,8 @@ export function buildDynamicPlanBullets(plan: SubscriptionPlanRecord): string[] 
       : `Send up to ${plan.max_monthly_rfqs} structured RFQs and inquiries each month`;
 
   const dossierBullet = plan.can_access_data_room
-    ? 'Full NDA data room, direct counterparty contacts & active alerts'
-    : 'Direct counterparty contacts, dossier unlocks & active instant alerts';
+    ? 'Full NDA data room, direct counterparty contacts and active alerts'
+    : 'Direct counterparty contacts, dossier unlocks and active instant alerts';
 
   const exportBullet = plan.can_export_markets
     ? 'Export multi-currency mineral valuation benchmarks to CSV'

@@ -1288,7 +1288,7 @@ export const LIST_PACKAGES_I18N: Record<
       points: ['Licence record check (L2)', 'Optional technical review (L3)', 'Verification scope published', 'Priority in search'],
       recommended: true,
     },
-    { id: 'featured', name: 'Verified + Featured', price: 'from TSh 350,000', note: 'Plus campaign/month', points: ['Everything in Verified', 'Home-page & map placement', 'Investor alert inclusion'] },
+    { id: 'featured', name: 'Verified + Featured', price: 'from TSh 350,000', note: 'Plus campaign/month', points: ['Everything in Verified', 'Home-page and map placement', 'Investor alert inclusion'] },
   ],
   sw: [
     { id: 'basic', name: 'Tangazo la msingi', price: 'TSh 50,000 – 100,000', note: 'Mara moja', points: ['Uchapishaji uliohakikiwa', 'Beji ya Kiwango 0–1', 'Maombi ya wawekezaji'] },
@@ -1341,7 +1341,7 @@ export const FAQ_GROUPS_I18N: Record<LanguageCode, { id: string; title: string; 
     },
     {
       id: 'verification',
-      title: 'Verification & trust',
+      title: 'Verification and trust',
       items: [
         {
           id: 'badge-guarantee',
@@ -1372,7 +1372,7 @@ export const FAQ_GROUPS_I18N: Record<LanguageCode, { id: string; title: string; 
         {
           id: 'deal-room',
           q: 'What is a deal room?',
-          a: 'A private workspace for a specific opportunity: controlled document folders with versioning and watermarking, NDA status, Q&A, a due-diligence checklist, meeting notes and a full audit log of who accessed what.',
+          a: 'A private workspace for a specific opportunity: controlled document folders with versioning and watermarking, NDA status, Q and A, a due-diligence checklist, meeting notes and a full audit log of who accessed what.',
         },
         {
           id: 'success-fees',
@@ -1383,7 +1383,7 @@ export const FAQ_GROUPS_I18N: Record<LanguageCode, { id: string; title: string; 
     },
     {
       id: 'owners',
-      title: 'Miners & project owners',
+      title: 'Miners and project owners',
       items: [
         {
           id: 'cost-to-list',
@@ -1578,8 +1578,15 @@ export const FAQ_GROUPS_I18N: Record<LanguageCode, { id: string; title: string; 
 }
 
 export function translateValue(val: string, lang: LanguageCode): string {
-  if (lang === 'en') return val
-  return VALUE_TRANSLATIONS[lang]?.[val] ?? val
+  const cleanEn = val.replace(/\s*&\s*/g, ' and ')
+  if (lang === 'en') return cleanEn
+  const dict = VALUE_TRANSLATIONS[lang]
+  if (!dict) return cleanEn
+  const legacyKey = val.replace(/\band\b/g, '&')
+  const matched = dict[val] ?? dict[cleanEn] ?? dict[legacyKey]
+  return matched
+    ? matched.replace(/\s*&\s*/g, lang === 'sw' ? ' na ' : ' and ')
+    : cleanEn
 }
 
 export function localizeProject(p: Project, lang: LanguageCode): Project {

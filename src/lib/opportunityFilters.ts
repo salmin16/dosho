@@ -219,7 +219,7 @@ export function resolveProjectCategory(project: Project): OpportunityFilterCateg
       return 'Exploration Grant'
     case 'Equipment / project financing':
       return 'Offtake / Supply'
-    case 'Technical personnel (Engineers & Technicians)':
+    case 'Technical personnel (Engineers and Technicians)':
       return 'Internship'
     case 'Others':
       return 'Others'
@@ -266,7 +266,7 @@ function matchesTenementForProject(
     return (
       project.type === 'Tenders opportunity in mine sites' ||
       project.type === 'Service provision opportunities' ||
-      project.type === 'Technical personnel (Engineers & Technicians)'
+      project.type === 'Technical personnel (Engineers and Technicians)'
     )
   }
   if (tenement === 'Processing / Dealer') {

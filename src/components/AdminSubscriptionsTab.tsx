@@ -232,7 +232,7 @@ const AdminSubscriptionsTab = memo(function AdminSubscriptionsTab({
             </div>
             <p className="mt-0.5 text-xs text-[#57534E]">
               Live subscription classification across{' '}
-              <strong className="text-moss">Active</strong> (paid &amp; unexpired),{' '}
+              <strong className="text-moss">Active</strong> (paid and unexpired),{' '}
               <strong className="text-danger">Dormant</strong> (expired paid plan), and{' '}
               <strong className="text-[#1C1917]">Explorer</strong> (free view-only), with direct plan overrides.
             </p>
@@ -491,11 +491,11 @@ const AdminSubscriptionsTab = memo(function AdminSubscriptionsTab({
           <div className="flex items-center gap-2">
             <SlidersHorizontal size={17} className="text-[#B85D19]" />
             <h2 className="font-display text-xl font-medium text-[#1C1917]">
-              Subscription Plans &amp; Limits
+              Subscription Plans and Limits
             </h2>
           </div>
           <p className="mt-1 text-xs text-[#57534E]">
-            Persisted in Supabase — edits immediately govern Export Dossier &amp; CSV exports (Exports: Yes), Reverse Tender unmasking/RFQs, and JV Data Room access (Data Room: Yes).
+            Persisted in Supabase — edits immediately govern Export Dossier and CSV exports (Exports: Yes), Reverse Tender unmasking/RFQs, and JV Data Room access (Data Room: Yes).
           </p>
         </div>
 
@@ -560,7 +560,7 @@ const AdminSubscriptionsTab = memo(function AdminSubscriptionsTab({
                   onChange={(e) => setEditExportMarkets(e.target.checked)}
                   className="accent-[#B85D19]"
                 />
-                Exports (Dossier &amp; CSV)
+                Exports (Dossier and CSV)
               </label>
             </div>
             <div className="flex items-end gap-2">
@@ -627,7 +627,7 @@ const AdminSubscriptionsTab = memo(function AdminSubscriptionsTab({
                 onClick={() => startEditPlan(p)}
                 className="mt-3 rounded-md border border-ink/20 bg-white px-3 py-1.5 font-mono text-[11px] font-semibold text-ochre hover:border-ochre"
               >
-                Edit Pricing &amp; Limits
+                Edit Pricing and Limits
               </button>
             </div>
           ))}
@@ -655,7 +655,7 @@ const AdminSubscriptionsTab = memo(function AdminSubscriptionsTab({
                   <th className="py-2 pr-4">User</th>
                   <th className="py-2 pr-4">Plan</th>
                   <th className="py-2 pr-4">Amount</th>
-                  <th className="py-2 pr-4">Method &amp; Ref</th>
+                  <th className="py-2 pr-4">Method and Ref</th>
                   <th className="py-2 pr-4">Status</th>
                   <th className="py-2">Date</th>
                 </tr>

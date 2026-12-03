@@ -95,8 +95,8 @@ function ProjectDetail() {
         requiredPlan: 'pro',
         title:
           accountState === 'dormant'
-            ? 'Renew Operator Pro to Request Information & Quotes'
-            : 'Upgrade to Operator Pro to Request Information & Quotes',
+            ? 'Renew Operator Pro to Request Information and Quotes'
+            : 'Upgrade to Operator Pro to Request Information and Quotes',
         reason:
           accountState === 'dormant'
             ? 'Your account is currently Dormant (view-only mode with 0 quote or information requests). Renew Operator Pro in 2 steps to unlock 25 monthly requests, full tenement dossiers, and direct counterparty contacts.'
@@ -319,7 +319,7 @@ function ProjectDetail() {
                             requiredPlan: isPaidActive ? 'enterprise' : 'pro',
                             title: isPaidActive
                               ? 'Institutional / JV Desk Required for NDA Data Room'
-                              : 'Upgrade to Operator Pro to Unlock Dossiers & Requests',
+                              : 'Upgrade to Operator Pro to Unlock Dossiers and Requests',
                             reason: isPaidActive
                               ? `Accessing "${d.name}" and restricted NDA Data Room documents requires an active Institutional / JV Desk subscription.`
                               : `Explorer (Free) and Dormant accounts are view-only. Upgrade to Operator Pro to unlock tenement dossiers, direct contacts, and requests (or Institutional / JV Desk for full NDA Data Room documents like "${d.name}").`,
@@ -497,7 +497,7 @@ function ProjectDetail() {
                   search={{ plan: 'pro', checkout: '1' } as unknown as undefined}
                   className="mt-2.5 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-ochre hover:underline"
                 >
-                  <Lock size={11} /> Unlock Direct Phone &amp; Email →
+                  <Lock size={11} /> Unlock Direct Phone and Email →
                 </Link>
               </div>
             )}
@@ -708,7 +708,7 @@ function ActionModal({ kind, project, onClose }: { kind: Exclude<Modal, null>; p
                     rel="noopener noreferrer"
                     className="font-semibold text-ochre underline hover:text-ochre-dark"
                   >
-                    Facilitation &amp; Success-Fee Terms
+                    Facilitation and Success-Fee Terms
                   </a>{' '}
                   (including non-circumvention).
                 </Check2>

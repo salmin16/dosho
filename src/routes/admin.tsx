@@ -1033,7 +1033,7 @@ export function MasterAdminDashboard({
   const tabs = [
     {
       id: 'overview' as const,
-      label: ui('Overview & Telemetry', 'Muhtasari na Takwimu', 'Resumen y Telemetría'),
+      label: ui('Overview and Telemetry', 'Muhtasari na Takwimu', 'Resumen y Telemetría'),
       icon: LayoutDashboard,
       badge: 0,
     },
@@ -1045,31 +1045,31 @@ export function MasterAdminDashboard({
     },
     {
       id: 'listings_reports' as const,
-      label: ui('Listings & Reports', 'Matangazo na Ripoti', 'Anuncios y Reportes'),
+      label: ui('Listings and Reports', 'Matangazo na Ripoti', 'Anuncios y Reportes'),
       icon: ShieldAlert,
       badge: openComplaintsCount,
     },
     {
       id: 'users' as const,
-      label: ui('Users & Directory', 'Watumiaji na Orodha', 'Usuarios y Directorio'),
+      label: ui('Users and Directory', 'Watumiaji na Orodha', 'Usuarios y Directorio'),
       icon: Users,
       badge: 0,
     },
     {
       id: 'billing' as const,
-      label: ui('Subscriptions & Billing', 'Usajili na Malipo', 'Suscripciones y Pagos'),
+      label: ui('Subscriptions and Billing', 'Usajili na Malipo', 'Suscripciones y Pagos'),
       icon: CreditCard,
       badge: billingPayments.filter((p) => p.status === 'pending_verification').length,
     },
     {
       id: 'quotes_audit' as const,
-      label: ui('Quotes & Audit Trail', 'Nukuu na Kumbukumbu', 'Cotizaciones y Auditoría'),
+      label: ui('Quotes and Audit Trail', 'Nukuu na Kumbukumbu', 'Cotizaciones y Auditoría'),
       icon: Activity,
       badge: kpis.pendingQuotes,
     },
     {
       id: 'knowledge' as const,
-      label: ui('Knowledge & News Desk', 'Dawati la Maarifa na Habari', 'Conocimiento y Noticias'),
+      label: ui('Knowledge and News Desk', 'Dawati la Maarifa na Habari', 'Conocimiento y Noticias'),
       icon: BookOpen,
       badge: 0,
     },
@@ -1104,7 +1104,7 @@ export function MasterAdminDashboard({
               </div>
               <h1 className="mt-3 font-display text-3xl font-semibold">
                 {ui(
-                  'MineConnect Platform Governance & Oversight',
+                  'MineConnect Platform Governance and Oversight',
                   'Kituo cha Udhibiti na Uhakiki cha MineConnect',
                   'Centro de Gobernanza y Supervisión MineConnect'
                 )}
@@ -1213,7 +1213,7 @@ export function MasterAdminDashboard({
                 { label: ui('Pending Verifications', 'Zinasubiri Uhakiki', 'Verif. Pendientes'), value: kpis.pendingVerifications, tab: 'users' as const, accent: 'text-ochre' },
                 { label: ui('Pending Services', 'Huduma Zinasubiri', 'Servicios Pend.'), value: kpis.pendingServices, tab: 'services' as const, accent: 'text-ochre' },
                 {
-                  label: ui('Pending Opps & Projects', 'Fursa Zinasubiri', 'Oport. Pendientes'),
+                  label: ui('Pending Opps and Projects', 'Fursa Zinasubiri', 'Oport. Pendientes'),
                   value: kpis.pendingOpportunities + kpis.pendingProjects,
                   tab: 'opportunities' as const,
                   accent: 'text-ochre',
@@ -1344,7 +1344,7 @@ export function MasterAdminDashboard({
                     Account Verification Queue ({queueApplicants.length})
                   </h2>
                   <p className="mt-1 text-xs text-[#57534E]">
-                    Prioritizes paid subscribers (Operator Pro &amp; Institutional / JV Desk) awaiting one-time credibility verification to unlock immediate publishing.
+                    Prioritizes paid subscribers (Operator Pro and Institutional / JV Desk) awaiting one-time credibility verification to unlock immediate publishing.
                   </p>
                 </div>
 
@@ -1577,7 +1577,7 @@ export function MasterAdminDashboard({
                                   className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E5B4B4] bg-[#FEE2E2] px-3.5 py-2 text-xs font-semibold text-[#7F1D1D] transition hover:bg-[#FECACA] disabled:opacity-50"
                                 >
                                   <ShieldOff size={14} />
-                                  Revoke &amp; Auto-Pause
+                                  Revoke and Auto-Pause
                                 </button>
                               )}
                               <button
@@ -1754,10 +1754,10 @@ export function MasterAdminDashboard({
                 <div className="flex flex-col justify-between gap-4 border-b border-[#E6DFD3] pb-4 lg:flex-row lg:items-end">
                   <div>
                     <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#B85D19]">
-                      Post-Publication Governance &amp; Safety
+                      Post-Publication Governance and Safety
                     </span>
                     <h2 className="mt-1 font-display text-2xl font-medium text-[#1C1917] tabular-nums">
-                      Listings, Reverse Tenders &amp; JV Data Room Oversight ({filteredOversight.length})
+                      Listings, Reverse Tenders and JV Data Room Oversight ({filteredOversight.length})
                     </h2>
                     <p className="mt-1 text-xs text-[#57534E]">
                       Monitor Asset / JV / Offtake listings and Procurement / Subcontract Tenders, set Live / Paused / Closed states, inspect Institutional JV Data Room files, or revoke verification to auto-pause immediately.
@@ -1786,7 +1786,7 @@ export function MasterAdminDashboard({
                       }
                       className="h-9 rounded-lg border border-[#DDD4C4] bg-white px-2.5 text-xs text-[#1C1917]"
                     >
-                      <option value="ALL">Opportunities &amp; Services</option>
+                      <option value="ALL">Opportunities and Services</option>
                       <option value="OPPORTUNITY">Opportunities Only</option>
                       <option value="SERVICE">Services Only</option>
                     </select>
@@ -2229,7 +2229,7 @@ export function MasterAdminDashboard({
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
               <div>
                 <h2 className="font-display text-2xl font-medium text-[#1C1917] tabular-nums">
-                  Users &amp; Account Standing ({filteredUsers.length} / {users.length})
+                  Users and Account Standing ({filteredUsers.length} / {users.length})
                 </h2>
                 <p className="mt-0.5 text-xs text-[#57534E]">
                   Manage one-time Verified Counterparty standing and subscription tiers. Setting a user to Unverified Account or Explorer immediately auto-pauses their active listings and suppresses alerts.
@@ -2374,7 +2374,7 @@ export function MasterAdminDashboard({
                               <div className="mt-2.5 border-t border-[#E6DFD3] pt-2.5">
                                 {loadingPreviewId === latestSub.id ? (
                                   <p className="font-mono text-[11px] text-[#57534E]">
-                                    Loading submission details &amp; signed document previews...
+                                    Loading submission details and signed document previews...
                                   </p>
                                 ) : loadedPreview ? (
                                   <div className="space-y-3">
@@ -2619,7 +2619,7 @@ export function MasterAdminDashboard({
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
               <div>
                 <h2 className="font-display text-2xl font-semibold">
-                  Services Moderation &amp; Public Visibility ({filteredServices.length})
+                  Services Moderation and Public Visibility ({filteredServices.length})
                 </h2>
                 <p className="text-xs text-stone">
                   Only <strong>Approved</strong> services appear publicly on `/services`. Toggle Featured or Hide anytime.
@@ -2719,7 +2719,7 @@ export function MasterAdminDashboard({
                             <div className="mt-2.5 rounded-lg border border-ink/10 bg-white/80 p-2.5 text-xs">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="font-mono text-[11px] font-semibold text-ink">
-                                  Submitted Credentials &amp; Attachments ({srvAttachments.length})
+                                  Submitted Credentials and Attachments ({srvAttachments.length})
                                 </span>
                                 <button
                                   type="button"
@@ -2801,7 +2801,7 @@ export function MasterAdminDashboard({
                             }
                             className="inline-flex items-center gap-1 rounded-md bg-moss px-3 py-1.5 text-xs font-semibold text-paper hover:opacity-90"
                           >
-                            <CheckCircle2 size={13} /> Approve &amp; Publish
+                            <CheckCircle2 size={13} /> Approve and Publish
                           </button>
                           <button
                             type="button"
@@ -2874,7 +2874,7 @@ export function MasterAdminDashboard({
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
               <div>
                 <h2 className="font-display text-2xl font-semibold">
-                  Opportunities &amp; Project Listings ({combinedOppAndProjects.length})
+                  Opportunities and Project Listings ({combinedOppAndProjects.length})
                 </h2>
                 <p className="text-xs text-stone">
                   Approve to publish immediately on `/opportunities`, reject with reason, or hide from public view.
@@ -2893,7 +2893,7 @@ export function MasterAdminDashboard({
                   onChange={(e) => setOppKindFilter(e.target.value as typeof oppKindFilter)}
                   className="field !w-auto !py-1.5 !text-xs"
                 >
-                  <option value="ALL">Opportunities &amp; Projects</option>
+                  <option value="ALL">Opportunities and Projects</option>
                   <option value="OPPORTUNITY">Opportunities Only</option>
                   <option value="PROJECT">Projects Only</option>
                 </select>
@@ -3264,7 +3264,7 @@ export function MasterAdminDashboard({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="font-display text-2xl font-semibold">
-                    Immutable System Activity &amp; Audit Trail ({filteredAuditLogs.length})
+                    Immutable System Activity and Audit Trail ({filteredAuditLogs.length})
                   </h2>
                   <p className="text-xs text-stone">
                     Append-only PostgreSQL security ledger (`public.admin_audit_logs`). UPDATE and DELETE are blocked for all roles.
@@ -3337,7 +3337,7 @@ export function MasterAdminDashboard({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl font-semibold text-ink">
-                  Complaints &amp; Compliance Desk ({filteredComplaints.length})
+                  Complaints and Compliance Desk ({filteredComplaints.length})
                 </h2>
                 <p className="text-xs text-stone">
                   Review and resolve reported licence discrepancies, prohibited claims, fee circumvention, and privacy complaints.
@@ -3551,7 +3551,7 @@ const AdminMineralsTab = memo(function AdminMineralsTab({
           <h2 className="font-display text-2xl font-semibold">
             Indicative Mineral Price Benchmarks (`public.mineral_prices`)
           </h2>
-          <p className="text-xs text-stone">Manage LBMA/LME &amp; Tume ya Madini statutory pricing tiers.</p>
+          <p className="text-xs text-stone">Manage LBMA/LME and Tume ya Madini statutory pricing tiers.</p>
         </div>
         <button
           type="button"

@@ -23,6 +23,10 @@ export const JV_DATA_ROOM_CATEGORIES: readonly JvDataRoomCategory[] = [
   'Technical Report',
 ] as const
 
+export function formatJvDataRoomCategory(category: string): string {
+  return category.replace(/\s*&\s*/g, ' and ')
+}
+
 const ALLOWED_MIME_TYPES = new Set([
   'application/pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -307,7 +311,7 @@ export async function submitJvDataRoomRequest(input: {
   if (!input.ndaAcknowledged) {
     return {
       request: null,
-      error: 'Please acknowledge the confidentiality & NDA undertaking before submitting.',
+      error: 'Please acknowledge the confidentiality and NDA undertaking before submitting.',
     }
   }
 

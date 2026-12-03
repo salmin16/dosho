@@ -396,7 +396,7 @@ export default function AzamPayCheckoutModal({
                 search={{ next: '/dashboard', reason: 'membership_required' } as unknown as undefined}
                 className="btn-primary mt-5 w-full justify-center"
               >
-                {ui('Sign In & Continue', 'Ingia Kuendelea', 'Iniciar Sesión')}
+                {ui('Sign In and Continue', 'Ingia Kuendelea', 'Iniciar Sesión')}
               </Link>
             </div>
           ) : receipt ? (

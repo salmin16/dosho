@@ -349,9 +349,9 @@ export default function MineralPricesBoard({
       case 'Precious Metals':
         return ui('Precious Metals', 'Madini ya Thamani', 'Metales Preciosos')
       case 'Base & Industrial Metals':
-        return ui('Base & Industrial', 'Madini ya Viwandani', 'Metales Industriales')
+        return ui('Base and Industrial', 'Madini ya Viwandani', 'Metales Industriales')
       case 'Critical & Battery Minerals':
-        return ui('Critical & Battery', 'Kimkakati na Betri', 'Críticos y Baterías')
+        return ui('Critical and Battery', 'Kimkakati na Betri', 'Críticos y Baterías')
       case 'Gemstones':
         return ui('Gemstones', 'Vito vya Thamani', 'Piedras Preciosas')
     }
@@ -530,7 +530,7 @@ export default function MineralPricesBoard({
                   </>
                 ) : (
                   <>
-                    Statutory &amp; Global{' '}
+                    Statutory and Global{' '}
                     <em className="italic text-gold">Mineral Benchmarks</em>
                   </>
                 )}
@@ -727,7 +727,7 @@ export default function MineralPricesBoard({
                     <thead className="border-b border-ink/12 bg-paper-2/60 font-mono text-[11px] uppercase tracking-wider text-stone">
                       <tr>
                         <th className="px-5 py-3.5">
-                          {ui('Mineral & Purity Standard', 'Aina ya Madini na Ubora', 'Mineral y Pureza')}
+                          {ui('Mineral and Purity Standard', 'Aina ya Madini na Ubora', 'Mineral y Pureza')}
                         </th>
                         <th className="px-4 py-3.5">
                           <span className="inline-flex items-center gap-1 text-ink">
@@ -756,7 +756,7 @@ export default function MineralPricesBoard({
                           {ui('Royalty + Insp.', 'Mrabaha + Ada', 'Regalía + Insp.')}
                         </th>
                         <th className="px-5 py-3.5 text-right">
-                          {ui('24h Change & Trend', 'Mabadiliko ya Saa 24', 'Cambio 24h y Tendencia')}
+                          {ui('24h Change and Trend', 'Mabadiliko ya Saa 24', 'Cambio 24h y Tendencia')}
                         </th>
                       </tr>
                     </thead>
@@ -927,7 +927,7 @@ export default function MineralPricesBoard({
                         <span className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3 py-1.5 font-mono text-[11px] font-semibold text-gold">
                           <Calculator size={13} />
                           {ui(
-                            `Statutory Valuation & Royalty Calculator (${currency})`,
+                            `Statutory Valuation and Royalty Calculator (${currency})`,
                             `Kikokotoo cha Thamani ya Madini na Mrabaha (${currency})`,
                             `Calculadora Oficial de Valoración y Regalías (${currency})`,
                           )}
@@ -1006,7 +1006,7 @@ export default function MineralPricesBoard({
                       {ui('Regulatory Notice:', 'Taarifa ya Kisheria:', 'Aviso Regulatorio:')}
                     </strong>{' '}
                     {ui(
-                      'Indicative prices are published for market transparency and financial modelling only. Final statutory royalty assessments (6% metallic/gemstones, 3% industrial minerals) and 1% clearing & inspection fees are determined by the Mining Commission of Tanzania (Tume ya Madini) at licensed Mineral Markets (Masoko ya Madini).',
+                      'Indicative prices are published for market transparency and financial modelling only. Final statutory royalty assessments (6% metallic/gemstones, 3% industrial minerals) and 1% clearing and inspection fees are determined by the Mining Commission of Tanzania (Tume ya Madini) at licensed Mineral Markets (Masoko ya Madini).',
                       'Bei elekezi zinachapishwa kwa uwazi wa soko na makadirio ya kifedha pekee. Tathmini ya mwisho ya mrabaha wa serikali (6% madini ya metali/vito, 3% madini ya viwandani) na ada ya ukaguzi ya 1% huamuliwa na Tume ya Madini katika Masoko ya Madini yaliyosajiliwa.',
                       'Los precios indicativos se publican únicamente para transparencia del mercado. Las regalías legales finales (6% metálicos/gemas, 3% industriales) y la tasa de inspección del 1% son determinadas por la Comisión Minera de Tanzania (Tume ya Madini).',
                     )}
@@ -1034,7 +1034,7 @@ export default function MineralPricesBoard({
           reason={
             accountState === 'dormant'
               ? `Your paid subscription is currently dormant. Renew Operator Pro or Institutional / JV Desk to download live ${currency} (${unitBasis === 'metric_local' ? 'Local /g, /kg, /ct' : 'Global /toz, /lb, /t'}) valuation CSV snapshots with active FX rates and EAT timestamps.`
-              : `Downloading formatted ${currency} valuation CSV snapshots (World Spot, Soko la Madini, Buying Centre, active FX rate & EAT timestamp) requires an active Operator Pro or Institutional / JV Desk subscription.`
+              : `Downloading formatted ${currency} valuation CSV snapshots (World Spot, Soko la Madini, Buying Centre, active FX rate and EAT timestamp) requires an active Operator Pro or Institutional / JV Desk subscription.`
           }
           onClose={() => setShowExportUpgrade(false)}
         />

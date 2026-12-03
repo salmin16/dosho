@@ -19,6 +19,7 @@ import {
   deleteOpportunityDataRoomItem,
   fetchOpportunityDataRoomItems,
   formatFileSizeLabel,
+  formatJvDataRoomCategory,
   JV_DATA_ROOM_CATEGORIES,
   JV_DATA_ROOM_UPDATED_EVENT,
   uploadOpportunityDataRoomItem,
@@ -275,7 +276,7 @@ const OwnerDataRoomManagerModal = memo(function OwnerDataRoomManagerModal({
                     >
                       {JV_DATA_ROOM_CATEGORIES.map((cat) => (
                         <option key={cat} value={cat}>
-                          {cat}
+                          {formatJvDataRoomCategory(cat)}
                         </option>
                       ))}
                     </select>
@@ -372,7 +373,7 @@ const OwnerDataRoomManagerModal = memo(function OwnerDataRoomManagerModal({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#B85D19]">
-                          {item.category}
+                          {formatJvDataRoomCategory(item.category)}
                         </span>
                         {item.file_size_bytes ? (
                           <span className="font-mono text-[10px] text-[#57534E] tabular-nums">

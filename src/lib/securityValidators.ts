@@ -337,7 +337,7 @@ export const OpportunitySubmissionSchema = z.object({
   verifiedComplianceChecklist: z.boolean({
     mustBeTrue: true,
     message:
-      'All statutory & anti-fraud verification checklist items must be confirmed before publishing.',
+      'All statutory and anti-fraud verification checklist items must be confirmed before publishing.',
   }),
 });
 
@@ -388,7 +388,7 @@ export const ServiceSubmissionSchema = z.object({
   certifications: z.string({
     min: 0,
     max: 500,
-    fieldLabel: 'Certifications & accreditations',
+    fieldLabel: 'Certifications and accreditations',
   }),
   verifiedComplianceChecklist: z.boolean({
     mustBeTrue: true,
@@ -412,7 +412,7 @@ export const ProjectListingSchema = z.object({
     max: 10_000_000_000,
     fieldLabel: 'Capital sought (USD)',
   }),
-  summary: z.string({ min: 15, max: 4000, fieldLabel: 'Geological & transaction summary' }),
+  summary: z.string({ min: 15, max: 4000, fieldLabel: 'Geological and transaction summary' }),
 });
 
 export const AdminMineralPriceSchema = z.object({

@@ -121,7 +121,7 @@ function liveOpportunityToProject(opp: UserOpportunityRecord): {
         : opp.category === 'Grant'
           ? 'Exploration opportunity'
           : opp.category === 'Internship'
-            ? 'Technical personnel (Engineers & Technicians)'
+            ? 'Technical personnel (Engineers and Technicians)'
             : opp.category === 'Others'
               ? 'Others'
               : 'Joint venture'

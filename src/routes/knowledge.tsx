@@ -59,12 +59,12 @@ export const Route = createFileRoute('/knowledge')({
     meta: [
       {
         title:
-          'Mining Knowledge, Licensing, Education & Sector News Desk — MineConnect',
+          'Mining Knowledge, Licensing, Education and Sector News Desk — MineConnect',
       },
       {
         name: 'description',
         content:
-          'Four-pillar Tanzanian mining intelligence desk covering Madini Portal & Licensing, Compliance & Mineral Trade, Mining Education & Careers, and dated Sector News & Notices.',
+          'Four-pillar Tanzanian mining intelligence desk covering Madini Portal and Licensing, Compliance and Mineral Trade, Mining Education and Careers, and dated Sector News and Notices.',
       },
     ],
   }),
@@ -124,14 +124,14 @@ function getKnowledgeUiCopy(lang: KnowledgeLang) {
     }
   }
   return {
-    eyebrow: 'MineConnect Knowledge & Sector Desk',
-    heroLead: 'Licensing, compliance, education & ',
+    eyebrow: 'MineConnect Knowledge and Sector Desk',
+    heroLead: 'Licensing, compliance, education and ',
     heroAccent: 'sector notices',
     heroSubtitle:
       'Four structured reference pillars built for Tanzanian miners, mineral right holders, service contractors, students, and institutional investors—separating evergreen statutory guides from dated Mining Commission notices.',
     accountVerification: 'Account Verification',
-    referenceEyebrow: 'Official Portal & Regulatory Scope',
-    referenceHeading: 'Statutory Reference & Account Verification',
+    referenceEyebrow: 'Official Portal and Regulatory Scope',
+    referenceHeading: 'Statutory Reference and Account Verification',
     advisoryTitle: 'Advisory Reference:',
     advisoryBodyPrefix:
       'Statutory fees, royalty benchmarks, gold set-aside directives, and licensing forms are governed by the Mining Act (Cap. 123) and official Government Notices. Confirm live schedules directly on',

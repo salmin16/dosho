@@ -4,14 +4,14 @@ import { matchesDistrictFilter } from './tanzaniaCoordinates'
 import type { UserServiceRecord } from '../types/database'
 
 export const SERVICE_FILTER_CATEGORIES = [
-  'Geology & Exploration',
-  'Laboratories & Assay',
-  'Drilling & Blasting',
-  'Surveying & GIS',
-  'Environmental & Social',
-  'Legal & Advisory',
-  'Equipment & Suppliers',
-  'Processing & Metallurgy',
+  'Geology and Exploration',
+  'Laboratories and Assay',
+  'Drilling and Blasting',
+  'Surveying and GIS',
+  'Environmental and Social',
+  'Legal and Advisory',
+  'Equipment and Suppliers',
+  'Processing and Metallurgy',
   'Others',
 ] as const
 
@@ -90,34 +90,39 @@ export function formatServiceCategory(
       ? (srv.structured_details as Record<string, unknown>)
       : null
   if (typeof details?.disciplineLabel === 'string' && details.disciplineLabel.trim()) {
-    return details.disciplineLabel.trim()
+    return details.disciplineLabel.trim().replace(/\s*&\s*/g, ' and ')
   }
-  return srv.expertise_area
+  return srv.expertise_area.replace(/\s*&\s*/g, ' and ')
 }
 
 /**
- * Normalizes legacy URL category params (e.g. "Laboratories" or "Geology & exploration")
+ * Normalizes legacy URL category params (e.g. "Laboratories" or "Geology and exploration")
  * to canonical ServiceCategorySelection values.
  */
 export function normalizeServiceCategoryParam(raw?: string | null): ServiceCategorySelection {
   if (!raw) return 'ALL'
   const lower = raw.trim().toLowerCase()
   if (!lower || lower === 'all' || lower === 'all services') return 'ALL'
-  if (lower.includes('geolog') || lower.includes('explor')) return 'Geology & Exploration'
-  if (lower.includes('laborator') || lower.includes('assay')) return 'Laboratories & Assay'
-  if (lower.includes('drill') || lower.includes('blast') || lower.includes('core')) return 'Drilling & Blasting'
-  if (lower.includes('survey') || lower.includes('gis')) return 'Surveying & GIS'
+  if (lower.includes('geolog') || lower.includes('explor')) return 'Geology and Exploration'
+  if (lower.includes('laborator') || lower.includes('assay')) return 'Laboratories and Assay'
+  if (lower.includes('drill') || lower.includes('blast') || lower.includes('core')) return 'Drilling and Blasting'
+  if (lower.includes('survey') || lower.includes('gis')) return 'Surveying and GIS'
   if (lower.includes('environ') || lower.includes('esia') || lower.includes('esg') || lower.includes('social')) {
-    return 'Environmental & Social'
+    return 'Environmental and Social'
   }
   if (lower.includes('legal') || lower.includes('advis') || lower.includes('licen') || lower.includes('cadastre')) {
-    return 'Legal & Advisory'
+    return 'Legal and Advisory'
   }
-  if (lower.includes('equip') || lower.includes('suppl') || lower.includes('plant & equipment')) {
-    return 'Equipment & Suppliers'
+  if (
+    lower.includes('equip') ||
+    lower.includes('suppl') ||
+    lower.includes('plant and equipment') ||
+    lower.includes('plant & equipment')
+  ) {
+    return 'Equipment and Suppliers'
   }
   if (lower.includes('process') || lower.includes('metallurg') || lower.includes('epcm')) {
-    return 'Processing & Metallurgy'
+    return 'Processing and Metallurgy'
   }
   if (lower.includes('other')) return 'Others'
   return 'ALL'
@@ -141,21 +146,21 @@ export function resolveLiveServiceCategory(
   const label = typeof details?.disciplineLabel === 'string' ? details.disciplineLabel : ''
   const combined = `${label} ${srv.expertise_area}`.toLowerCase()
 
-  if (combined.includes('geolog') || combined.includes('explor')) return 'Geology & Exploration'
-  if (combined.includes('assay') || combined.includes('laborator')) return 'Laboratories & Assay'
+  if (combined.includes('geolog') || combined.includes('explor')) return 'Geology and Exploration'
+  if (combined.includes('assay') || combined.includes('laborator')) return 'Laboratories and Assay'
   if (combined.includes('drill') || combined.includes('blast') || combined.includes('core')) {
-    return 'Drilling & Blasting'
+    return 'Drilling and Blasting'
   }
-  if (combined.includes('survey') || combined.includes('gis')) return 'Surveying & GIS'
+  if (combined.includes('survey') || combined.includes('gis')) return 'Surveying and GIS'
   if (combined.includes('esia') || combined.includes('environ') || combined.includes('esg')) {
-    return 'Environmental & Social'
+    return 'Environmental and Social'
   }
   if (combined.includes('legal') || combined.includes('licens') || combined.includes('cadastre')) {
-    return 'Legal & Advisory'
+    return 'Legal and Advisory'
   }
-  if (combined.includes('equip') || combined.includes('suppl')) return 'Equipment & Suppliers'
+  if (combined.includes('equip') || combined.includes('suppl')) return 'Equipment and Suppliers'
   if (combined.includes('metallurg') || combined.includes('process') || combined.includes('epcm')) {
-    return 'Processing & Metallurgy'
+    return 'Processing and Metallurgy'
   }
   return 'Others'
 }
@@ -164,16 +169,16 @@ export function getProviderRateModel(provider: ServiceProvider): ServiceRateMode
   if (provider.rateModel) return provider.rateModel
   const cat = resolveProviderCategory(provider)
   switch (cat) {
-    case 'Geology & Exploration':
-    case 'Equipment & Suppliers':
+    case 'Geology and Exploration':
+    case 'Equipment and Suppliers':
       return 'day-rate'
-    case 'Laboratories & Assay':
-    case 'Drilling & Blasting':
+    case 'Laboratories and Assay':
+    case 'Drilling and Blasting':
       return 'unit-rate'
-    case 'Surveying & GIS':
-    case 'Environmental & Social':
+    case 'Surveying and GIS':
+    case 'Environmental and Social':
       return 'fixed-project'
-    case 'Legal & Advisory':
+    case 'Legal and Advisory':
       return 'sla-retainer'
     default:
       return 'rfq-custom'

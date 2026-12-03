@@ -327,7 +327,7 @@ function normalizePublicService(raw: unknown): UserServiceRecord | null {
         : 'Verified Counterparty',
     expertise_area: (typeof r.expertise_area === 'string'
       ? r.expertise_area
-      : 'Geological & Exploration') as UserServiceRecord['expertise_area'],
+      : 'Geological and Exploration') as UserServiceRecord['expertise_area'],
     regional_coverage:
       typeof r.regional_coverage === 'string' ? r.regional_coverage : 'Tanzania',
     rate_or_pricing_model:

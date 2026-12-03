@@ -25,6 +25,7 @@ import {
   fetchOpportunityDataRoomSummary,
   formatFileSizeLabel,
   isUuidString,
+  formatJvDataRoomCategory,
   JV_DATA_ROOM_CATEGORIES,
   JV_DATA_ROOM_UPDATED_EVENT,
   submitJvDataRoomRequest,
@@ -204,7 +205,7 @@ const JvDataRoomSection = memo(function JvDataRoomSection({
       setNdaAck(false)
       setRequestFeedback({
         type: 'ok',
-        text: 'JV Data Room access request submitted to the verified listing owner. You can track approval status in RFQs & Alerts.',
+        text: 'JV Data Room access request submitted to the verified listing owner. You can track approval status in RFQs and Alerts.',
       })
     } finally {
       setSubmittingRequest(false)
@@ -355,7 +356,7 @@ const JvDataRoomSection = memo(function JvDataRoomSection({
           <p className="mt-1">
             Use the structured Technical Due Diligence inquiry form above to initiate NDA
             onboarding with this operator&apos;s deal desk. Live member-published Opportunities
-            with uploaded Data Room packages support one-click request &amp; owner approval right
+            with uploaded Data Room packages support one-click request and owner approval right
             here.
           </p>
         </div>
@@ -375,7 +376,7 @@ const JvDataRoomSection = memo(function JvDataRoomSection({
                 onClick={onNavigateAway}
                 className="font-semibold text-[#B85D19] underline"
               >
-                Workspace → RFQs &amp; Alerts
+                Workspace → RFQs and Alerts
               </Link>
               .
             </p>
@@ -439,7 +440,7 @@ const JvDataRoomSection = memo(function JvDataRoomSection({
                     maxLength={180}
                     value={docTitle}
                     onChange={(e) => setDocTitle(e.target.value)}
-                    placeholder="e.g. Q3 JORC Resource Estimate & Drill Logs"
+                    placeholder="e.g. Q3 JORC Resource Estimate and Drill Logs"
                     className="mt-1 min-h-[40px] w-full rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-3 py-2 text-xs text-[#1C1917] focus:border-[#B85D19] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -460,7 +461,7 @@ const JvDataRoomSection = memo(function JvDataRoomSection({
                   >
                     {JV_DATA_ROOM_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
-                        {cat}
+                        {formatJvDataRoomCategory(cat)}
                       </option>
                     ))}
                   </select>
@@ -540,7 +541,7 @@ const JvDataRoomSection = memo(function JvDataRoomSection({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#B85D19]">
-                        {item.category}
+                        {formatJvDataRoomCategory(item.category)}
                       </span>
                       {item.file_size_bytes ? (
                         <span className="font-mono text-[10px] text-[#57534E] tabular-nums">
@@ -630,7 +631,7 @@ const JvDataRoomSection = memo(function JvDataRoomSection({
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#B85D19]">
-                            {item.category}
+                            {formatJvDataRoomCategory(item.category)}
                           </span>
                           {item.file_size_bytes ? (
                             <span className="font-mono text-[10px] text-[#57534E] tabular-nums">
@@ -681,7 +682,7 @@ const JvDataRoomSection = memo(function JvDataRoomSection({
               <p className="mt-2 leading-relaxed">
                 Your confidentiality undertaking and due-diligence mandate have been delivered to
                 the verified listing owner. Once approved, confidential files will unlock here and
-                inside <strong className="font-semibold">Workspace → RFQs &amp; Alerts</strong>.
+                inside <strong className="font-semibold">Workspace → RFQs and Alerts</strong>.
               </p>
             </div>
           ) : (
@@ -738,7 +739,7 @@ const JvDataRoomSection = memo(function JvDataRoomSection({
                   htmlFor={`jv-dr-purpose-${opportunityId}`}
                   className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]"
                 >
-                  JV Mandate &amp; Due-Diligence Scope *
+                  JV Mandate and Due-Diligence Scope *
                 </label>
                 <textarea
                   id={`jv-dr-purpose-${opportunityId}`}

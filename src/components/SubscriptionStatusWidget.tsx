@@ -100,7 +100,7 @@ export default function SubscriptionStatusWidget({
 
   return (
     <section
-      aria-label="Active Subscription & Quota Governance"
+      aria-label="Active Subscription and Quota Governance"
       className="grain relative overflow-hidden rounded-2xl border border-ink/15 bg-ink p-5 text-paper shadow-xl sm:p-6 lg:p-8"
     >
       <div className="contours absolute inset-0 -z-10" aria-hidden="true" />
@@ -203,7 +203,7 @@ export default function SubscriptionStatusWidget({
             to="/pricing"
             className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-md border border-paper/20 bg-paper/10 px-4 py-2 text-xs font-semibold text-paper transition hover:bg-paper/20"
           >
-            {ui('Manage Billing & Plans', 'Simamia Malipo na Mipango', 'Gestionar Planes')}
+            {ui('Manage Billing and Plans', 'Simamia Malipo na Mipango', 'Gestionar Planes')}
           </Link>
         </div>
       </div>
@@ -323,7 +323,7 @@ export default function SubscriptionStatusWidget({
             <li className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-paper/80">
                 <ShieldCheck size={13} className="text-gold" />
-                {ui('Tenement Dossier & Contacts', 'Faili la Leseni & Simu', 'Expediente y Contactos')}
+                {ui('Tenement Dossier and Contacts', 'Faili la Leseni na Simu', 'Expediente y Contactos')}
               </span>
               {isPaidActive || entitlements.can_access_data_room ? (
                 <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-[#9de4b4]">

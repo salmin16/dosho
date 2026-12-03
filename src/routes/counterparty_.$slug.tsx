@@ -596,7 +596,7 @@ function PublicCounterpartyProfilePage() {
               {profile.operatingAreas.length > 0 && (
                 <div className="mt-5 border-t border-[#E6DFD3] pt-4">
                   <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#57534E]">
-                    {ui('Regions (Mkoa) & Districts (Wilaya)', 'Mikoa na Wilaya', 'Regiones y Distritos')}
+                    {ui('Regions (Mkoa) and Districts (Wilaya)', 'Mikoa na Wilaya', 'Regiones y Distritos')}
                   </p>
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     {profile.operatingAreas.map((area) => (
@@ -617,7 +617,7 @@ function PublicCounterpartyProfilePage() {
               {profile.disciplines.length > 0 && (
                 <div className="mt-5 border-t border-[#E6DFD3] pt-4">
                   <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#57534E]">
-                    {ui('Capabilities & Commodities', 'Uwezo na Madini', 'Capacidades y Minerales')}
+                    {ui('Capabilities and Commodities', 'Uwezo na Madini', 'Capacidades y Minerales')}
                   </p>
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     {profile.disciplines.map((disc) => (
@@ -647,7 +647,7 @@ function PublicCounterpartyProfilePage() {
                     <Lock size={16} className="shrink-0 text-[#B85D19]" />
                   )}
                   <h2 className="font-display text-2xl font-medium text-[#1C1917]">
-                    {ui('Direct Contact & RFQ', 'Mawasiliano na RFQ', 'Contacto Directo y RFQ')}
+                    {ui('Direct Contact and RFQ', 'Mawasiliano na RFQ', 'Contacto Directo y RFQ')}
                   </h2>
                 </div>
                 {hasUnlockedContact && (
@@ -670,11 +670,11 @@ function PublicCounterpartyProfilePage() {
                   <ul className="space-y-2 rounded-xl border border-[#E6DFD3] bg-white p-3.5 font-sans text-xs text-[#3F3F46]">
                     <li className="flex items-start gap-2">
                       <Check size={13} className="mt-0.5 shrink-0 text-[#B85D19]" />
-                      <span>Direct verified counterparty email &amp; operations desk line</span>
+                      <span>Direct verified counterparty email and operations desk line</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <Check size={13} className="mt-0.5 shrink-0 text-[#B85D19]" />
-                      <span>Structured RFQ &amp; Expression of Interest logging</span>
+                      <span>Structured RFQ and Expression of Interest logging</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <Check size={13} className="mt-0.5 shrink-0 text-[#B85D19]" />
@@ -691,7 +691,7 @@ function PublicCounterpartyProfilePage() {
                       <span>
                         {isDormant
                           ? 'Renew Plan to Unlock'
-                          : 'Upgrade to Unlock Contact & RFQ'}
+                          : 'Upgrade to Unlock Contact and RFQ'}
                       </span>
                       <ArrowRight size={15} />
                     </Link>
@@ -828,7 +828,7 @@ function PublicCounterpartyProfilePage() {
                           htmlFor="counterparty-rfq-message"
                           className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]"
                         >
-                          Scope &amp; Requirements *
+                          Scope and Requirements *
                         </label>
                         <textarea
                           id="counterparty-rfq-message"
@@ -866,7 +866,7 @@ function PublicCounterpartyProfilePage() {
                 </p>
                 <h2 className="mt-1.5 font-display text-2xl font-light text-[#1C1917] sm:text-3xl">
                   {ui(
-                    'Active Opportunities & Services',
+                    'Active Opportunities and Services',
                     'Fursa na Huduma Zinazoendelea',
                     'Oportunidades y Servicios Activos',
                   )}
@@ -981,7 +981,7 @@ function PublicCounterpartyProfilePage() {
                             onClick={() => setActiveDossier(buildLiveOpportunityDossier(opp))}
                             className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-[#B85D19] transition hover:text-[#9E4D12]"
                           >
-                            <span>Inspect Listing &amp; Dossier</span>
+                            <span>Inspect Listing and Dossier</span>
                             <ArrowRight size={13} />
                           </button>
                         </div>
@@ -1036,7 +1036,7 @@ function PublicCounterpartyProfilePage() {
                           onClick={() => setActiveDossier(buildProjectDossier(proj))}
                           className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-[#B85D19] transition hover:text-[#9E4D12]"
                         >
-                          <span>Inspect Listing &amp; Dossier</span>
+                          <span>Inspect Listing and Dossier</span>
                           <ArrowRight size={13} />
                         </button>
                         <Link
@@ -1099,7 +1099,7 @@ function PublicCounterpartyProfilePage() {
                           onClick={() => setActiveDossier(buildLiveServiceDossier(srv))}
                           className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-[#B85D19] transition hover:text-[#9E4D12]"
                         >
-                          <span>Inspect Service &amp; Dossier</span>
+                          <span>Inspect Service and Dossier</span>
                           <ArrowRight size={13} />
                         </button>
                       </div>
@@ -1157,7 +1157,7 @@ function PublicCounterpartyProfilePage() {
                           onClick={() => setActiveDossier(buildServiceProviderDossier(sp))}
                           className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-[#B85D19] transition hover:text-[#9E4D12]"
                         >
-                          <span>Inspect Service &amp; Dossier</span>
+                          <span>Inspect Service and Dossier</span>
                           <ArrowRight size={13} />
                         </button>
                       </div>

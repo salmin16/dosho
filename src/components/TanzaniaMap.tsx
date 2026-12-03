@@ -653,7 +653,7 @@ export default function TanzaniaMap({
                 type="button"
                 onClick={handleResetView}
                 className="shrink-0 rounded-md border border-paper/15 bg-paper/5 p-1.5 text-paper/70 transition hover:border-gold/40 hover:text-gold"
-                title="Close Region Details & Reset Zoom"
+                title="Close Region Details and Reset Zoom"
                 aria-label="Close Region Details"
               >
                 <X size={14} />

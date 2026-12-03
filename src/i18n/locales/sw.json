@@ -13,7 +13,6 @@
   "nav.closeMenu": "Funga menyu",
   "nav.language": "Lugha",
   "nav.selectLanguage": "Chagua lugha",
-
   "footer.tagline": "Lango la kidijitali la kugundua, kuthibitisha na kuunganisha fursa za madini nchini Tanzania na mitaji, uwezo wa kitaalamu na huduma.",
   "footer.motto": "Gundua · Thibitisha · Unganisha",
   "footer.marketplace": "Soko",
@@ -38,14 +37,12 @@
   "footer.noticeBody": "MineConnect ni soko binafsi la kidijitali. Siyo mamlaka ya serikali ya utoaji leseni, haitoi wala kuidhinisha haki za madini, na haihakikishi uwepo, kiwango, wingi au faida ya kiuchumi ya madini yoyote. Kuwekwa kwa mradi hakumaanishi haki inahamishika au imeidhinishwa. Uhamisho na ugawaji wa haki za madini unazingatia Sheria ya Madini (Sura ya 123), kanuni zake na, inapohitajika, ridhaa ya mamlaka ya leseni. Ada za jukwaa kamwe si ada za serikali. Taarifa binafsi zinachakatwa kwa mujibu wa Sheria ya Ulinzi wa Taarifa Binafsi, 2022.",
   "footer.copyright": "© 2026 MineConnect (jina la kazi). Dar es Salaam, Tanzania.",
   "footer.pilotBadge": "Mpango wa majaribio · v1.0",
-
   "card.featured": "Maalum",
   "card.saveProject": "Hifadhi mradi",
   "card.removeSaved": "Ondoa kwenye zilizohifadhiwa",
   "card.seeking": "Inatafuta",
   "card.stage": "Hatua",
   "card.licence": "Leseni",
-
   "map.ariaLabel": "Ramani ya Tanzania yenye alama za miradi",
   "map.lakeVictoria": "Z. VICTORIA",
   "map.indianOcean": "BAHARI YA HINDI",
@@ -54,7 +51,6 @@
   "map.legend.l2": "L2 Leseni",
   "map.legend.l3": "L3 Kiufundi",
   "map.legend.l4": "L4 Eneo / DD",
-
   "home.hero.eyebrow": "Soko la fursa za madini nchini Tanzania",
   "home.hero.titleDiscover": "Gundua.",
   "home.hero.titleVerify": "Thibitisha.",
@@ -72,14 +68,12 @@
   "home.hero.popular": "Maarufu",
   "home.hero.haveProject": "Una mradi? Uweke hapa →",
   "home.hero.imageAlt": "Mwonekano wa juu wa mgodi wa wazi katika nyanda za juu za Tanzania wakati wa machweo",
-
   "home.featured.eyebrow": "Fursa zilizoangaziwa",
   "home.featured.titlePre": "Miradi iliyo tayari kwa mazungumzo ",
   "home.featured.titleEm": "makini",
   "home.featured.titlePost": "",
   "home.featured.body": "Kila tangazo linaonyesha aina ya fursa, hali ya muamala na kile ambacho kimethibitishwa — na ambacho hakijathibitishwa.",
   "home.featured.browseAll": "Tazama miradi yote {count}",
-
   "home.how.eyebrow": "Jinsi inavyofanya kazi",
   "home.how.title": "Njia wazi kuanzia utafutaji hadi uhakiki wa kina",
   "home.how.subtitle": "Chuja fursa na huduma za kitaalamu zilizothibitishwa, kagua faili za L0–L4, na wasiliana na wahusika kwa mpangilio wazi.",
@@ -109,14 +103,12 @@
   "home.how.own5.d": "Wawekezaji waliohitimu wanawasiliana nawe kupitia jukwaa; unaidhinisha ufikiaji wa chumba cha makubaliano.",
   "home.how.own6.t": "Jibu na ripoti matokeo",
   "home.how.own6.d": "Jibu maombi ya uhakiki na uthibitishe matokeo ya muamala unapokamilika.",
-
   "home.ladder.eyebrow": "Mfumo wa uthibitishaji",
   "home.ladder.title1": "Viwango vitano.",
   "home.ladder.title2": "Bila kubahatisha.",
   "home.ladder.body": "Kila beji inaeleza wazi kilichokaguliwa, na nani, lini — na kile ambacho hakikuthibitishwa. Uthibitishaji kamwe si dhamana ya uwepo wa madini, kiwango au faida ya kiuchumi.",
   "home.ladder.cta": "Soma mfumo kamili",
   "home.ladder.notCovered": "Haijajumuishwa —",
-
   "home.mapTeaser.eyebrow": "Ramani ya taarifa za madini",
   "home.mapTeaser.titlePre": "Ona kila fursa ",
   "home.mapTeaser.titleEm": "katika muktadha.",
@@ -126,7 +118,6 @@
   "home.mapTeaser.zone3": "Ukanda wa Kinywe wa Kusini",
   "home.mapTeaser.zone4": "Maeneo ya Dhahabu ya Lupa na Songwe",
   "home.mapTeaser.cta": "Fungua ramani",
-
   "home.audiences.fieldAlt": "Mwanajiolojia wa Tanzania na mwekezaji wakikagua ramani kwenye kishikwambi katika eneo la utafutaji",
   "home.audiences.investorsTitle": "Kwa wawekezaji",
   "home.audiences.investorsBody": "Utafutaji wa kina, arifa za wawekezaji, miradi iliyohifadhiwa na vyumba binafsi vya makubaliano — pamoja na wigo wa uthibitishaji kwenye kila tangazo.",
@@ -134,12 +125,10 @@
   "home.audiences.ownersTitle": "Kwa wachimbaji na wamiliki wa miradi",
   "home.audiences.ownersBody": "Wasilisha mradi wako wa PML, PL au ML kitaalamu, pata beji ya uthibitishaji na uwafikie wawekezaji wanaotafuta — kuanzia TSh 50,000 kwa mwezi.",
   "home.audiences.ownersCta": "Weka mradi wako",
-
   "home.services.eyebrow": "Soko la huduma za madini",
   "home.services.title": "Wataalamu ambao kila mradi unawahitaji",
   "home.services.body": "Wanajiolojia, maabara, wachimbaji wa visima, wapimaji ardhi, washauri wa mazingira, wanasheria na wasambazaji wa vifaa — wamehakikiwa na wako tayari kutoa makadirio ya gharama.",
   "home.services.cta": "vinjari orodha ya watoa huduma",
-
   "home.trust.eyebrow": "Uaminifu na usalama",
   "home.trust.titlePre": "Imeundwa kuweka soko ",
   "home.trust.titleEm": "la uaminifu",
@@ -158,18 +147,15 @@
   "home.trust.d6": "Ripoti tangazo lolote lenye shaka au taarifa potofu moja kwa moja kwa ukaguzi wa kiutawala na kusimamishwa kwa tangazo.",
   "home.trust.scamTitle": "Onyo la utapeli:",
   "home.trust.scamBody": "MineConnect kamwe haitakuomba utulipe ada ya serikali, au kutuma pesa kwenye nambari binafsi ya simu. Usilipe amana nje ya mchakato ulioandikwa na kuthibitishwa.",
-
   "home.insights.eyebrow": "Maarifa",
   "home.insights.title": "Elimu kwa maamuzi bora ya uchimbaji",
   "home.insights.minRead": "Usomaji wa dak {minutes}",
   "home.insights.comingSoon": "Soma muhtasari",
-
   "home.finalCta.eyebrow": "Majaribio yaliyodhibitiwa Tanzania · 2026",
   "home.finalCta.titlePre": "Fursa za madini, ",
   "home.finalCta.titleEm": "kwa uwazi.",
   "home.finalCta.listBtn": "Weka mradi",
   "home.finalCta.browseBtn": "Tazama fursa",
-
   "opp.eyebrow": "Soko la fursa za madini",
   "opp.title": "Fursa",
   "opp.searchLabel": "Tafuta miradi",
@@ -205,7 +191,6 @@
   "opp.filter.investmentSought": "Uwekezaji unaotafutwa",
   "opp.filter.showSavedOnly": "Onyesha miradi iliyohifadhiwa pekee",
   "opp.filter.preferMap": "Unapendelea ramani? Fungua ramani ya taarifa →",
-
   "opp.streams.eyebrow": "Fursa Zilizopo · Uchambuzi wa Kina",
   "opp.streams.titlePre": "Mikondo mikuu ya fursa migodini, ",
   "opp.streams.titleEm": "iliyopangwa kwa uchambuzi rahisi",
@@ -229,7 +214,6 @@
   "opp.streams.colRange": "Wastani wa thamani",
   "opp.streams.colCompliance": "Uthibitishaji na uzingatiaji",
   "opp.streams.colAction": "Hatua",
-
   "detail.notFoundTitle": "Mradi haujapatikana",
   "detail.notFoundBody": "Mradi huu huenda umeondolewa, au nambari ya utambulisho si sahihi.",
   "detail.browseOpportunities": "Tazama fursa",
@@ -277,7 +261,6 @@
   "detail.contactReleaseNote": "Mawasiliano yanatolewa baada ya utambulisho wako kurekodiwa na mmiliki kuidhinisha ufikiaji.",
   "detail.reportListing": "Ripoti tangazo hili",
   "detail.similarOpportunities": "Fursa zinazofanana",
-
   "modal.close": "Funga",
   "modal.done": "Imekamilika",
   "modal.enquiry.title": "Omba taarifa",
@@ -320,7 +303,6 @@
   "modal.err.reportMsg": "Tafadhali eleza wasiwasi wako",
   "modal.err.shortMsg": "Ongeza ujumbe mfupi",
   "modal.err.privacy": "Ridhaa inahitajika ili kuchakata ombi lako",
-
   "mapPage.eyebrow": "Ramani ya taarifa za madini",
   "mapPage.title": "Tanzania, mradi kwa mradi",
   "mapPage.allMinerals": "Madini yote",
@@ -340,12 +322,11 @@
   "mapPage.stage": "Hatua",
   "mapPage.viewProject": "Tazama mradi",
   "mapPage.adjustFilters": "Rekebisha vichujio ili kuona miradi kwenye ramani.",
-
   "list.eyebrow": "Kwa wachimbaji na wamiliki wa miradi",
   "list.title": "Weka mradi wako",
   "list.subtitle": "Wasilisha fursa yako kitaalamu kwa wawekezaji waliothibitishwa. Tunakusanya yanayohitajika pekee: unaweza kuongeza nyaraka na ushahidi baada ya uhakiki.",
   "list.stepOf": "Hatua {step} kati ya {total} — {name}",
-  "list.step.0": "Mmiliki & KYC",
+  "list.step.0": "Mmiliki na KYC",
   "list.step.1": "Mradi",
   "list.step.2": "Leseni",
   "list.step.3": "Ushahidi",
@@ -429,7 +410,6 @@
   "list.submitted.s4.t": "Uchapishaji",
   "list.submitted.s4.d": "Mradi wako unaanza kuonekana ukiwa na beji yake, na maombi ya wawekezaji yanaanza kuingia.",
   "list.submitted.browse": "Tazama soko",
-
   "services.eyebrow": "Soko la huduma za madini",
   "services.title": "Wataalamu na wasambazaji kwa kila hatua",
   "services.verifiedOnly": "Watoa huduma waliothibitishwa pekee",
@@ -449,7 +429,6 @@
   "services.modal.scopePlaceholder": "Mkoa, muda na kile unachohitaji kifanyike…",
   "services.modal.err": "Tafadhali weka barua pepe sahihi na maelezo mafupi ya kazi.",
   "services.modal.sendRequest": "Tuma ombi",
-
   "verif.eyebrow": "Mfumo wa uthibitishaji",
   "verif.titlePre": "Uaminifu hujengwa kwa ",
   "verif.titleEm": "viwango.",
@@ -472,7 +451,6 @@
   "verif.ctaBody": "Matangazo yaliyothibitishwa yanaanzia TSh 250,000 kulingana na wigo, na yanapewa kipaumbele kwenye utafutaji na ramani.",
   "verif.ctaListBtn": "Weka na thibitisha mradi",
   "verif.ctaPricingBtn": "Tazama gharama",
-
   "pricing.eyebrow": "Uanachama na gharama",
   "pricing.titlePre": "Mipango kwa kila upande wa ",
   "pricing.titleEm": "makubaliano",
@@ -493,7 +471,6 @@
   "pricing.col.basis": "Msingi",
   "pricing.footnote": "Ada za mafanikio au uwezeshaji zinakubaliwa kwa maandishi kabla ya utambulisho husika, zinategemea ukubwa na muundo wa muamala, na kamwe haziwasilishwi kama ada za serikali. Ada za uratibu wa uhakiki wa kina hazijumuishi gharama za wataalamu wa nje. Malipo kwa uhamisho wa benki au mitandao ya simu iliyoidhinishwa, pamoja na ankara na risiti kwa kila muamala.",
   "pricing.faqLink": "Una maswali kuhusu ada? Soma Maswali Yanayoulizwa Mara kwa Mara",
-
   "faq.eyebrow": "Kituo cha msaada",
   "faq.title": "Maswali yanayoulizwa mara kwa mara",
   "faq.subtitle": "Hujapata unachotafuta? Timu yetu ya majaribio inajibu ndani ya siku moja ya kazi.",

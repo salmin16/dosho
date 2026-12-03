@@ -174,7 +174,7 @@ export default function Header({ overlay = false }: { overlay?: boolean }) {
           >
             <div className="mb-2 w-full min-w-0 rounded-lg border border-ink/10 bg-paper-2/80 p-2.5 sm:hidden">
               <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-stone">
-                {ui('Currency & Language', 'Sarafu na Lugha', 'Moneda e Idioma')}
+                {ui('Currency and Language', 'Sarafu na Lugha', 'Moneda e Idioma')}
               </span>
               <div className="grid w-full min-w-0 grid-cols-2 gap-2">
                 <div className="min-w-0">

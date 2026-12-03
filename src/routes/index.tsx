@@ -174,7 +174,7 @@ function GroundedAuthHeroBanner() {
             <h2 className="font-display text-base font-semibold text-paper">
               {session
                 ? `Welcome, ${session.user.fullName}`
-                : 'Enterprise Due-Diligence Vault & Marketplace Portal'}
+                : 'Enterprise Due-Diligence Vault and Marketplace Portal'}
             </h2>
           </div>
           <p className="mt-1.5 text-sm font-normal leading-relaxed text-[#D6D2C9]">

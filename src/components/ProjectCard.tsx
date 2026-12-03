@@ -89,7 +89,7 @@ export function AnonymizedTenderCard({
             {title}
           </h3>
           <p className="mt-1.5 font-sans text-xs text-[#57534E]">
-            Identity &amp; full scope locked until Operator Pro upgrade
+            Identity and full scope locked until Operator Pro upgrade
           </p>
 
           <div className="mt-3.5 space-y-1.5 border-t border-[#E6DFD3] pt-3 text-xs text-[#3F3F46]">
@@ -116,7 +116,7 @@ export function AnonymizedTenderCard({
         onClick={onClick}
         className="mt-auto flex w-full cursor-pointer items-center justify-between border-t border-[#E6DFD3] bg-[#F3EFE6]/60 px-5 py-3.5 text-left text-[12.5px] font-semibold text-[#B85D19] transition hover:bg-[#F3EFE6] focus-visible:outline-none"
       >
-        <span>Upgrade to Reveal &amp; Submit Bid</span>
+        <span>Upgrade to Reveal and Submit Bid</span>
         <span
           aria-hidden="true"
           className="inline-block transition-transform duration-300 group-hover:translate-x-1"

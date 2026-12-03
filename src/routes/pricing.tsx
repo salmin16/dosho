@@ -45,7 +45,7 @@ export const Route = createFileRoute('/pricing')({
     const checkout = typeof s.checkout === 'string' ? s.checkout : undefined
     return { plan, checkout }
   },
-  head: () => ({ meta: [{ title: 'Membership & pricing — MineConnect' }] }),
+  head: () => ({ meta: [{ title: 'Membership and pricing — MineConnect' }] }),
   component: Pricing,
 })
 
@@ -648,7 +648,7 @@ function Pricing() {
                     } as unknown as undefined}
                     className="btn-primary mt-5 w-full justify-center"
                   >
-                    {ui('Sign In & Continue', 'Ingia Kuendelea', 'Iniciar Sesión')}
+                    {ui('Sign In and Continue', 'Ingia Kuendelea', 'Iniciar Sesión')}
                   </Link>
                 </div>
               ) : receipt ? (

@@ -165,7 +165,7 @@ export default function CookieConsentBanner() {
                 <div className="space-y-1">
                   <h2 className="font-display text-lg font-medium text-[#1C1917]">
                     {ui(
-                      'Cookie & Storage Preferences',
+                      'Cookie and Storage Preferences',
                       'Mapendeleo ya Vidakuzi na Hifadhi',
                       'Preferencias de Cookies y Almacenamiento',
                     )}
@@ -217,7 +217,7 @@ export default function CookieConsentBanner() {
                   </div>
                   <h2 className="mt-1 font-display text-xl font-medium text-[#1C1917]">
                     {ui(
-                      'Manage Cookie & Browser Storage Preferences',
+                      'Manage Cookie and Browser Storage Preferences',
                       'Simamia Mapendeleo ya Vidakuzi na Hifadhi',
                       'Gestionar Preferencias de Cookies y Almacenamiento',
                     )}
@@ -243,7 +243,7 @@ export default function CookieConsentBanner() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-[#1C1917]">
                         {ui(
-                          'Essential Session, Language & Security',
+                          'Essential Session, Language and Security',
                           'Kikao Muhimu, Lugha na Usalama',
                           'Sesión Esencial, Idioma y Seguridad',
                         )}
@@ -296,7 +296,7 @@ export default function CookieConsentBanner() {
                   <div>
                     <span className="text-sm font-semibold text-[#1C1917]">
                       {ui(
-                        'Performance & Reliability Analytics',
+                        'Performance and Reliability Analytics',
                         'Takwimu za Utendaji na Uaminifu',
                         'Analítica de Rendimiento y Fiabilidad',
                       )}

@@ -368,14 +368,13 @@ const ExecutiveDossierExportButton = memo(function ExecutiveDossierExportButton(
 
           <p className="mt-3.5 font-sans text-sm leading-relaxed text-[#3F3F46]">
             {isDormant
-              ? 'Your paid plan is currently dormant. Renew Operator Pro or Institutional / JV Desk to re-enable print & Save-as-PDF Executive Capability Dossier exports.'
-              : 'Executive Capability & Dossier exports (print & Save-as-PDF briefs) are enabled for active Operator Pro and Institutional / JV Desk accounts (Exports: Yes).'}
+              ? 'Your paid plan is currently dormant. Renew Operator Pro or Institutional / JV Desk to re-enable print and Save-as-PDF Executive Capability Dossier exports.'
+              : 'Executive Capability and Dossier exports (print and Save-as-PDF briefs) are enabled for active Operator Pro and Institutional / JV Desk accounts (Exports: Yes).'}
           </p>
 
           <div className="mt-4 rounded-xl border border-[#E6DFD3] bg-[#F3EFE6]/70 px-3.5 py-2.5 text-xs text-[#3F3F46]">
-            Includes Verified Counterparty standing, operating Region (Mkoa) &amp; District
-            (Wilaya) coverage, core commodities/specialties, and live Opportunities &amp;
-            Services.
+            Includes Verified Counterparty standing, operating Region (Mkoa) and District
+            (Wilaya) coverage, core commodities/specialties, and live Opportunities and Services.
           </div>
 
           <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E6DFD3] pt-4">
@@ -488,7 +487,7 @@ const ExecutiveDossierExportButton = memo(function ExecutiveDossierExportButton(
           <div className="mc-no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD4C4] bg-[#FAF8F5] px-5 py-4 sm:px-6">
             <div>
               <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#B85D19]">
-                Executive Capability &amp; Dossier Export
+                Executive Capability and Dossier Export
               </p>
               <p className="mt-0.5 font-sans text-xs text-[#57534E]">
                 Print or Save as PDF — contains public verified profile details only.
@@ -588,7 +587,7 @@ const ExecutiveDossierExportButton = memo(function ExecutiveDossierExportButton(
                     </div>
                     <div className="p-4">
                       <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#B85D19]">
-                        Commodities &amp; Specialties
+                        Commodities and Specialties
                       </dt>
                       <dd className="mt-1.5 font-sans text-xs font-semibold leading-snug text-[#1C1917]">
                         {focusSummary}

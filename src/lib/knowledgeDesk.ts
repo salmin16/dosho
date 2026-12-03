@@ -50,8 +50,8 @@ export const KNOWLEDGE_PILLAR_ORDER: readonly KnowledgePillar[] = [
 export const KNOWLEDGE_PILLARS: Record<KnowledgePillar, KnowledgePillarMeta> = {
   madini_licensing: {
     id: 'madini_licensing',
-    label: 'Madini Portal & Licensing',
-    shortLabel: 'Madini & Licensing',
+    label: 'Madini Portal and Licensing',
+    shortLabel: 'Madini and Licensing',
     scope:
       'Step-by-step guides to portal.madini.go.tz registration, GePG control-number payments, and comparing PML, PL, ML, SML, Processing, and Dealer/Broker rights under the Mining Act (Cap. 123).',
     isDatedNews: false,
@@ -62,39 +62,39 @@ export const KNOWLEDGE_PILLARS: Record<KnowledgePillar, KnowledgePillarMeta> = {
   },
   compliance_trade: {
     id: 'compliance_trade',
-    label: 'Compliance & Mineral Trade',
-    shortLabel: 'Compliance & Trade',
+    label: 'Compliance and Mineral Trade',
+    shortLabel: 'Compliance and Trade',
     scope:
       'Section 87 royalty benchmarks, Local Content Plans, Integrity Pledge, NEMC EIA, CSR plans, Masoko ya Madini valuation, domestic gold set-aside rules, export permits, and pre-deal cadastre due diligence.',
     isDatedNews: false,
     badgeClasses: 'border-[#B7D7C4] bg-[#E7F3EC] text-[#14532D]',
-    accentLabel: 'Regulatory & Trade Reference',
-    defaultSubtopic: 'Fiscal & Regulatory Compliance',
+    accentLabel: 'Regulatory and Trade Reference',
+    defaultSubtopic: 'Fiscal and Regulatory Compliance',
     defaultAuthority: 'Mining Act Cap. 123 · Tume ya Madini · NEMC · TRA',
   },
   mining_education: {
     id: 'mining_education',
-    label: 'Mining Education & Careers',
-    shortLabel: 'Education & Careers',
+    label: 'Mining Education and Careers',
+    shortLabel: 'Education and Careers',
     scope:
       'Accredited Tanzanian mining engineering, metallurgy, and geoscience pathways—featuring UDSM School of Mines and Geosciences (SoMG), MRI Dodoma, VETA trades, and ERB / TGS registration.',
     isDatedNews: false,
     badgeClasses: 'border-[#DDD4C4] bg-[#F3EFE6] text-[#1C1917]',
     accentLabel: 'Accredited Directory',
-    defaultSubtopic: 'Universities, Institutes & Careers',
+    defaultSubtopic: 'Universities, Institutes and Careers',
     defaultAuthority: 'UDSM SoMG · MRI Dodoma · VETA · ERB · TGS',
   },
   sector_news: {
     id: 'sector_news',
-    label: 'Sector News & Notices',
+    label: 'Sector News and Notices',
     shortLabel: 'Sector News',
     scope:
-      'Dated circulars, Tume ya Madini licensing updates, indicative pricing announcements, and Tanzania Mining & Investment Conference (TMIC) policy briefs sorted newest-first.',
+      'Dated circulars, Tume ya Madini licensing updates, indicative pricing announcements, and Tanzania Mining and Investment Conference (TMIC) policy briefs sorted newest-first.',
     isDatedNews: true,
     badgeClasses: 'border-[#E6C57A] bg-[#FEF3C7] text-[#78350F]',
     accentLabel: 'Dated Sector Notice',
-    defaultSubtopic: 'Commission Notice & Sector Brief',
-    defaultAuthority: 'Ministry of Minerals & Tume ya Madini',
+    defaultSubtopic: 'Commission Notice and Sector Brief',
+    defaultAuthority: 'Ministry of Minerals and Tume ya Madini',
   },
 }
 
@@ -843,14 +843,14 @@ export const SEED_KNOWLEDGE_ARTICLES: readonly KnowledgeArticleRecord[] = [
     id: 'seed-madini-portal-cadastre',
     slug: 'registering-lodging-applications-madini-cadastre-portal',
     title:
-      'Registering & Lodging Applications on the Tanzania Mining Cadastre (portal.madini.go.tz)',
+      'Registering and Lodging Applications on the Tanzania Mining Cadastre (portal.madini.go.tz)',
     pillar: 'madini_licensing',
     subtopic_tag: 'Online Cadastre Guide',
     summary:
       'Step-by-step operational guide to setting up a Mining Commission cadastre account, verifying open grid blocks, paying via GePG control numbers, preserving first-in-time priority, and avoiding arrears or late-renewal penalties.',
-    body_content: `## 1. Creating & Activating Your Cadastre Account
+    body_content: `## 1. Creating and Activating Your Cadastre Account
 
-All mineral right applications, renewals, transfers, and annual rent filings in mainland Tanzania are administered through the Mining Commission Online Mining Cadastre Portal ([portal.madini.go.tz](https://portal.madini.go.tz)). Applicants register either as an **Individual** (Tanzanian citizen with NIDA) or as a **Corporate Entity** (BRELA Certificate of Incorporation, Memorandum & Articles, TIN, and authorized director credentials).
+All mineral right applications, renewals, transfers, and annual rent filings in mainland Tanzania are administered through the Mining Commission Online Mining Cadastre Portal ([portal.madini.go.tz](https://portal.madini.go.tz)). Applicants register either as an **Individual** (Tanzanian citizen with NIDA) or as a **Corporate Entity** (BRELA Certificate of Incorporation, Memorandum and Articles, TIN, and authorized director credentials).
 
 1. Navigate to [portal.madini.go.tz](https://portal.madini.go.tz) and select **Applicant Registration** (Individual or Company).
 2. Enter exact legal identity details matching your **NIDA** or **BRELA** incorporation certificate and **TRA TIN**.
@@ -865,7 +865,7 @@ Before preparing an application fee payment, inspect the Tanzania Mining Cadastr
 2. Check for overlaps with existing **PML, PL, ML, SML**, or reserved areas and verify surface-land status.
 3. Record exact corner coordinates and compute total area in hectares or square kilometres.
 
-## 3. GePG Control Numbers, Priority & Avoiding Arrears
+## 3. GePG Control Numbers, Priority and Avoiding Arrears
 
 Once your digital application form and attachments are submitted on \`portal.madini.go.tz\`, the system generates a **Government e-Payment Gateway (GePG)** control number. Applications are queued for priority processing only upon confirmed payment.
 
@@ -882,7 +882,7 @@ Once your digital application form and attachments are submitted on \`portal.mad
       'Verified open block coordinates checked against the public Mining Cadastre Map',
       'Complete technical work programme, financial capability proof, and Integrity Pledge',
       'GePG control-number payment settled within validity window to lock first-in-time priority',
-      'Calendar reminders for annual rent and statutory renewal windows (3 months PML / 6 months ML & SML)',
+      'Calendar reminders for annual rent and statutory renewal windows (3 months PML / 6 months ML and SML)',
     ],
     translations: {
       sw: {
@@ -923,7 +923,7 @@ Baada ya kujaza fomu na kupakia viambatisho kwenye \`portal.madini.go.tz\`, mfum
           'Majira ya eneo yaliyohakikiwa kuwa wazi kwenye Ramani ya Kadasta ya Madini',
           'Mpango wa kazi ya kiufundi, uthibitisho wa uwezo wa kifedha na Kiapo cha Uadilifu (Integrity Pledge)',
           'Risiti ya malipo ya GePG iliyolipwa ndani ya muda ili kufunga kipaumbele cha maombi',
-          'Kumbusho la ada ya pango la mwaka na muda wa kuhuisha leseni (miezi 3 PML / miezi 6 ML & SML)',
+          'Kumbusho la ada ya pango la mwaka na muda wa kuhuisha leseni (miezi 3 PML / miezi 6 ML na SML)',
         ],
       },
     },
@@ -946,14 +946,14 @@ Baada ya kujaza fomu na kupakia viambatisho kwenye \`portal.madini.go.tz\`, mfum
 **Primary Mining Licences (PML)** are reserved exclusively for Tanzanian citizens or corporate bodies/partnerships wholly owned and controlled by Tanzanian citizens. PMLs cover small-scale prospecting and mining operations with a statutory tenure of **up to 7 years**, renewable upon compliance with work, safety, and rent obligations. Renewal applications must be lodged **at least 3 months before expiry**.
 
 - **Eligibility:** Tanzanian citizen(s), cooperatives, or 100% citizen-owned companies registered in Tanzania.
-- **Tenure & Renewal:** Valid for up to 7 years; submit renewal application at least 3 months before expiry via \`portal.madini.go.tz\`.
+- **Tenure and Renewal:** Valid for up to 7 years; submit renewal application at least 3 months before expiry via \`portal.madini.go.tz\`.
 - **Technical Partnerships:** Foreign or local technical partners may support PML holders via compliant technical assistance, service contracts, or approved joint-venture structures under the Mining Act.
 
 ## Prospecting Licence (PL) — Systematic Exploration
 
 A **Prospecting Licence (PL)** grants exclusive rights to explore for specified mineral groups (metallic, gemstones, industrial, building, or energy minerals) over defined graticular blocks. PL holders must execute approved exploration expenditure commitments, submit quarterly geological progress reports to the Mining Commission, and relinquish statutory portions at renewal intervals.
 
-## Mining Licence (ML) & Special Mining Licence (SML)
+## Mining Licence (ML) and Special Mining Licence (SML)
 
 Medium-scale operations (**Mining Licence — ML**) and large-scale capital-intensive developments (**Special Mining Licence — SML**) require a completed feasibility study, **NEMC Environmental Impact Assessment (EIA)** certificate, **Local Content Plan**, **Corporate Social Responsibility (CSR)** plan, and lawful land compensation/relocation compliance.
 
@@ -964,7 +964,7 @@ Medium-scale operations (**Mining Licence — ML**) and large-scale capital-inte
 | ML | Medium-scale commercial mining | Up to 10 years | At least 6 months before expiry |
 | SML | Large-scale commercial mining | Life of mine / statutory term | At least 6 months before expiry |
 
-## Processing, Refining, Smelting & Mineral Trading Licences
+## Processing, Refining, Smelting and Mineral Trading Licences
 
 Downstream value addition and mineral trading are licensed separately from extraction under Cap. 123. Standalone cyanidation/elution plants, crushers, refineries, or smelters require a **Processing, Refining, or Smelting Licence**. Commercial mineral buyers require either a **Mineral Dealer Licence** (authorized to buy, process, and export via official centres) or a **Broker Licence** (limited to buying from miners and selling exclusively to licensed Dealers inside Tanzania).
 
@@ -986,7 +986,7 @@ Downstream value addition and mineral trading are licensed separately from extra
         subtopic_tag: 'Mfumo wa Leseni za Madini',
         summary:
           'Ufafanuzi wa kina wa madaraja ya leseni za madini Tanzania—PML (raia pekee, miaka 7), PL, ML, SML, Leseni za Uchenjuaji/Usafishaji na Leseni za Wafanyabiashara (Dealer / Broker)—ikiwemo sifa, muda na masharti ya uhuishaji.',
-        source_authority: 'Sheria ya Madini (Sura ya 123) & Tume ya Madini',
+        source_authority: 'Sheria ya Madini (Sura ya 123) na Tume ya Madini',
         body_content: `## Leseni ya Uchimbaji Mdogo (PML) — Kwa Raia wa Tanzania Pekee
 
 **Leseni ya Uchimbaji Mdogo (Primary Mining Licence — PML)** imetengwa mahususi kwa raia wa Tanzania pekee au kampuni/ushirika unaomilikiwa na kuongozwa kwa asilimia 100 na raia wa Tanzania. PML hudumu kwa **hadi miaka 7**, na maombi ya uhuishaji lazima yawasilishwe **angalau miezi 3 kabla ya tarehe ya kwisha**.
@@ -1024,7 +1024,7 @@ Uongezaji thamani na biashara ya madini vinahitaji leseni tofauti chini ya Sura 
         ],
       },
     },
-    source_authority: 'Mining Act (Cap. 123) & Tume ya Madini',
+    source_authority: 'Mining Act (Cap. 123) and Tume ya Madini',
     read_time_minutes: 7,
     status: 'published',
     published_at: '2026-11-27T09:00:00Z',
@@ -1034,32 +1034,32 @@ Uongezaji thamani na biashara ya madini vinahitaji leseni tofauti chini ya Sura 
     id: 'seed-royalties-local-content-nemc-csr',
     slug: 'statutory-royalties-local-content-integrity-nemc-csr',
     title:
-      'Statutory Royalties (Section 87), Local Content, Integrity Pledge, NEMC & CSR Compliance',
+      'Statutory Royalties (Section 87), Local Content, Integrity Pledge, NEMC and CSR Compliance',
     pillar: 'compliance_trade',
-    subtopic_tag: 'Fiscal & Regulatory Compliance',
+    subtopic_tag: 'Fiscal and Regulatory Compliance',
     summary:
       'Operational overview of Section 87 mineral royalty benchmarks, inspection/clearance fees, TRA tax clearance, Local Content Plans, Integrity Pledge obligations, NEMC EIA certification, and Local Government Authority CSR plans.',
-    body_content: `## 1. Statutory Royalty Rates (Mining Act Section 87) & Inspection Fee
+    body_content: `## 1. Statutory Royalty Rates (Mining Act Section 87) and Inspection Fee
 
 Under **Section 87 of the Mining Act (Cap. 123)**, mineral right holders and authorized dealers pay *ad valorem* royalties calculated on gross value at valuation/export, alongside a statutory **1% inspection and clearance fee** where applicable. Concessional rates incentivize domestic refining and beneficiation inside Tanzania.
 
 | Mineral Category | Indicative Royalty Rate | Notes |
 | --- | --- | --- |
-| Gold (non-refinery export), metallic minerals, rough gemstones & diamonds | **6%** | Gross value at valuation / export |
+| Gold (non-refinery export), metallic minerals, rough gemstones and diamonds | **6%** | Gross value at valuation / export |
 | Uranium minerals | **5%** | Statutory energy mineral tier |
 | Gold sold to approved domestic refineries | **4%** | Domestic value-addition incentive |
-| Industrial & building minerals (graphite, limestone, salt, gypsum, kaolin) | **3%** | Industrial & construction inputs |
-| Inspection & clearance fee | **1%** | Assessed where applicable on cleared consignments |
+| Industrial and building minerals (graphite, limestone, salt, gypsum, kaolin) | **3%** | Industrial and construction inputs |
+| Inspection and clearance fee | **1%** | Assessed where applicable on cleared consignments |
 
-## 2. Local Content Plans & Tanzanian Participation
+## 2. Local Content Plans and Tanzanian Participation
 
 The **Mining (Local Content) Regulations** require mineral right holders, contractors, and subcontractors to submit annual and five-year Local Content Plans to the Mining Commission prioritizing indigenous Tanzanian companies for drilling, assaying, engineering, goods supply, insurance, legal, and banking services.
 
-1. Prioritize indigenous Tanzanian firms in procurement tenders and submit quarterly procurement & employment returns.
+1. Prioritize indigenous Tanzanian firms in procurement tenders and submit quarterly procurement and employment returns.
 2. Maintain operational bank accounts with Tanzanian financial institutions and place mine insurance through locally registered insurers.
 3. Implement structured training, technology transfer, and succession plans for Tanzanian technical personnel.
 
-## 3. Integrity Pledge, NEMC EIA, TRA Clearance & LGA CSR Plans
+## 3. Integrity Pledge, NEMC EIA, TRA Clearance and LGA CSR Plans
 
 Good standing requires parallel compliance across four statutory pillars beyond the Mining Commission itself:
 
@@ -1136,12 +1136,12 @@ Kanuni za **Local Content** zinawataka wamiliki wa leseni na wakandarasi kuwasil
     id: 'seed-mineral-gem-houses-export',
     slug: 'mineral-gem-houses-valuation-gold-set-aside-export',
     title:
-      'Mineral & Gem Houses (Auction Centres), Valuation, Gold Set-Aside & Export Permits',
+      'Mineral and Gem Houses (Auction Centres), Valuation, Gold Set-Aside and Export Permits',
     pillar: 'compliance_trade',
-    subtopic_tag: 'Mineral Trade & Export',
+    subtopic_tag: 'Mineral Trade and Export',
     summary:
-      "Practical workflow for trading minerals lawfully through Tanzania's Mineral and Gem Houses (Masoko ya Madini), obtaining valuation & identification certificates, meeting domestic gold set-aside rules, and clearing export permits.",
-    body_content: `## 1. Mandatory Trading Through Masoko ya Madini & Buying Centres
+      "Practical workflow for trading minerals lawfully through Tanzania's Mineral and Gem Houses (Masoko ya Madini), obtaining valuation and identification certificates, meeting domestic gold set-aside rules, and clearing export permits.",
+    body_content: `## 1. Mandatory Trading Through Masoko ya Madini and Buying Centres
 
 To guarantee transparent pricing, accurate weighing, and lawful royalty collection, all primary miners, brokers, and dealers must trade minerals through officially established **Mineral Markets (Masoko ya Madini)**, **Mineral Buying Centres**, or designated **Gem Houses** supervised by the Mining Commission.
 
@@ -1149,7 +1149,7 @@ To guarantee transparent pricing, accurate weighing, and lawful royalty collecti
 2. Have lots weighed, assayed/sorted, and valued by authorized **Resident Mines Office (RMO)** and Government Mineral Valuers.
 3. Issue and retain the official **Mineral Identification / Valuation Certificate** before any transfer of title.
 
-## 2. Domestic Gold Set-Aside & Refinery Allocation Rules
+## 2. Domestic Gold Set-Aside and Refinery Allocation Rules
 
 Under Tanzania's domestic gold reserve and value-addition directives (including **Bank of Tanzania** domestic gold purchase frameworks and domestic refinery initiatives), gold producers and licensed dealers must comply with prevailing statutory allocation/set-aside percentages before clearing remaining bullion for export.
 
@@ -1183,7 +1183,7 @@ No raw, semi-processed, or refined minerals may exit Tanzania without an officia
         subtopic_tag: 'Biashara na Usafirishaji wa Madini',
         summary:
           'Utaratibu wa kisheria wa kuuza madini kupitia Masoko ya Madini na Vituo vya Ununuzi, kupata vyeti vya uthamini, kutekeleza masharti ya utengaji wa dhahabu ndani ya nchi na kupata vibali vya kusafirisha nje (Export Permits).',
-        source_authority: 'Tume ya Madini & Masoko ya Madini ya Mikoa',
+        source_authority: 'Tume ya Madini na Masoko ya Madini ya Mikoa',
         body_content: `## 1. Biashara Halali Kupitia Masoko ya Madini na Vituo vya Ununuzi
 
 Ili kuhakikisha uwazi wa bei, upimaji sahihi na ukusanyaji halali wa mrabaha, wachimbaji wote, madalali (Brokers) na wafanyabiashara (Dealers) lazima wafanye biashara ndani ya **Masoko ya Madini**, **Vituo vya Ununuzi** au **Nyumba za Vito (Gem Houses)** zinazosimamiwa na Tume ya Madini.
@@ -1218,7 +1218,7 @@ Hakuna madini ghafi, yaliyochenjuliwa nusu au yaliyosafishwa yanayoruhusiwa kuon
         ],
       },
     },
-    source_authority: 'Tume ya Madini & Regional Mineral Markets (Masoko ya Madini)',
+    source_authority: 'Tume ya Madini and Regional Mineral Markets (Masoko ya Madini)',
     read_time_minutes: 6,
     status: 'published',
     published_at: '2026-11-25T09:00:00Z',
@@ -1233,7 +1233,7 @@ Hakuna madini ghafi, yaliyochenjuliwa nusu au yaliyosafishwa yanayoruhusiwa kuon
     subtopic_tag: 'Transaction Due Diligence',
     summary:
       'Essential verification protocol for investors, JV desks, and off-takers evaluating Tanzanian tenements—covering live cadastre confirmation, holder standing, expiry windows, surface-right consent, and encumbrances.',
-    body_content: `## 1. Verify Licence Number & Holder Standing on portal.madini.go.tz
+    body_content: `## 1. Verify Licence Number and Holder Standing on portal.madini.go.tz
 
 Never rely solely on scanned PDF copies of licence certificates during JV, farm-in, acquisition, or off-take negotiations. Independently cross-check the exact licence code (\`PML\`, \`PL\`, \`ML\`, or \`SML\`) against the **Mining Commission Online Cadastre** and request an official **Search Certificate** from the Mining Commission.
 
@@ -1241,7 +1241,7 @@ Never rely solely on scanned PDF copies of licence certificates during JV, farm-
 2. Verify current status is **Active** (not Suspended, Expired, Defaulted, or Cancelled) and confirm exact granted area coordinates.
 3. Check whether any competing application or partial relinquishment affects the mineralized target zone.
 
-## 2. Audit Expiry Windows, Rent Arrears & Encumbrances
+## 2. Audit Expiry Windows, Rent Arrears and Encumbrances
 
 A tenement nearing expiration without a timely renewal filing or carrying unpaid annual rent arrears creates immediate title risk. Equally, third-party caveats, mortgages, or prior unapproved option agreements can block Mining Commission consent to assign or form a joint venture.
 
@@ -1249,7 +1249,7 @@ A tenement nearing expiration without a timely renewal filing or carrying unpaid
 2. Request official **GePG annual rent payment history** and **TRA tax clearance** confirming zero arrears.
 3. Verify via Mining Commission registry search that no registered charge, caveat, dispute, or prior transfer encumbers the tenement.
 
-## 3. Confirm Surface-Right Consent, NEMC Status & Ministerial Approvals
+## 3. Confirm Surface-Right Consent, NEMC Status and Ministerial Approvals
 
 Mineral rights under Cap. 123 are separate from surface land occupancy rights. Before committing drilling or development capital, confirm lawful landowner access agreements, village council minutes, **NEMC EIA** standing, and whether Mining Commission or Ministerial consent is required for the proposed transfer or change of control.
 
@@ -1271,7 +1271,7 @@ Mineral rights under Cap. 123 are separate from surface land occupancy rights. B
         subtopic_tag: 'Uhakiki Kabla ya Mkataba',
         summary:
           'Hatua muhimu za uhakiki kwa wawekezaji, washirika wa JV na wanunuzi wa madini wanaotathmini leseni za Tanzania—uhakiki wa namba ya leseni, hadhi ya mmiliki, muda wa uhuishaji, ridhaa ya ardhi na madeni.',
-        source_authority: 'Dawati la Uzingatiaji MineConnect & Kadasta ya Tume ya Madini',
+        source_authority: 'Dawati la Uzingatiaji MineConnect na Kadasta ya Tume ya Madini',
         body_content: `## 1. Hakiki Namba ya Leseni na Hadhi ya Mmiliki kwenye portal.madini.go.tz
 
 Usitegemee nakala za PDF za leseni pekee wakati wa majadiliano ya ubia (JV), ununuzi wa mradi au mkataba wa off-take. Hakiki mwenyewe namba halisi ya leseni (\`PML\`, \`PL\`, \`ML\` au \`SML\`) kwenye **Kadasta ya Mtandaoni ya Tume ya Madini** na uombe **Cheti rasmi cha Upekuzi (Search Certificate)** kutoka Tume ya Madini.
@@ -1296,13 +1296,13 @@ Haki ya madini chini ya Sura ya 123 ni tofauti na umiliki wa ardhi ya juu. Kabla
         checklist: [
           'Hakiki namba ya leseni na majira moja kwa moja kwenye portal.madini.go.tz na upate Search Certificate rasmi',
           'Linganisha jina la mmiliki na rekodi za BRELA au NIDA',
-          'Thibitisha leseni iko Active na ndani ya muda wa uhuishaji (miezi 3 PML / miezi 6 ML & SML)',
+          'Thibitisha leseni iko Active na ndani ya muda wa uhuishaji (miezi 3 PML / miezi 6 ML na SML)',
           'Kagua risiti za GePG za pango la mwaka na thibitisha hakuna malimbikizo wala vizuizi vya kisheria',
           'Hakiki ridhaa ya wamiliki wa ardhi ya juu, cheti cha NEMC EIA na vibali vya uhamisho vya Tume ya Madini',
         ],
       },
     },
-    source_authority: 'MineConnect Compliance Desk & Tume ya Madini Cadastre',
+    source_authority: 'MineConnect Compliance Desk and Tume ya Madini Cadastre',
     read_time_minutes: 5,
     status: 'published',
     published_at: '2026-11-24T09:00:00Z',
@@ -1311,18 +1311,18 @@ Haki ya madini chini ya Sura ya 123 ni tofauti na umiliki wa ardhi ya juu. Kabla
   {
     id: 'seed-mining-education-tanzania',
     slug: 'accredited-mining-geoscience-education-tanzania',
-    title: 'Accredited Mining & Geoscience Education in Tanzania',
+    title: 'Accredited Mining and Geoscience Education in Tanzania',
     pillar: 'mining_education',
-    subtopic_tag: 'Universities, Institutes & Careers',
+    subtopic_tag: 'Universities, Institutes and Careers',
     summary:
       "Structured directory of Tanzania's premier mining engineering, metallurgy, and geoscience training pathways—featuring UDSM School of Mines and Geosciences (SoMG), MRI Dodoma, VETA mining trades, and ERB/TGS professional registration.",
     body_content: `## 1. University of Dar es Salaam — School of Mines and Geosciences (SoMG)
 
 The **University of Dar es Salaam — School of Mines and Geosciences (SoMG)** is Tanzania's flagship university centre for higher education, research, and technical consultancy in earth sciences and mineral resource engineering. SoMG offers five accredited **4-year undergraduate Bachelor of Science** programmes alongside postgraduate MSc and PhD tracks:
 
-1. **BSc in Mining Engineering (4 years)** — surface & underground mine design, rock mechanics, drilling & blasting, mine ventilation, and mineral economics.
+1. **BSc in Mining Engineering (4 years)** — surface and underground mine design, rock mechanics, drilling and blasting, mine ventilation, and mineral economics.
 2. **BSc in Metallurgy and Mineral Processing Engineering (4 years)** — comminution, flotation, hydrometallurgy, pyrometallurgy, plant design, and tailings engineering.
-3. **BSc in Geology (4 years)** — regional & structural geology, mineralogy, petrology, stratigraphy, and mineral exploration mapping.
+3. **BSc in Geology (4 years)** — regional and structural geology, mineralogy, petrology, stratigraphy, and mineral exploration mapping.
 4. **BSc in Engineering Geology (4 years)** — geotechnical site investigation, slope stability, hydrogeology, and mine infrastructure foundations.
 5. **BSc in Geology and Geothermal Resources (4 years)** — geothermal exploration, rift-basin geology, geochemistry, and renewable subsurface energy.
 
@@ -1330,18 +1330,18 @@ The **University of Dar es Salaam — School of Mines and Geosciences (SoMG)** i
 
 Operating under the Ministry of Minerals in Dodoma, the **Mineral Resources Institute (MRI)** trains operational technicians and diploma specialists essential to active mine sites, assay laboratories, and regional mineral markets:
 
-- **Certificate & Diploma programmes** in Exploration and Mining Geology, Mining Engineering, Mineral Processing Engineering, and Environmental Engineering in Mining.
+- **Certificate and Diploma programmes** in Exploration and Mining Geology, Mining Engineering, Mineral Processing Engineering, and Environmental Engineering in Mining.
 - **Specialized practical tracks** in gemology, lapidary, mine surveying, and geoscience laboratory operations.
 
-## 3. VETA Mining Trades & Artisanal Skills Centres
+## 3. VETA Mining Trades and Artisanal Skills Centres
 
 The **Vocational Education and Training Authority (VETA)** and regional Centres of Excellence in key mining zones (including Shinyanga, Geita, Mara, and Dodoma) deliver hands-on vocational certification for heavy plant operators, blasters, drill rig assistants, mine electricians, welders, and occupational safety technicians.
 
-## 4. Professional Registration Pathways (ERB & TGS)
+## 4. Professional Registration Pathways (ERB and TGS)
 
 Graduates entering commercial mining projects, consulting, or statutory reporting should pursue formal accreditation:
 
-- **Engineers Registration Board (ERB):** Mandatory statutory registration for Graduate, Professional, and Consulting Mining & Mineral Processing Engineers practising in Tanzania.
+- **Engineers Registration Board (ERB):** Mandatory statutory registration for Graduate, Professional, and Consulting Mining and Mineral Processing Engineers practising in Tanzania.
 - **Tanzania Geological Society (TGS):** National professional body advancing geoscience standards, continuing professional development (CPD), and ethical exploration practice.
 
 > **Advisory Notice:** Programme entry requirements, TCU/NACTVET accreditation updates, and intake calendars are governed by the respective institutions. Verify current prospectuses directly with UDSM SoMG, MRI Dodoma, VETA, ERB, and TGS.`,
@@ -1377,14 +1377,14 @@ Graduates entering commercial mining projects, consulting, or statutory reportin
 
 Chini ya Wizara ya Madini jijini Dodoma, **Chuo cha Madini (MRI)** kinafundisha mafundi sanifu na wataalamu wa diploma wanaohitajika moja kwa moja migodini, kwenye maabara za upimaji madini na masoko ya madini ya mikoa:
 
-- **Astashahada na Stashahada (Certificate & Diploma)** katika Exploration & Mining Geology, Mining Engineering, Mineral Processing Engineering na Environmental Engineering in Mining.
-- **Mafunzo ya vitendo** katika utambuzi na ukataji vito (gemology & lapidary), upimaji wa migodi na maabara za jiolojia.
+- **Astashahada na Stashahada (Certificate and Diploma)** katika Exploration and Mining Geology, Mining Engineering, Mineral Processing Engineering na Environmental Engineering in Mining.
+- **Mafunzo ya vitendo** katika utambuzi na ukataji vito (gemology and lapidary), upimaji wa migodi na maabara za jiolojia.
 
 ## 3. Mafunzo ya Ufundi Stadi ya VETA kwa Sekta ya Madini
 
 **Mamlaka ya Elimu na Mafunzo ya Ufundi Stadi (VETA)** kupitia vituo vya kanda katika mikoa ya madini (ikiwemo Shinyanga, Geita, Mara na Dodoma) hutoa vyeti vya vitendo kwa waendeshaji mitambo mikubwa, wataalamu wa vilipuzi (blasters), wasaidizi wa mitambo ya uchorongaji, mafundi umeme wa migodi, wachomeleaji na wataalamu wa usalama kazini.
 
-## 4. Usajili wa Kitaaluma (ERB & TGS)
+## 4. Usajili wa Kitaaluma (ERB and TGS)
 
 Wahitimu wanaoingia kwenye miradi ya kibiashara, ushauri elekezi au uandaaji wa ripoti za kisheria wanapaswa kukamilisha usajili wa kitaaluma:
 
@@ -1410,25 +1410,25 @@ Wahitimu wanaoingia kwenye miradi ya kibiashara, ushauri elekezi au uandaaji wa 
   {
     id: 'seed-tume-madini-tmic-brief',
     slug: 'tume-ya-madini-licensing-guidance-small-scale-mining-brief',
-    title: 'Tume ya Madini Licensing Guidance & Small-Scale Mining Investment Brief',
+    title: 'Tume ya Madini Licensing Guidance and Small-Scale Mining Investment Brief',
     pillar: 'sector_news',
-    subtopic_tag: 'Commission Notice & Sector Brief',
+    subtopic_tag: 'Commission Notice and Sector Brief',
     summary:
-      'Dated sector briefing highlighting Mining Commission online licensing guidance for small- and medium-scale operators, indicative mineral pricing reference discipline, and key investment priorities spotlighted at the Tanzania Mining & Investment Conference (TMIC).',
-    body_content: `## Mining Commission Digital Licensing & Compliance Emphasis
+      'Dated sector briefing highlighting Mining Commission online licensing guidance for small- and medium-scale operators, indicative mineral pricing reference discipline, and key investment priorities spotlighted at the Tanzania Mining and Investment Conference (TMIC).',
+    body_content: `## Mining Commission Digital Licensing and Compliance Emphasis
 
 **Tume ya Madini** continues to emphasize end-to-end digital compliance through [portal.madini.go.tz](https://portal.madini.go.tz)—encouraging Primary Mining Licence (\`PML\`) holders, cooperatives, and medium-scale developers to keep annual rent accounts current, file timely quarterly production returns, and utilize official Regional Mineral Markets (**Masoko ya Madini**) for all bullion and gemstone transactions.
 
-## Indicative Mineral Pricing & Transparent Off-Take Benchmarks
+## Indicative Mineral Pricing and Transparent Off-Take Benchmarks
 
 Transparent pricing remains central to small-scale mining bankability. Operators and buyers should benchmark local transactions against official Tume ya Madini indicative prices alongside international LBMA/LME spot references, factoring in assay purity, statutory Section 87 royalties, domestic refinery incentives, and refining/logistics spreads.
 
 1. Cross-check daily gold, copper, and industrial mineral reference prices on **MineConnect Markets** before negotiating off-take terms.
 2. Confirm independent fire-assay or XRF purity certificates at regional Mineral Markets prior to valuation.
 
-## Tanzania Mining & Investment Conference (TMIC) Investment Priorities
+## Tanzania Mining and Investment Conference (TMIC) Investment Priorities
 
-Key themes highlighted across recent **Tanzania Mining & Investment Conference (TMIC)** dialogues include:
+Key themes highlighted across recent **Tanzania Mining and Investment Conference (TMIC)** dialogues include:
 
 - Accelerating domestic mineral value addition (refining, smelting, and lapidary).
 - De-risking critical and battery minerals (graphite, nickel, rare earths, lithium).
@@ -1449,10 +1449,10 @@ Key themes highlighted across recent **Tanzania Mining & Investment Conference (
       sw: {
         title:
           'Mwongozo wa Leseni wa Tume ya Madini na Taarifa ya Uwekezaji kwa Uchimbaji Mdogo',
-        subtopic_tag: 'Taarifa ya Tume & Habari za Sekta',
+        subtopic_tag: 'Taarifa ya Tume na Habari za Sekta',
         summary:
           'Taarifa yenye tarehe ya sekta inayoangazia miongozo ya leseni mtandaoni ya Tume ya Madini kwa wachimbaji wadogo na wa kati, matumizi ya bei elekezi za madini na vipaumbele vya uwekezaji vya Mkutano wa Madini na Uwekezaji Tanzania (TMIC).',
-        source_authority: 'Wizara ya Madini & Tume ya Madini · Muhtasari wa TMIC',
+        source_authority: 'Wizara ya Madini na Tume ya Madini · Muhtasari wa TMIC',
         body_content: `## Msisitizo wa Tume ya Madini juu ya Leseni za Kidijitali na Uzingatiaji
 
 **Tume ya Madini** inaendelea kusisitiza matumizi kamili ya mfumo wa kidijitali kupitia [portal.madini.go.tz](https://portal.madini.go.tz)—ikiwahimiza wamiliki wa leseni za uchimbaji mdogo (\`PML\`), vyama vya ushirika na waendelezaji wa kati kulipa ada za pango la mwaka kwa wakati, kuwasilisha taarifa za uzalishaji za robo mwaka na kutumia **Masoko ya Madini ya Mikoa** kwa miamala yote ya dhahabu na vito.
@@ -1466,7 +1466,7 @@ Uwazi wa bei ni msingi mkuu wa kuaminika kifedha kwa wachimbaji wadogo. Wachimba
 
 ## Vipaumbele vya Uwekezaji vya Mkutano wa Madini na Uwekezaji Tanzania (TMIC)
 
-Mada kuu zilizopewa kipaumbele katika mijadala ya **Tanzania Mining & Investment Conference (TMIC)** ni pamoja na:
+Mada kuu zilizopewa kipaumbele katika mijadala ya **Tanzania Mining and Investment Conference (TMIC)** ni pamoja na:
 
 - Kuharakisha uongezaji thamani wa madini ndani ya nchi (usafishaji, uyeyushaji na ukataji vito).
 - Kukuza uwekezaji katika madini mkakati na ya betri (graphite, nickel, rare earths, lithium).
@@ -1482,7 +1482,7 @@ Mada kuu zilizopewa kipaumbele katika mijadala ya **Tanzania Mining & Investment
         ],
       },
     },
-    source_authority: 'Ministry of Minerals & Tume ya Madini · TMIC Brief',
+    source_authority: 'Ministry of Minerals and Tume ya Madini · TMIC Brief',
     read_time_minutes: 4,
     status: 'published',
     published_at: '2026-12-02T08:00:00Z',

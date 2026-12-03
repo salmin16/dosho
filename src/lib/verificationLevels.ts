@@ -46,7 +46,7 @@ export const VERIFICATION_LEVELS: Record<
   L1: {
     code: 'L1',
     level: 1,
-    title: 'Identity & Documents',
+    title: 'Identity and Documents',
     short: 'KYC checked',
     pilotListingQuota: 3,
     description:
@@ -69,7 +69,7 @@ export const VERIFICATION_LEVELS: Record<
     description:
       'Available licence or right information is checked against appropriate authoritative records or documents.',
     checksPerformed: [
-      'Licence reference & holder match',
+      'Licence reference and holder match',
       'Status, issue and expiry dates',
       'Area / coordinates consistency',
     ],
@@ -86,7 +86,7 @@ export const VERIFICATION_LEVELS: Record<
     description:
       'A qualified professional has reviewed the supplied technical evidence — sampling, assays and reports.',
     checksPerformed: [
-      'Sampling & assay chain of custody',
+      'Sampling and assay chain of custody',
       'Laboratory certificates',
       'Consistency of technical reports',
     ],
@@ -97,14 +97,14 @@ export const VERIFICATION_LEVELS: Record<
   L4: {
     code: 'L4',
     level: 4,
-    title: 'Site & Due Diligence',
+    title: 'Site and Due Diligence',
     short: 'Site visited',
     pilotListingQuota: 1,
     description:
       'Site visit and/or specialist due diligence has been commissioned and completed for a client.',
     checksPerformed: [
       'Independent site visit',
-      'Community & access observations',
+      'Community and access observations',
       'Specialist due-diligence report',
     ],
     limitsOfLevel:
@@ -184,7 +184,7 @@ export const VERIFICATION_DOCUMENT_CHECKLIST: Record<
     },
     {
       slotKey: 'l3_sampling_coc',
-      label: 'Sampling & Chain-of-Custody Log',
+      label: 'Sampling and Chain-of-Custody Log',
       required: true,
       hint: 'Field sampling ledger and sample dispatch / chain-of-custody records.',
     },
@@ -204,7 +204,7 @@ export const VERIFICATION_DOCUMENT_CHECKLIST: Record<
     },
     {
       slotKey: 'l4_community_access',
-      label: 'Community & Access Observations',
+      label: 'Community and Access Observations',
       required: true,
       hint: 'Summary of surface rights, road access, local leadership, and community standing.',
     },

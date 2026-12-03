@@ -79,7 +79,7 @@ export function PaidPublishingUpgradeCard({
   contextLabel:
     | 'Mining Opportunities'
     | 'Technical Services'
-    | 'Opportunities & Technical Services'
+    | 'Opportunities and Technical Services'
   accountState: 'free' | 'active' | 'dormant'
 }) {
   const { ui } = useLanguageUi()
@@ -90,7 +90,7 @@ export function PaidPublishingUpgradeCard({
       : contextLabel === 'Technical Services'
         ? ui('Technical Services', 'Huduma za Kiufundi', 'Servicios Técnicos')
         : ui(
-            'Opportunities & Technical Services',
+            'Opportunities and Technical Services',
             'Fursa na Huduma za Kiufundi',
             'Oportunidades y Servicios Técnicos',
           )
@@ -197,7 +197,7 @@ export interface OneTimeAccountVerificationCardProps {
   contextLabel:
     | 'Opportunities'
     | 'Technical Services'
-    | 'Opportunities & Technical Services'
+    | 'Opportunities and Technical Services'
   latestSubmission?: MyLatestVerificationSubmission | null
   onSubmitted?: () => void
   onToggleDraftWorkspace?: () => void
@@ -458,7 +458,7 @@ export function OneTimeAccountVerificationCard({
             >
               {draftWorkspaceOpen
                 ? ui('Hide Draft Workspace', 'Ficha Rasimu', 'Ocultar Borrador')
-                : ui('Prepare & Save Draft', 'Andaa na Hifadhi Rasimu', 'Preparar Borrador')}
+                : ui('Prepare and Save Draft', 'Andaa na Hifadhi Rasimu', 'Preparar Borrador')}
             </button>
           )}
           {verificationStatus === 'pending_review' && (

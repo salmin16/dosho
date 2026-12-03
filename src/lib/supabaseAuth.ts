@@ -3582,7 +3582,7 @@ export async function adminModerateEntity(params: {
             : 'hidden',
       approved: false,
       moderation_notes:
-        params.reason?.trim() || 'Paused & hidden from public discovery by administrator.',
+        params.reason?.trim() || 'Paused and hidden from public discovery by administrator.',
       reviewed_by: adminCheck.userId,
       reviewed_at: nowIso,
     }

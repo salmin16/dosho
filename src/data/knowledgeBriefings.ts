@@ -42,31 +42,31 @@ export const KNOWLEDGE_BRIEFINGS: readonly KnowledgeBriefing[] = [
           'Under Tanzania’s Mining Act (Cap. 123, as amended) and administered by the Mining Commission (Tume ya Madini), mineral rights are separated by operational purpose, capital scale, area ceiling, and ownership eligibility. A right to explore does not grant a right to mine, and a small-scale mining licence carries distinct citizenship rules compared to medium- and large-scale licences.',
         ],
         table: {
-          headers: ['Right', 'Permitted Activity', 'Scale & Tenure', 'Key Statutory Rule'],
+          headers: ['Right', 'Permitted Activity', 'Scale and Tenure', 'Key Statutory Rule'],
           rows: [
             {
               licence: 'PML',
-              permitted: 'Small-scale mining, extraction & mineral sales via licensed markets',
+              permitted: 'Small-scale mining, extraction and mineral sales via licensed markets',
               scaleTenure: 'Up to 10 ha per licence; 7-year renewable term',
               transferRule: 'Reserved for Tanzanian citizens / 100% citizen-owned entities; convertible to ML',
             },
             {
               licence: 'PL',
-              permitted: 'Exploration: mapping, geophysics, trenching & drilling only',
+              permitted: 'Exploration: mapping, geophysics, trenching and drilling only',
               scaleTenure: 'Up to 300 km²; 4-year initial term + statutory renewals',
               transferRule: 'No commercial extraction or ore sales allowed; Mining Commission consent required for transfer',
             },
             {
               licence: 'ML',
-              permitted: 'Medium-scale commercial extraction, processing & export',
+              permitted: 'Medium-scale commercial extraction, processing and export',
               scaleTenure: 'Up to 10 km²; US$100k–US$100M capex; 10-year renewable term',
-              transferRule: 'Requires ESIA certificate, feasibility study, Local Content Plan & Commission transfer consent',
+              transferRule: 'Requires ESIA certificate, feasibility study, Local Content Plan and Commission transfer consent',
             },
             {
               licence: 'SML',
-              permitted: 'Large-scale capital-intensive mining & integrated processing',
+              permitted: 'Large-scale capital-intensive mining and integrated processing',
               scaleTenure: 'Over US$100M capex; life-of-mine up to 25 years (renewable)',
-              transferRule: 'Cabinet/Ministerial framework, Mine Development Agreement & statutory 16% Government free-carried interest',
+              transferRule: 'Cabinet/Ministerial framework, Mine Development Agreement and statutory 16% Government free-carried interest',
             },
           ],
         },
@@ -191,7 +191,7 @@ export const KNOWLEDGE_BRIEFINGS: readonly KnowledgeBriefing[] = [
         heading: '4. Anchor settlement accounting to local unit rates (/g, /kg, /ct)',
         paragraphs: [
           'Transparent sales reconciliation is the cornerstone of trust in small-scale mining. Every pour, parcel, or concentrate shipment should be weighed and logged under dual-signatory control and settled against official Soko la Madini / Tume ya Madini sales receipts priced in local statutory units (/g for gold and silver, /kg for copper and industrial concentrates, /ct for gemstones).',
-          'Deduct statutory royalty (6% metallic/gemstones, 3% industrial minerals), the 1% clearing & inspection fee, and pre-approved operating costs transparently from gross sales proceeds before computing partner distributions—eliminating off-book side sales and reconciliation disputes.',
+          'Deduct statutory royalty (6% metallic/gemstones, 3% industrial minerals), the 1% clearing and inspection fee, and pre-approved operating costs transparently from gross sales proceeds before computing partner distributions—eliminating off-book side sales and reconciliation disputes.',
         ],
       },
       {

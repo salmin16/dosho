@@ -153,7 +153,7 @@ function SignUpRouteComponent() {
           </h1>
           <p className="mt-1.5 text-sm text-stone">
             {ui(
-              'Create your private mining & investment due-diligence workspace.',
+              'Create your private mining and investment due-diligence workspace.',
               'Fungua eneo lako binafsi la madini, fursa na uhakiki wa uwekezaji.',
               'Cree su espacio privado de minería e inversión en MineConnect.',
             )}
@@ -171,7 +171,7 @@ function SignUpRouteComponent() {
               role="alert"
               className="mt-4 rounded-md border border-danger/40 bg-danger/10 px-4 py-3 text-xs font-medium text-danger"
             >
-              Supabase environment variables (`VITE_SUPABASE_URL` &amp; `VITE_SUPABASE_ANON_KEY`) are not configured. Account creation requires an active Supabase connection.
+              Supabase environment variables (`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`) are not configured. Account creation requires an active Supabase connection.
             </div>
           )}
 

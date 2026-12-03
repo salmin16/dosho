@@ -735,7 +735,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
       if (res.ok) {
         setTranslationNotice(
           ui(
-            `Auto-translation generated from ${getLangDisplayName(res.sourceLang)} into English & Kiswahili. Review or customize below.`,
+            `Auto-translation generated from ${getLangDisplayName(res.sourceLang)} into English and Kiswahili. Review or customize below.`,
             `Tafsiri ya kiotomatiki imetengenezwa kutoka ${getLangDisplayName(res.sourceLang)} kwenda Kiingereza na Kiswahili. Hakiki au hariri hapa chini.`,
           ),
         )
@@ -1020,7 +1020,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
     if (
       !window.confirm(
         ui(
-          `Permanently delete "${localizedTitle}" from the Knowledge & News Desk?`,
+          `Permanently delete "${localizedTitle}" from the Knowledge and News Desk?`,
           `Futa kabisa "${localizedTitle}" kutoka Dawati la Maarifa na Habari?`,
         ),
       )
@@ -1067,7 +1067,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
       onFeedback({
         type: 'success',
         message: ui(
-          'All Knowledge Desk articles already have complete EN & SW translations.',
+          'All Knowledge Desk articles already have complete EN and SW translations.',
           'Taarifa zote za Dawati la Maarifa tayari zina tafsiri kamili za EN na SW.',
         ),
       })
@@ -1243,11 +1243,11 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             </span>
           </p>
           <h2 className="mt-1 font-display text-2xl font-medium text-[#1C1917] sm:text-3xl">
-            {ui('Knowledge & News Desk', 'Dawati la Maarifa na Habari')} ({articles.length})
+            {ui('Knowledge and News Desk', 'Dawati la Maarifa na Habari')} ({articles.length})
           </h2>
           <p className="mt-1 text-xs text-[#57534E] sm:text-sm">
             {ui(
-              'Write once in English or Kiswahili with rich Markdown, header & inline images, and supporting documents. MineConnect automatically translates every post between EN and SW on save for',
+              'Write once in English or Kiswahili with rich Markdown, header and inline images, and supporting documents. MineConnect automatically translates every post between EN and SW on save for',
               'Andika mara moja kwa Kiingereza au Kiswahili ukiwa na picha za jalada, picha za ndani na nyaraka za rejea. MineConnect hutafsiri kiotomatiki kati ya EN na SW unapohifadhi kwenye',
             )}{' '}
             <Link to="/knowledge" className="font-semibold text-[#B85D19] underline">
@@ -1967,7 +1967,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
           <div>
             <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
               {ui(
-                'Key Checklist & Requirements (Optional — 1 item per line)',
+                'Key Checklist and Requirements (Optional — 1 item per line)',
                 'Orodha ya Mahitaji Muhimu (Hiari — kipengele 1 kwa mstari)',
               )}
             </label>
@@ -2304,7 +2304,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                     ? ui('Auto-Translating (EN ↔ SW)...', 'Inatafsiri (EN ↔ SW)...')
                     : ui('Publishing...', 'Inahifadhi...')
                   : editor.id
-                    ? ui('Save & Sync Translations', 'Hifadhi na Tafsiri Kiotomatiki')
+                    ? ui('Save and Sync Translations', 'Hifadhi na Tafsiri Kiotomatiki')
                     : editor.status === 'published'
                       ? ui('Publish to Knowledge Desk', 'Chapisha kwenye Maarifa')
                       : ui('Save as Draft', 'Hifadhi kama Rasimu')}
@@ -2381,7 +2381,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
       {loading ? (
         <div className="py-12 text-center text-sm text-[#57534E]">
           {ui(
-            'Loading Knowledge & News Desk entries...',
+            'Loading Knowledge and News Desk entries...',
             'Inapakia taarifa za Dawati la Maarifa...',
           )}
         </div>

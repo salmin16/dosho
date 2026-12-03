@@ -59,7 +59,7 @@ const LICENCE_CLASS_NAMES: Record<string, string> = {
   PL: 'Prospecting Licence (PL — Mining Act Cap. 123)',
   ML: 'Mining Licence (ML — Medium-Scale Tenement)',
   SML: 'Special Mining Licence (SML — Large-Scale Tenement)',
-  'Processing Licence': 'Mineral Processing & Smelting Licence (Tume ya Madini)',
+  'Processing Licence': 'Mineral Processing and Smelting Licence (Tume ya Madini)',
 }
 
 function stableHash(seed: string): number {
@@ -168,9 +168,9 @@ export function buildServiceProviderDossier(
     regionLabel: `${provider.location}, Tanzania`,
     scopeSummary: provider.summary,
     licenceClass: 'PML · PL · ML · SML',
-    licenceClassFull: 'Accredited Technical Contractor (PML, PL, ML & SML Operations)',
+    licenceClassFull: 'Accredited Technical Contractor (PML, PL, ML and SML Operations)',
     licenceReference: contact.localContentRef,
-    licenceStatus: provider.verified ? 'Verified & Accredited' : 'Active Directory Member',
+    licenceStatus: provider.verified ? 'Verified and Accredited' : 'Active Directory Member',
     licenceDates: 'Valid 2026–2027 Mining Commission Cycle',
     areaLabel: `Operating Base: ${provider.location} · Nationwide Deployment`,
     verificationLevel: provider.verified ? 'L1' : 'L0',
@@ -182,9 +182,9 @@ export function buildServiceProviderDossier(
         detail: provider.services.join(' · '),
       },
       {
-        label: 'Assay & QA/QC Standards',
+        label: 'Assay and QA/QC Standards',
         detail:
-          'Chain-of-custody reporting aligned with Tanzania Mining Commission & JORC / NI 43-101 diligence expectations.',
+          'Chain-of-custody reporting aligned with Tanzania Mining Commission and JORC / NI 43-101 diligence expectations.',
       },
       {
         label: 'Local Content Compliance',
@@ -244,11 +244,11 @@ export function buildLiveServiceDossier(
     verificationAuthority: 'MineConnect Admin Governance Queue',
     complianceNotes: [
       {
-        label: 'Rate & Pricing Model',
+        label: 'Rate and Pricing Model',
         detail: service.rate_or_pricing_model,
       },
       {
-        label: 'Certifications & Credentials',
+        label: 'Certifications and Credentials',
         detail:
           service.certifications ||
           'BRELA registered technical firm · Mining Commission Local Content compliant',
@@ -322,7 +322,7 @@ export function buildLiveOpportunityDossier(
       mineralsOrCategory: [disciplineLabel],
       regionLabel: regionOnly,
       scopeSummary:
-        'Anonymized procurement & subcontracting demand preview from a verified Tanzanian mining operator.',
+        'Anonymized procurement and subcontracting demand preview from a verified Tanzanian mining operator.',
       licenceClass: 'Subcontract Tender',
       licenceClassFull: 'Procurement / Subcontract Tender',
       licenceReference: '',
@@ -390,7 +390,7 @@ export function buildLiveOpportunityDossier(
     licenceDates: `Submission Deadline: ${opp.deadline}`,
     verificationLevel: opp.approved || opp.status === 'active' ? 'L1' : 'L0',
     verificationStatus: 'Verified Counterparty',
-    verificationAuthority: 'MineConnect Moderation & Governance Desk',
+    verificationAuthority: 'MineConnect Moderation and Governance Desk',
     complianceNotes:
       opp.requirements.length > 0
         ? opp.requirements.map((req, idx) => ({
@@ -400,7 +400,7 @@ export function buildLiveOpportunityDossier(
         : [
             {
               label: 'Compliance Scope',
-              detail: 'Valid BRELA registration, TIN & Tanzania Mining Commission Local Content compliance.',
+              detail: 'Valid BRELA registration, TIN and Tanzania Mining Commission Local Content compliance.',
             },
           ],
     counterpartyName: opp.organization,
@@ -452,7 +452,7 @@ export function buildLiveProjectDossier(
       proj.approved || proj.status === 'VERIFIED' ? 'verified' : 'unverified',
     ),
     verificationStatus: 'Verified Counterparty',
-    verificationAuthority: 'MineConnect Cadastre & Compliance Queue',
+    verificationAuthority: 'MineConnect Cadastre and Compliance Queue',
     complianceNotes: [
       {
         label: 'Tenement Standing',

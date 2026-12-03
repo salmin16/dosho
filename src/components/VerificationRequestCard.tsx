@@ -382,7 +382,7 @@ export default function VerificationRequestCard({
                         <UploadCloud size={15} className="shrink-0 text-ochre" />
                         <span className="truncate font-mono text-[11px]">
                           {processing
-                            ? 'Checking & preparing...'
+                            ? 'Checking and preparing...'
                             : 'Upload PDF / Image (< 10 MB)'}
                         </span>
                       </label>
@@ -424,7 +424,7 @@ export default function VerificationRequestCard({
             className="btn-primary text-xs disabled:opacity-50"
           >
             {verifSubmitting
-              ? 'Uploading & Submitting...'
+              ? 'Uploading and Submitting...'
               : profile?.verification_status === 'pending'
                 ? `Update ${verifRequestedLevel} Request`
                 : `Submit ${verifRequestedLevel} Verification`}

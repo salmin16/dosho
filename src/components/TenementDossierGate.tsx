@@ -248,12 +248,12 @@ export default function TenementDossierGate({
       )
     : dossier.entityKind === 'service'
       ? ui(
-          'Service Specifications & Counterparty Dossier',
+          'Service Specifications and Counterparty Dossier',
           'Maelezo ya Huduma na Faili la Mtoa Huduma',
           'Especificaciones del Servicio y Expediente',
         )
       : ui(
-          'Opportunity Specifications & Counterparty Dossier',
+          'Opportunity Specifications and Counterparty Dossier',
           'Maelezo ya Fursa na Faili la Leseni',
           'Especificaciones y Expediente de Contraparte',
         )
@@ -351,7 +351,7 @@ export default function TenementDossierGate({
                 <span className="truncate">{dossier.regionLabel}</span>
               </div>
               <p className="mt-0.5 text-[11px] text-[#57534E]">
-                District &amp; site coordinates hidden until unlocked
+                District and site coordinates hidden until unlocked
               </p>
             </div>
             <div className="min-w-0 rounded-xl border border-[#E6DFD3] bg-white p-3.5">
@@ -370,7 +370,7 @@ export default function TenementDossierGate({
             <div className="flex items-center gap-2 border-b border-[#E6DFD3] pb-3">
               <Lock size={16} className="text-[#B85D19]" />
               <h4 className="font-display text-lg font-medium text-[#1C1917] sm:text-xl">
-                Verified Counterparty &amp; Tender Deliverables Locked
+                Verified Counterparty and Tender Deliverables Locked
               </h4>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-[#3F3F46]">
@@ -389,7 +389,7 @@ export default function TenementDossierGate({
                 className="inline-flex min-h-[46px] w-full max-w-full items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-4 py-2.5 text-center text-sm font-semibold whitespace-normal break-words text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] sm:w-auto sm:px-5"
               >
                 <span className="min-w-0 break-words">
-                  Upgrade to Operator Pro to Reveal Counterparty, Full Scope &amp; Submit Bid
+                  Upgrade to Operator Pro to Reveal Counterparty, Full Scope and Submit Bid
                 </span>
                 <ArrowRight size={15} className="shrink-0" />
               </Link>
@@ -478,7 +478,7 @@ export default function TenementDossierGate({
             <span className="inline-flex min-w-0 items-center gap-1.5 break-words font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#1C1917]">
               <FileCheck2 size={13} className="shrink-0 text-[#B85D19]" />
               {ui(
-                'Public Scope & Technical Highlights',
+                'Public Scope and Technical Highlights',
                 'Muhtasari wa Wazi na Taarifa za Kiufundi',
                 'Alcance Público y Aspectos Técnicos',
               )}
@@ -495,7 +495,7 @@ export default function TenementDossierGate({
           {dossier.deliverables && dossier.deliverables.length > 0 && (
             <div className="mt-4 w-full max-w-full min-w-0 border-t border-[#EFEAE0] pt-3.5">
               <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
-                Tender Scope &amp; Deliverables ({dossier.deliverables.length})
+                Tender Scope and Deliverables ({dossier.deliverables.length})
               </span>
               <ul className="mt-2 space-y-1.5 text-xs text-[#3F3F46]">
                 {dossier.deliverables.map((item, idx) => (
@@ -539,7 +539,7 @@ export default function TenementDossierGate({
                 <Lock size={16} className="shrink-0 text-[#B85D19]" />
               )}
               <h4 className="font-display min-w-0 break-words text-lg font-medium text-[#1C1917] sm:text-xl">
-                Counterparty Contact &amp; Technical Dossier
+                Counterparty Contact and Technical Dossier
               </h4>
             </div>
             {hasUnlockedTier ? (
@@ -569,7 +569,7 @@ export default function TenementDossierGate({
                   <strong className="font-semibold text-[#1C1917]">
                     Institutional / JV Desk
                   </strong>{' '}
-                  (unlimited RFQs &amp; NDA data rooms) to unlock verified phone, email, licence
+                  (unlimited RFQs and NDA data rooms) to unlock verified phone, email, licence
                   references, private technical downloads, and direct RFQ logging.
                 </p>
               </div>
@@ -580,7 +580,7 @@ export default function TenementDossierGate({
                   onClick={onClose}
                   className="inline-flex min-h-[46px] w-full max-w-full items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-4 py-2.5 text-center text-sm font-semibold whitespace-normal break-words text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] sm:w-auto sm:px-5"
                 >
-                  <span>Upgrade to Unlock Contact &amp; RFQ</span>
+                  <span>Upgrade to Unlock Contact and RFQ</span>
                   <ArrowRight size={15} className="shrink-0" />
                 </Link>
               </div>
@@ -655,7 +655,7 @@ export default function TenementDossierGate({
 
                   <div className="min-w-0 rounded-lg border border-[#EFEAE0] bg-[#FAF8F5] px-3.5 py-2.5">
                     <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
-                      Registration &amp; Local Content
+                      Registration and Local Content
                     </dt>
                     <dd className="mt-1 break-words font-mono text-[11px] text-[#3F3F46] tabular-nums">
                       {resolvedRegistration} · {resolvedLocalContent}
@@ -732,7 +732,7 @@ export default function TenementDossierGate({
                         onClick={onClose}
                         className="mt-1 inline-block font-semibold underline"
                       >
-                        Open Incoming RFQs &amp; Inquiries in Dashboard →
+                        Open Incoming RFQs and Inquiries in Dashboard →
                       </Link>
                     </div>
                   </div>
@@ -797,7 +797,7 @@ export default function TenementDossierGate({
                     htmlFor="dossier-inquiry-message"
                     className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]"
                   >
-                    Scope, Commercial Terms &amp; Timeline *
+                    Scope, Commercial Terms and Timeline *
                   </label>
                   <textarea
                     id="dossier-inquiry-message"
