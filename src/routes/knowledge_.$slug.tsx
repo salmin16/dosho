@@ -7,12 +7,10 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
-  Compass,
   ExternalLink,
   FileCheck2,
   FileText,
   ShieldCheck,
-  Wrench,
 } from 'lucide-react'
 import KnowledgeRichBody from '../components/KnowledgeRichBody'
 import { useActiveLanguage, type LanguageCode } from '../i18n'
@@ -766,56 +764,6 @@ function KnowledgeArticleReaderPage() {
                     </Link>
                   )}
                 </div>
-              </div>
-            </div>
-
-            {/* Official Statutory Confirmation Footer */}
-            <div className="mt-7 rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] p-4 text-xs leading-relaxed text-[#57534E]">
-              <p className="break-words">
-                <strong className="font-semibold text-[#1C1917]">
-                  {copy.portalTitle}
-                </strong>{' '}
-                {copy.portalBody}{' '}
-                <a
-                  href="https://portal.madini.go.tz"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-[#B85D19] underline underline-offset-2 hover:text-[#9E4D12]"
-                >
-                  <span>portal.madini.go.tz</span>
-                  <ExternalLink size={11} />
-                </a>
-                .
-              </p>
-            </div>
-
-            {/* Contextual Platform Next Steps */}
-            <div className="mt-7 border-t border-[#E6DFD3] pt-6">
-              <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#B85D19]">
-                {copy.applyEyebrow}
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2.5">
-                <Link
-                  to="/opportunities"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
-                >
-                  <Compass size={14} />
-                  <span>{copy.opportunities}</span>
-                </Link>
-                <Link
-                  to="/services"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#1C1917] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] transition hover:bg-[#1C1917] hover:text-[#FAF8F5]"
-                >
-                  <Wrench size={14} />
-                  <span>{copy.services}</span>
-                </Link>
-                <Link
-                  to="/verification"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] px-4 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
-                >
-                  <ShieldCheck size={14} />
-                  <span>{copy.verification}</span>
-                </Link>
               </div>
             </div>
           </div>
