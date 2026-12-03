@@ -38,6 +38,42 @@ export function Logo({ light = false }: { light?: boolean }) {
   )
 }
 
+/**
+ * Classic centered vertical MineConnect brand lockup (emblem on top, wordmark below)
+ * for Login and Create Account authentication cards.
+ */
+export function StackedBrandLockup() {
+  return (
+    <div className="mb-5 flex flex-col items-center border-b border-[#E6DFD3] pb-4 text-center">
+      <Link
+        to="/"
+        aria-label="MineConnect Home"
+        className="group inline-flex flex-col items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B85D19]"
+      >
+        <svg
+          viewBox="0 0 32 32"
+          className="h-10 w-10 shrink-0 shadow-2xs transition-transform duration-200 group-hover:scale-[1.03]"
+          aria-hidden="true"
+        >
+          <rect width="32" height="32" rx="7" fill="#B85D19" />
+          <path
+            d="M6 23 L12.5 10 L16 17 L19.5 10 L26 23"
+            fill="none"
+            stroke="#FAF8F5"
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          <circle cx="16" cy="23" r="1.9" fill="#D6A443" />
+        </svg>
+        <span className="font-display text-xl font-semibold leading-none tracking-tight text-[#1C1917]">
+          Mine<span className="text-[#B85D19]">Connect</span>
+        </span>
+      </Link>
+    </div>
+  )
+}
+
 export default function Header({ overlay = false }: { overlay?: boolean }) {
   const { tStatic: t, ui } = useLanguageUi()
   const { session, isAdmin } = useAuthState()

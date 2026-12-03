@@ -11,6 +11,7 @@ import {
   Mail,
 } from 'lucide-react'
 import { useLanguageUi } from '../i18n'
+import { StackedBrandLockup } from '../components/Header'
 import TurnstileWidget, {
   isTurnstileEnabled,
   type TurnstileWidgetHandle,
@@ -280,15 +281,19 @@ function LoginRouteComponent() {
             : null
 
   return (
-    <div data-language={lang} className="min-h-[100dvh] bg-paper pb-20 pt-24 text-ink sm:pt-28">
-      <div className="mx-auto max-w-md px-4 sm:px-5">
-        <div className="rounded-xl border border-ink/12 bg-[#FCFBF8] p-6 shadow-sm sm:p-8">
+    <div
+      data-language={lang}
+      className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#F3EFE6] pb-16 pt-20 text-[#1C1917] sm:pt-24"
+    >
+      <div className="mx-auto w-full max-w-[1920px] px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-md min-w-0 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 shadow-sm sm:p-8">
+          <StackedBrandLockup />
           {mode === 'signin' ? (
             <>
-              <h1 className="font-display text-3xl font-semibold text-ink">
+              <h1 className="font-display break-words text-3xl font-semibold text-[#1C1917]">
                 {ui('Login', 'Ingia', 'Iniciar sesión')}
               </h1>
-              <p className="mt-1.5 text-sm text-stone">
+              <p className="mt-1.5 break-words text-sm text-[#57534E]">
                 {ui(
                   'Access your MineConnect investor and operator workspace.',
                   'Fungua eneo lako la kazi la mwekezaji na mwendeshaji wa MineConnect.',

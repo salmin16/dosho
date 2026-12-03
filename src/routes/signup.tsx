@@ -2,6 +2,7 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Eye, EyeOff, Loader2, Lock, Mail, User } from 'lucide-react'
 import { useLanguageUi } from '../i18n'
+import { StackedBrandLockup } from '../components/Header'
 import { signUpWithEmail, useAuthState } from '../lib/supabaseAuth'
 import { formatSafeUserError } from '../lib/verifyTurnstileClient'
 import { validateSignUpPayload } from '../lib/validations/auth'
@@ -137,21 +138,37 @@ function SignUpRouteComponent() {
 
   const reasonBanner =
     reason === 'list_project'
-      ? 'Mandatory Membership Required: Please create a member account or sign in before listing a mining project.'
+      ? ui(
+          'Mandatory Membership Required: Please create a member account or sign in before listing a mining project.',
+          'Uanachama Unahitajika: Tafadhali fungua akaunti ya mwanachama au ingia kabla ya kuchapisha mradi wa madini.',
+          'Membresía obligatoria: Cree una cuenta o inicie sesión antes de publicar un proyecto minero.',
+        )
       : reason === 'request_quote'
-        ? 'Mandatory Membership Required: Please create a member account or sign in to request a service quote.'
+        ? ui(
+            'Mandatory Membership Required: Please create a member account or sign in to request a service quote.',
+            'Uanachama Unahitajika: Tafadhali fungua akaunti ya mwanachama au ingia ili kuomba nukuu ya huduma.',
+            'Membresía obligatoria: Cree una cuenta o inicie sesión para solicitar una cotización.',
+          )
         : reason === 'membership_required'
-          ? 'Mandatory Membership Required: Access to MineConnect marketplace streams, maps, and due-diligence tools requires an authenticated member account.'
+          ? ui(
+              'Mandatory Membership Required: Access to MineConnect marketplace streams, maps, and due-diligence tools requires an authenticated member account.',
+              'Uanachama Unahitajika: Kufikia fursa, ramani na zana za uhakiki za MineConnect kunahitaji akaunti iliyothibitishwa.',
+              'Membresía obligatoria: El acceso a MineConnect requiere una cuenta de miembro autenticada.',
+            )
           : null
 
   return (
-    <div data-language={lang} className="min-h-[100dvh] bg-paper pb-20 pt-24 text-ink sm:pt-28">
-      <div className="mx-auto max-w-md px-4 sm:px-5">
-        <div className="rounded-xl border border-ink/12 bg-[#FCFBF8] p-6 shadow-sm sm:p-8">
-          <h1 className="font-display text-3xl font-semibold text-ink">
+    <div
+      data-language={lang}
+      className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#F3EFE6] pb-16 pt-20 text-[#1C1917] sm:pt-24"
+    >
+      <div className="mx-auto w-full max-w-[1920px] px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-md min-w-0 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 shadow-sm sm:p-8">
+          <StackedBrandLockup />
+          <h1 className="font-display break-words text-3xl font-semibold text-[#1C1917]">
             {ui('Create an account', 'Fungua akaunti', 'Crear una cuenta')}
           </h1>
-          <p className="mt-1.5 text-sm text-stone">
+          <p className="mt-1.5 break-words text-sm text-[#57534E]">
             {ui(
               'Create your private mining and investment due-diligence workspace.',
               'Fungua eneo lako binafsi la madini, fursa na uhakiki wa uwekezaji.',
