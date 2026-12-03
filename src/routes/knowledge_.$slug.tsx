@@ -168,7 +168,6 @@ interface ReturnTargetInfo {
   useHistoryBack: boolean
   buttonLabel: string
   destinationName: string | null
-  isKnowledgeAll: boolean
 }
 
 function getSameOriginReferrerPath(currentSlug: string): string | undefined {
@@ -228,7 +227,6 @@ function resolveReturnTarget({
         useHistoryBack,
         buttonLabel: copy.returnTo(label),
         destinationName: label,
-        isKnowledgeAll: false,
       }
     }
     return {
@@ -236,7 +234,6 @@ function resolveReturnTarget({
       useHistoryBack,
       buttonLabel: copy.returnTo(copy.deskLabel),
       destinationName: copy.deskLabel,
-      isKnowledgeAll: true,
     }
   }
 
@@ -246,7 +243,6 @@ function resolveReturnTarget({
       useHistoryBack,
       buttonLabel: copy.returnTo(copy.returnAdmin),
       destinationName: copy.returnAdmin,
-      isKnowledgeAll: false,
     }
   }
 
@@ -255,7 +251,6 @@ function resolveReturnTarget({
     useHistoryBack,
     buttonLabel: copy.returnPrevious,
     destinationName: null,
-    isKnowledgeAll: false,
   }
 }
 
@@ -499,42 +494,6 @@ function KnowledgeArticleReaderPage() {
       className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#F3EFE6] pb-20 pt-[84px] text-[#1C1917]"
     >
       <div className="mx-auto w-full max-w-3xl min-w-0 px-4 py-6 sm:px-6 lg:py-10">
-        {/* Top Smart Return Control & Clickable Pillar Breadcrumb */}
-        <nav
-          aria-label="Breadcrumb"
-          className="mb-6 flex flex-wrap items-center justify-between gap-3"
-        >
-          <button
-            type="button"
-            onClick={handleReturn}
-            className="inline-flex min-h-[38px] max-w-full min-w-0 items-center gap-2 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-3.5 py-1.5 font-sans text-xs font-semibold text-[#1C1917] shadow-2xs transition hover:border-[#B85D19] hover:text-[#B85D19]"
-          >
-            <ArrowLeft size={14} className="shrink-0 text-[#B85D19]" />
-            <span className="min-w-0 break-words text-left">
-              {returnTarget.buttonLabel}
-            </span>
-          </button>
-
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-sans text-xs font-medium text-[#57534E]">
-            <Link
-              to="/knowledge"
-              className="transition hover:text-[#B85D19]"
-            >
-              {copy.deskLabel}
-            </Link>
-            <span aria-hidden="true" className="text-[#C7BEB0]">
-              /
-            </span>
-            <Link
-              to="/knowledge"
-              search={{ pillar: article.pillar }}
-              className="truncate text-[#B85D19] transition hover:underline"
-            >
-              {pillarMeta.label}
-            </Link>
-          </div>
-        </nav>
-
         {/* Main Editorial Reader Card */}
         <article className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] shadow-2xs">
           <div className="p-5 sm:p-8 lg:p-10">
@@ -745,7 +704,7 @@ function KnowledgeArticleReaderPage() {
                   </p>
                 </div>
 
-                <div className="flex min-w-0 shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="flex min-w-0 shrink-0 items-center">
                   <button
                     type="button"
                     onClick={handleReturn}
@@ -756,15 +715,6 @@ function KnowledgeArticleReaderPage() {
                       {returnTarget.buttonLabel}
                     </span>
                   </button>
-
-                  {!returnTarget.isKnowledgeAll && (
-                    <Link
-                      to="/knowledge"
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] px-4 py-2.5 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] sm:w-auto"
-                    >
-                      <span>{copy.allPillars}</span>
-                    </Link>
-                  )}
                 </div>
               </div>
             </div>
@@ -824,19 +774,9 @@ function KnowledgeArticleReaderPage() {
         {/* Related Briefs in the Same Pillar */}
         {related.length > 0 && (
           <section className="mt-10">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-xl font-medium text-[#1C1917] sm:text-2xl">
-                {copy.moreIn(pillarMeta.label)}
-              </h2>
-              <Link
-                to="/knowledge"
-                search={{ pillar: article.pillar }}
-                className="inline-flex items-center gap-1 font-sans text-xs font-semibold text-[#B85D19] hover:underline"
-              >
-                <span>{pillarMeta.shortLabel}</span>
-                <ArrowRight size={13} />
-              </Link>
-            </div>
+            <h2 className="font-display text-xl font-medium text-[#1C1917] sm:text-2xl">
+              {copy.moreIn(pillarMeta.label)}
+            </h2>
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
               {related.map((item) => (
                 <Link
