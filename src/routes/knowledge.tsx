@@ -554,7 +554,7 @@ function KnowledgeDeskPage() {
             </p>
             <h1 className="mt-1.5 font-display break-words text-2xl font-light leading-[1.08] tracking-tight text-[#1C1917] sm:text-4xl">
               {copy.heroLead}
-              <em className="italic text-[#B85D19]">{copy.heroAccent}</em>
+              <em className="italic">{copy.heroAccent}</em>
             </h1>
           </div>
 

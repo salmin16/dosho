@@ -151,7 +151,7 @@ function VerificationPage() {
             </p>
             <h1 className="mt-3 font-display text-4xl font-light leading-[1.06] tracking-tight text-[#1C1917] sm:text-5xl lg:text-6xl">
               {ui('Verify your account once,', 'Thibitisha akaunti yako mara moja,', 'Verifique su cuenta una vez,')}{' '}
-              <em className="italic text-[#B85D19]">
+              <em className="italic">
                 {ui('publish freely', 'chapisha kwa uhuru', 'publique libremente')}
               </em>
             </h1>

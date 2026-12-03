@@ -519,19 +519,19 @@ export default function MineralPricesBoard({
           {/* Compact Masthead & Segmented Terminal View Switcher */}
           <div className="flex flex-col justify-between gap-4 border-b border-paper/12 pb-5 lg:flex-row lg:items-end">
             <div className="min-w-0">
-              <h1 className="font-display text-3xl font-light leading-[1.08] text-paper sm:text-4xl">
+              <h1 className="font-display text-3xl font-light leading-[1.08] text-white sm:text-4xl">
                 {language === 'sw' ? (
                   <>
-                    Kituo cha <em className="italic text-gold">Bei Elekezi za Madini</em>
+                    Kituo cha <em className="italic">Bei Elekezi za Madini</em>
                   </>
                 ) : language === 'es' ? (
                   <>
-                    Terminal de <em className="italic text-gold">Precios de Minerales</em>
+                    Terminal de <em className="italic">Precios de Minerales</em>
                   </>
                 ) : (
                   <>
                     Statutory and Global{' '}
-                    <em className="italic text-gold">Mineral Benchmarks</em>
+                    <em className="italic">Mineral Benchmarks</em>
                   </>
                 )}
               </h1>
