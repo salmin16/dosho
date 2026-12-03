@@ -17,7 +17,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { useI18n } from '../i18n'
+import { useLanguageUi } from '../i18n'
 import {
   deleteOpportunityDataRoomItem,
   fetchMyJvDataRoomRequestForOpportunity,
@@ -71,7 +71,7 @@ const JvDataRoomSection = memo(function JvDataRoomSection({
   ownerId = null,
   onNavigateAway,
 }: JvDataRoomSectionProps) {
-  useI18n()
+  useLanguageUi()
   const { session, profile, isAdmin } = useAuthState()
   const { isPaidActive, canAccessDataRoom, accountState, entitlements } =
     useSubscription()

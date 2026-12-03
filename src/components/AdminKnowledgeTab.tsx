@@ -1063,7 +1063,11 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                   ) : (
                     <ImagePlus size={13} />
                   )}
-                  <span>{uploadingInline ? 'Uploading...' : 'Insert Image'}</span>
+                  <span>
+                    {uploadingInline
+                      ? ui('Uploading...', 'Inapakia...', 'Subiendo...')
+                      : ui('Insert Image', 'Weka Picha', 'Insertar Imagen')}
+                  </span>
                 </button>
               </div>
 
@@ -1077,7 +1081,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                       : 'text-[#57534E] hover:text-[#1C1917]'
                   }`}
                 >
-                  Write
+                  {ui('Write', 'Andika', 'Escribir')}
                 </button>
                 <button
                   type="button"
@@ -1088,7 +1092,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                       : 'text-[#57534E] hover:text-[#1C1917]'
                   }`}
                 >
-                  Preview
+                  {ui('Preview', 'Hakiki', 'Vista Previa')}
                 </button>
               </div>
             </div>
@@ -1320,7 +1324,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               }}
               className="min-h-[42px] rounded-xl border border-[#DDD4C4] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] hover:border-[#1C1917]"
             >
-              Cancel
+              {ui('Cancel', 'Ghairi', 'Cancelar')}
             </button>
             <button
               type="submit"
@@ -1334,12 +1338,12 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               )}
               <span>
                 {saving
-                  ? 'Saving...'
+                  ? ui('Saving...', 'Inahifadhi...', 'Guardando...')
                   : editor.id
-                    ? 'Save Changes'
+                    ? ui('Save Changes', 'Hifadhi Mabadiliko', 'Guardar Cambios')
                     : editor.status === 'published'
-                      ? 'Publish to Knowledge Desk'
-                      : 'Save as Draft'}
+                      ? ui('Publish to Knowledge Desk', 'Chapisha kwenye Maarifa', 'Publicar en Conocimiento')
+                      : ui('Save as Draft', 'Hifadhi kama Rasimu', 'Guardar Borrador')}
               </span>
             </button>
           </div>

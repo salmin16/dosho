@@ -10,6 +10,7 @@ import {
   Lock,
   Mail,
 } from 'lucide-react'
+import { useLanguageUi } from '../i18n'
 import TurnstileWidget, {
   isTurnstileEnabled,
   type TurnstileWidgetHandle,
@@ -63,6 +64,7 @@ export const Route = createFileRoute('/login')({
 
 function LoginRouteComponent() {
   const navigate = useNavigate()
+  const { lang, ui } = useLanguageUi()
   const { session, passwordRecovery, loading: authLoading, configured } = useAuthState()
   const { next, reason, mode: initialMode, reset } = Route.useSearch()
 
@@ -252,26 +254,46 @@ function LoginRouteComponent() {
 
   const reasonBanner =
     reason === 'admin_auth_required'
-      ? 'Administrative Clearance Required: Sign in with a verified MineConnect administrator account.'
+      ? ui(
+          'Administrative Clearance Required: Sign in with a verified MineConnect administrator account.',
+          'Ruhusa ya Msimamizi Inahitajika: Ingia kwa akaunti ya msimamizi iliyothibitishwa ya MineConnect.',
+          'Se requiere autorización administrativa: Inicie sesión con una cuenta de administrador verificada.',
+        )
       : reason === 'list_project'
-        ? 'Mandatory Membership: You must be signed in as a verified member to list a mining project.'
+        ? ui(
+            'Mandatory Membership: You must be signed in as a verified member to list a mining project.',
+            'Uanachama Unahitajika: Lazima uingie kama mwanachama ili kuchapisha mradi wa madini.',
+            'Membresía obligatoria: Inicie sesión para publicar un proyecto minero.',
+          )
         : reason === 'request_quote'
-          ? 'Mandatory Membership: Please sign in to request a formal service quote.'
+          ? ui(
+              'Mandatory Membership: Please sign in to request a formal service quote.',
+              'Uanachama Unahitajika: Tafadhali ingia ili kuomba nukuu rasmi ya huduma.',
+              'Membresía obligatoria: Inicie sesión para solicitar una cotización formal.',
+            )
           : reason === 'membership_required'
-            ? 'Mandatory Membership: Please sign in or create a free member account to access this section.'
+            ? ui(
+                'Mandatory Membership: Please sign in or create a free member account to access this section.',
+                'Uanachama Unahitajika: Tafadhali ingia au fungua akaunti ya bure kufikia sehemu hii.',
+                'Membresía obligatoria: Inicie sesión o cree una cuenta gratuita para acceder.',
+              )
             : null
 
   return (
-    <div className="min-h-[100dvh] bg-paper pb-20 pt-24 text-ink sm:pt-28">
+    <div data-language={lang} className="min-h-[100dvh] bg-paper pb-20 pt-24 text-ink sm:pt-28">
       <div className="mx-auto max-w-md px-4 sm:px-5">
         <div className="rounded-xl border border-ink/12 bg-[#FCFBF8] p-6 shadow-sm sm:p-8">
           {mode === 'signin' ? (
             <>
               <h1 className="font-display text-3xl font-semibold text-ink">
-                Login
+                {ui('Login', 'Ingia', 'Iniciar sesión')}
               </h1>
               <p className="mt-1.5 text-sm text-stone">
-                Access your MineConnect investor &amp; operator workspace.
+                {ui(
+                  'Access your MineConnect investor & operator workspace.',
+                  'Fungua eneo lako la kazi la mwekezaji na mwendeshaji wa MineConnect.',
+                  'Acceda a su espacio de trabajo de inversor y operador en MineConnect.',
+                )}
               </p>
 
               {reset === 'success' && (
@@ -281,7 +303,11 @@ function LoginRouteComponent() {
                 >
                   <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
                   <span>
-                    Your password has been updated successfully. Log in below with your new password.
+                    {ui(
+                      'Your password has been updated successfully. Log in below with your new password.',
+                      'Nenosiri lako limesasishwa kwa mafanikio. Ingia hapa chini kwa nenosiri lako jipya.',
+                      'Su contraseña se actualizó con éxito. Inicie sesión abajo con su nueva contraseña.',
+                    )}
                   </span>
                 </div>
               )}
@@ -314,7 +340,7 @@ function LoginRouteComponent() {
               <form onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
                 <div>
                   <label htmlFor="login-email" className="label">
-                    Email
+                    {ui('Email', 'Barua Pepe', 'Correo electrónico')}
                   </label>
                   <div className="relative">
                     <Mail
@@ -340,7 +366,7 @@ function LoginRouteComponent() {
 
                 <div>
                   <label htmlFor="login-password" className="label">
-                    Password
+                    {ui('Password', 'Nenosiri', 'Contraseña')}
                   </label>
                   <div className="relative">
                     <Lock
@@ -363,7 +389,11 @@ function LoginRouteComponent() {
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-label={
+                        showPassword
+                          ? ui('Hide password', 'Ficha nenosiri', 'Ocultar contraseña')
+                          : ui('Show password', 'Onyesha nenosiri', 'Mostrar contraseña')
+                      }
                       className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-stone transition hover:text-ink"
                     >
                       {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -375,7 +405,7 @@ function LoginRouteComponent() {
                       onClick={switchToForgot}
                       className="inline-flex min-h-[44px] items-center px-1 text-xs font-semibold text-ochre transition-colors hover:text-ochre-dark hover:underline"
                     >
-                      Forgot password
+                      {ui('Forgot password', 'Umesahau nenosiri?', '¿Olvidó su contraseña?')}
                     </button>
                   </div>
                 </div>
@@ -422,32 +452,36 @@ function LoginRouteComponent() {
                   {submitting ? (
                     <>
                       <Loader2 size={16} className="animate-spin" />
-                      Logging in...
+                      {ui('Logging in...', 'Inaingia...', 'Iniciando sesión...')}
                     </>
                   ) : (
-                    'Log in'
+                    ui('Log in', 'Ingia', 'Iniciar sesión')
                   )}
                 </button>
               </form>
 
               <p className="mt-6 text-center text-sm text-stone">
-                Don&apos;t have an account yet?{' '}
+                {ui("Don't have an account yet?", 'Huna akaunti bado?', '¿Aún no tiene cuenta?')}{' '}
                 <Link
                   to="/signup"
                   search={{ next, reason } as unknown as undefined}
                   className="font-semibold text-ochre hover:text-ochre-dark hover:underline"
                 >
-                  Create an account
+                  {ui('Create an account', 'Fungua akaunti', 'Crear una cuenta')}
                 </Link>
               </p>
             </>
           ) : (
             <>
               <h1 className="font-display text-3xl font-semibold text-ink">
-                Reset Your Password
+                {ui('Reset Your Password', 'Weka Nenosiri Jipya', 'Restablecer Contraseña')}
               </h1>
               <p className="mt-1.5 text-sm text-stone">
-                Enter your email address and we will send a single-use password recovery link.
+                {ui(
+                  'Enter your email address and we will send a single-use password recovery link.',
+                  'Ingiza barua pepe yako tutakutumia kiungo cha matumizi moja cha kurejesha nenosiri.',
+                  'Ingrese su correo electrónico y le enviaremos un enlace de recuperación de un solo uso.',
+                )}
               </p>
 
               {error && (
@@ -537,12 +571,16 @@ function LoginRouteComponent() {
                   {resetSending ? (
                     <>
                       <Loader2 size={16} className="animate-spin" />
-                      Sending reset link...
+                      {ui('Sending reset link...', 'Inatuma kiungo...', 'Enviando enlace...')}
                     </>
                   ) : cooldownSeconds > 0 ? (
-                    `Resend available in ${cooldownSeconds}s`
+                    ui(
+                      `Resend available in ${cooldownSeconds}s`,
+                      `Tuma tena baada ya sekunde ${cooldownSeconds}`,
+                      `Reenviar en ${cooldownSeconds}s`,
+                    )
                   ) : (
-                    'Send Reset Link'
+                    ui('Send Reset Link', 'Tuma Kiungo cha Kurejesha', 'Enviar Enlace')
                   )}
                 </button>
               </form>
@@ -554,7 +592,7 @@ function LoginRouteComponent() {
                   className="inline-flex min-h-[44px] items-center justify-center gap-1.5 text-sm font-semibold text-ochre transition hover:text-ochre-dark hover:underline"
                 >
                   <ArrowLeft size={15} />
-                  Back to Login
+                  {ui('Back to Login', 'Rudi Kuingia', 'Volver al Inicio de Sesión')}
                 </button>
               </div>
             </>

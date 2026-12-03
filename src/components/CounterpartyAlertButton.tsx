@@ -18,6 +18,7 @@ import {
   unfollowCounterparty,
   useFollowedCounterparties,
 } from '../lib/counterpartyFollows'
+import { useLanguageUi } from '../i18n'
 import { useSubscription } from '../lib/subscriptions'
 import { useAuthState } from '../lib/supabaseAuth'
 
@@ -50,6 +51,7 @@ export default function CounterpartyAlertButton({
   alignMenu = 'right',
   className = '',
 }: CounterpartyAlertButtonProps) {
+  const { ui } = useLanguageUi()
   const { session, isAdmin } = useAuthState()
   const { subscriptionTier, isPaidActive } = useSubscription()
   const { follows, refresh } = useFollowedCounterparties()
@@ -231,18 +233,18 @@ export default function CounterpartyAlertButton({
         {!isFollowing ? (
           <>
             <BellPlus size={iconSize} strokeWidth={2} className="shrink-0 text-[#B85D19]" />
-            <span>Follow · Alerts On</span>
+            <span>{ui('Follow · Alerts On', 'Fuata · Arifa Washa', 'Seguir · Alertas')}</span>
           </>
         ) : alertsOn ? (
           <>
             <Bell size={iconSize} strokeWidth={2} className="shrink-0 text-[#B85D19]" />
-            <span>Alerts On</span>
+            <span>{ui('Alerts On', 'Arifa Zimewashwa', 'Alertas Activas')}</span>
             <ChevronDown size={iconSize} className="shrink-0 opacity-75" />
           </>
         ) : (
           <>
             <BellOff size={iconSize} strokeWidth={2} className="shrink-0 text-[#57534E]" />
-            <span>Alerts Off</span>
+            <span>{ui('Alerts Off', 'Arifa Zimezimwa', 'Alertas Apagadas')}</span>
             <ChevronDown size={iconSize} className="shrink-0 opacity-75" />
           </>
         )}
@@ -265,7 +267,7 @@ export default function CounterpartyAlertButton({
               className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#1C1917] transition hover:bg-[#EFEAE0]"
             >
               <BellOff size={13} className="shrink-0 text-[#57534E]" />
-              <span>Mute Alerts (Alerts Off)</span>
+              <span>{ui('Mute Alerts (Alerts Off)', 'Zima Arifa', 'Silenciar Alertas')}</span>
             </button>
           ) : (
             <button
@@ -279,7 +281,7 @@ export default function CounterpartyAlertButton({
               ) : (
                 <Lock size={13} className="shrink-0 text-[#B85D19]" />
               )}
-              <span>Resume Alerts (Alerts On)</span>
+              <span>{ui('Resume Alerts (Alerts On)', 'Washa Arifa', 'Reanudar Alertas')}</span>
             </button>
           )}
 
@@ -292,7 +294,7 @@ export default function CounterpartyAlertButton({
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#7F1D1D] transition hover:bg-[#FEE2E2]/70"
           >
             <UserMinus size={13} className="shrink-0" />
-            <span>Unfollow</span>
+            <span>{ui('Unfollow', 'Acha Kufuata', 'Dejar de Seguir')}</span>
           </button>
         </div>
       )}
@@ -304,8 +306,8 @@ export default function CounterpartyAlertButton({
           aria-modal="true"
           aria-label={
             promptMode === 'auth'
-              ? 'Sign in to follow verified counterparty'
-              : 'Upgrade to enable instant counterparty alerts'
+              ? ui('Sign in to follow verified counterparty', 'Ingia ili kumfuata mshirika', 'Inicie sesión para seguir')
+              : ui('Upgrade to enable instant counterparty alerts', 'Boresha mpango kuwasha arifa', 'Mejore su plan para alertas')
           }
           onClick={(e) => {
             e.preventDefault()
@@ -326,14 +328,14 @@ export default function CounterpartyAlertButton({
                 </span>
                 <h3 className="font-display text-xl font-medium text-[#1C1917]">
                   {promptMode === 'auth'
-                    ? `Follow ${counterpartyName}`
-                    : 'Unlock Instant Counterparty Alerts'}
+                    ? `${ui('Follow', 'Fuata', 'Seguir')} ${counterpartyName}`
+                    : ui('Unlock Instant Counterparty Alerts', 'Fungua Arifa za Papo Hapo', 'Desbloquee Alertas Instantáneas')}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setPromptMode(null)}
-                aria-label="Close dialog"
+                aria-label={ui('Close dialog', 'Funga dirisha', 'Cerrar')}
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#DDD4C4] bg-white text-[#57534E] hover:border-[#1C1917] hover:text-[#1C1917]"
               >
                 <X size={15} />
@@ -342,9 +344,17 @@ export default function CounterpartyAlertButton({
 
             <p className="mt-3 text-sm leading-relaxed text-[#3F3F46]">
               {promptMode === 'auth'
-                ? `Sign in to follow ${counterpartyName} and receive workspace alerts when they publish new Opportunities or Technical Services.`
+                ? ui(
+                    `Sign in to follow ${counterpartyName} and receive workspace alerts when they publish new Opportunities or Technical Services.`,
+                    `Ingia ili kumfuata ${counterpartyName} na kupokea arifa anapochapisha Fursa au Huduma mpya.`,
+                    `Inicie sesión para seguir a ${counterpartyName} y recibir alertas cuando publique nuevas Oportunidades o Servicios.`,
+                  )
                 : promptMessage ||
-                  'Explorer accounts include 1 followed counterparty preview without instant alerts. Upgrade to Operator Pro or Institutional / JV Desk for unlimited follows and active workspace alerts.'}
+                  ui(
+                    'Explorer accounts include 1 followed counterparty preview without instant alerts. Upgrade to Operator Pro or Institutional / JV Desk for unlimited follows and active workspace alerts.',
+                    'Akaunti ya Explorer inajumuisha mshirika 1 wa majaribio bila arifa. Boresha hadi Operator Pro au Institutional / JV Desk kwa ufuatiliaji usio na kikomo na arifa hai.',
+                    'Las cuentas Explorer incluyen 1 seguimiento sin alertas instantáneas. Mejore a Operator Pro o Institutional / JV Desk para seguimientos ilimitados.',
+                  )}
             </p>
 
             <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-[#E6DFD3] pt-4">
@@ -353,7 +363,7 @@ export default function CounterpartyAlertButton({
                 onClick={() => setPromptMode(null)}
                 className="min-h-[40px] rounded-xl border border-[#DDD4C4] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917]"
               >
-                Close
+                {ui('Close', 'Funga', 'Cerrar')}
               </button>
               {promptMode === 'auth' ? (
                 <Link
@@ -361,7 +371,7 @@ export default function CounterpartyAlertButton({
                   onClick={() => setPromptMode(null)}
                   className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
                 >
-                  <span>Sign In</span>
+                  <span>{ui('Sign In', 'Ingia', 'Iniciar sesión')}</span>
                   <ArrowRight size={14} />
                 </Link>
               ) : (
@@ -371,7 +381,7 @@ export default function CounterpartyAlertButton({
                   onClick={() => setPromptMode(null)}
                   className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
                 >
-                  <span>Upgrade Plan</span>
+                  <span>{ui('Upgrade Plan', 'Boresha Mpango', 'Mejorar Plan')}</span>
                   <ArrowRight size={14} />
                 </Link>
               )}

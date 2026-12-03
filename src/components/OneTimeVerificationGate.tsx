@@ -26,6 +26,7 @@ import {
   type CanonicalSubscriptionTier,
   type CanonicalVerificationStatus,
 } from '../lib/accountEntitlement'
+import { useLanguageUi } from '../i18n'
 import { formatTanzaniaPhoneDisplay } from '../lib/phoneFormat'
 import {
   submitUserVerificationRequest,
@@ -43,7 +44,16 @@ export function AccountVerificationStatusPill({
 }: {
   status: CanonicalVerificationStatus
 }) {
+  const { ui } = useLanguageUi()
   const meta = getVerificationStatusPillMeta(status)
+  const localizedLabel =
+    status === 'verified'
+      ? ui('Verified Counterparty', 'Mshirika Aliyethibitishwa', 'Contraparte Verificada')
+      : status === 'pending_review'
+        ? ui('Verification Under Review', 'Uthibitishaji Unakaguliwa', 'Verificación en Revisión')
+        : status === 'rejected'
+          ? ui('Clarification Needed', 'Ufafanuzi Unahitajika', 'Aclaración Requerida')
+          : ui('Unverified Account', 'Akaunti Haijathibitishwa', 'Cuenta Sin Verificar')
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold tracking-wide ${meta.pillClassName}`}
@@ -57,7 +67,7 @@ export function AccountVerificationStatusPill({
       ) : (
         <ShieldCheck size={13} />
       )}
-      <span>{meta.label}</span>
+      <span>{localizedLabel}</span>
     </span>
   )
 }
@@ -72,7 +82,18 @@ export function PaidPublishingUpgradeCard({
     | 'Opportunities & Technical Services'
   accountState: 'free' | 'active' | 'dormant'
 }) {
+  const { ui } = useLanguageUi()
   const isDormant = accountState === 'dormant'
+  const localizedContext =
+    contextLabel === 'Mining Opportunities'
+      ? ui('Mining Opportunities', 'Fursa za Madini', 'Oportunidades Mineras')
+      : contextLabel === 'Technical Services'
+        ? ui('Technical Services', 'Huduma za Kiufundi', 'Servicios Técnicos')
+        : ui(
+            'Opportunities & Technical Services',
+            'Fursa na Huduma za Kiufundi',
+            'Oportunidades y Servicios Técnicos',
+          )
   return (
     <section className="rounded-2xl border border-[#E4DDD0] bg-[#FAF8F5] p-6 shadow-2xs sm:p-8">
       <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
@@ -80,23 +101,41 @@ export function PaidPublishingUpgradeCard({
           <div className="flex flex-wrap items-center gap-2">
             <AccountVerificationStatusPill status="unverified" />
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6CEC0] bg-[#F3EFE6] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">
-              {isDormant ? 'Subscription Dormant' : 'Explorer · View-Only'}
+              {isDormant
+                ? ui('Subscription Dormant', 'Usajili Umesimama', 'Suscripción Inactiva')
+                : ui('Explorer · View-Only', 'Explorer · Kutazama Pekee', 'Explorer · Solo Lectura')}
             </span>
             <span className="font-mono text-xs text-[#57534E] tabular-nums">
-              0 active listings included
+              {ui('0 active listings included', 'Orodha 0 hai zimejumuishwa', '0 anuncios activos incluidos')}
             </span>
           </div>
 
           <h2 className="mt-3 font-display text-2xl font-medium text-[#1C1917] sm:text-3xl">
             {isDormant
-              ? `Renew your subscription to publish ${contextLabel}`
-              : `Activate a paid plan to publish ${contextLabel}`}
+              ? ui(
+                  `Renew your subscription to publish ${localizedContext}`,
+                  `Huisha usajili wako ili kuchapisha ${localizedContext}`,
+                  `Renueve su suscripción para publicar ${localizedContext}`,
+                )
+              : ui(
+                  `Activate a paid plan to publish ${localizedContext}`,
+                  `Washa mpango wa malipo ili kuchapisha ${localizedContext}`,
+                  `Active un plan de pago para publicar ${localizedContext}`,
+                )}
           </h2>
 
           <p className="mt-2 text-sm leading-relaxed text-[#44403C] lg:text-[15px]">
             {isDormant
-              ? 'Your previous paid period has ended. Renew Operator Pro (up to 3 active listings) or Institutional / JV Desk (unlimited listings) to restore immediate verified publishing.'
-              : 'Explorer accounts are view-only. Activate Operator Pro (up to 3 active listings) or Institutional / JV Desk (unlimited listings), verify your account once, and publish freely without per-listing delays.'}
+              ? ui(
+                  'Your previous paid period has ended. Renew Operator Pro (up to 3 active listings) or Institutional / JV Desk (unlimited listings) to restore immediate verified publishing.',
+                  'Muda wako wa malipo umeisha. Huisha Operator Pro (hadi matangazo 3 hai) au Institutional / JV Desk (matangazo bila kikomo) ili kurejesha uchapishaji wa papo hapo.',
+                  'Su período de pago anterior ha finalizado. Renueve Operator Pro (hasta 3 anuncios activos) o Institutional / JV Desk (ilimitados) para restaurar la publicación.',
+                )
+              : ui(
+                  'Explorer accounts are view-only. Activate Operator Pro (up to 3 active listings) or Institutional / JV Desk (unlimited listings), verify your account once, and publish freely without per-listing delays.',
+                  'Akaunti ya Explorer ni ya kutazama pekee. Washa Operator Pro (hadi matangazo 3 hai) au Institutional / JV Desk (bila kikomo), thibitisha akaunti yako mara moja na uchapishe kwa uhuru.',
+                  'Las cuentas Explorer son de solo lectura. Active Operator Pro (hasta 3 anuncios) o Institutional / JV Desk (ilimitados), verifique su cuenta una vez y publique libremente.',
+                )}
           </p>
 
           <dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -105,7 +144,11 @@ export function PaidPublishingUpgradeCard({
                 Operator Pro
               </dt>
               <dd className="mt-1 text-xs leading-relaxed text-[#44403C]">
-                Up to <strong className="text-[#1C1917] tabular-nums">3 active listings</strong>, 25 monthly RFQs, full tenement dossiers, and one-time account verification.
+                {ui(
+                  'Up to 3 active listings, 25 monthly RFQs, full tenement dossiers, and one-time account verification.',
+                  'Hadi matangazo 3 hai, maombi 25 ya nukuu (RFQ) kwa mwezi, taarifa kamili za leseni na uthibitishaji wa akaunti mara moja.',
+                  'Hasta 3 anuncios activos, 25 RFQs mensuales, expedientes completos y verificación única de cuenta.',
+                )}
               </dd>
             </div>
             <div className="rounded-xl border border-[#DDD4C4] bg-[#F5F0E6] p-4">
@@ -113,7 +156,11 @@ export function PaidPublishingUpgradeCard({
                 Institutional / JV Desk
               </dt>
               <dd className="mt-1 text-xs leading-relaxed text-[#44403C]">
-                <strong className="text-[#1C1917]">Unlimited active listings</strong>, unlimited RFQs, NDA data room access, and direct verified publishing.
+                {ui(
+                  'Unlimited active listings, unlimited RFQs, NDA data room access, and direct verified publishing.',
+                  'Matangazo hai bila kikomo, maombi ya nukuu bila kikomo, chumba cha nyaraka za NDA na uchapishaji wa moja kwa moja.',
+                  'Anuncios activos ilimitados, RFQs ilimitados, sala de datos NDA y publicación verificada directa.',
+                )}
               </dd>
             </div>
           </dl>
@@ -125,7 +172,7 @@ export function PaidPublishingUpgradeCard({
             search={{ plan: 'pro' }}
             className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12]"
           >
-            <span>Activate Operator Pro</span>
+            <span>{ui('Activate Operator Pro', 'Washa Operator Pro', 'Activar Operator Pro')}</span>
             <ArrowRight size={15} />
           </Link>
           <Link
@@ -133,7 +180,7 @@ export function PaidPublishingUpgradeCard({
             search={{ plan: 'enterprise' }}
             className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#1C1917] bg-white px-5 py-2.5 text-sm font-semibold text-[#1C1917] transition hover:bg-[#1C1917] hover:text-[#FAF8F5]"
           >
-            <span>Compare Institutional Plan</span>
+            <span>{ui('Compare Institutional Plan', 'Linganisha Mpango wa Taasisi', 'Comparar Plan Institucional')}</span>
           </Link>
         </div>
       </div>
@@ -169,6 +216,7 @@ export function OneTimeAccountVerificationCard({
   onToggleDraftWorkspace,
   draftWorkspaceOpen = false,
 }: OneTimeAccountVerificationCardProps) {
+  const { ui } = useLanguageUi()
   const [applicantType, setApplicantType] = useState<ApplicantCategory>(
     latestSubmission?.applicant_type ?? 'company',
   )
@@ -369,15 +417,35 @@ export function OneTimeAccountVerificationCard({
           </div>
           <h2 className="mt-3 font-display text-2xl font-medium text-[#1C1917] sm:text-3xl">
             {verificationStatus === 'pending_review'
-              ? 'One-Time Account Verification Under Review'
+              ? ui(
+                  'One-Time Account Verification Under Review',
+                  'Uthibitishaji wa Akaunti Mara Moja Unakaguliwa',
+                  'Verificación Única de Cuenta en Revisión',
+                )
               : verificationStatus === 'rejected'
-                ? 'Clarification Needed for Account Verification'
-                : 'Verify Your Account Once, Publish Freely'}
+                ? ui(
+                    'Clarification Needed for Account Verification',
+                    'Ufafanuzi Unahitajika kwa Uthibitishaji wa Akaunti',
+                    'Se Requiere Aclaración para la Verificación',
+                  )
+                : ui(
+                    'Verify Your Account Once, Publish Freely',
+                    'Thibitisha Akaunti Yako Mara Moja, Chapisha kwa Uhuru',
+                    'Verifique Su Cuenta Una Vez, Publique Libremente',
+                  )}
           </h2>
           <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-[#44403C]">
             {verificationStatus === 'pending_review'
-              ? `Your paid ${tierLabel} plan is active. Our Admin Assessment Queue is reviewing your one-time credibility submission. Once approved, all ${contextLabel} publish immediately without per-listing review delays.`
-              : `Your paid ${tierLabel} plan is active. Complete this one-time credibility check once — once approved, you can publish ${contextLabel} directly within your plan quota with zero per-listing verification steps.`}
+              ? ui(
+                  `Your paid ${tierLabel} plan is active. Our Admin Assessment Queue is reviewing your one-time credibility submission. Once approved, all ${contextLabel} publish immediately without per-listing review delays.`,
+                  `Mpango wako wa ${tierLabel} uko hai. Timu yetu inakagua uwasilishaji wako wa uthibitishaji wa mara moja. Ukishaidhinishwa, matangazo yako yatachapishwa papo hapo bila kuchelewa.`,
+                  `Su plan ${tierLabel} está activo. Nuestro equipo está revisando su solicitud única. Una vez aprobada, sus publicaciones saldrán de inmediato.`,
+                )
+              : ui(
+                  `Your paid ${tierLabel} plan is active. Complete this one-time credibility check once — once approved, you can publish ${contextLabel} directly within your plan quota with zero per-listing verification steps.`,
+                  `Mpango wako wa ${tierLabel} uko hai. Kamilisha ukaguzi huu wa mara moja — ukishaidhinishwa utachapisha moja kwa moja ndani ya kiwango cha mpango wako bila kusubiri kila tangazo.`,
+                  `Su plan ${tierLabel} está activo. Complete esta verificación única y podrá publicar directamente dentro de su cuota sin demoras por anuncio.`,
+                )}
           </p>
         </div>
 
@@ -388,7 +456,9 @@ export function OneTimeAccountVerificationCard({
               onClick={onToggleDraftWorkspace}
               className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#DDD4C4] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
             >
-              {draftWorkspaceOpen ? 'Hide Draft Workspace' : `Prepare & Save Draft`}
+              {draftWorkspaceOpen
+                ? ui('Hide Draft Workspace', 'Ficha Rasimu', 'Ocultar Borrador')
+                : ui('Prepare & Save Draft', 'Andaa na Hifadhi Rasimu', 'Preparar Borrador')}
             </button>
           )}
           {verificationStatus === 'pending_review' && (
@@ -397,7 +467,9 @@ export function OneTimeAccountVerificationCard({
               onClick={() => setShowUpdateForm((v) => !v)}
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#B85D19]/40 bg-[#FBF7F0] px-4 py-2 text-xs font-semibold text-[#B85D19] transition hover:bg-[#B85D19]/10"
             >
-              {showUpdateForm ? 'Hide Update Form' : 'Supplement / Update Documents'}
+              {showUpdateForm
+                ? ui('Hide Update Form', 'Ficha Fomu', 'Ocultar Formulario')
+                : ui('Supplement / Update Documents', 'Ongeza / Sasisha Nyaraka', 'Actualizar Documentos')}
             </button>
           )}
         </div>
@@ -417,7 +489,13 @@ export function OneTimeAccountVerificationCard({
           >
             <AlertCircle size={17} className="mt-0.5 shrink-0" />
             <div>
-              <p className="font-semibold">Administrator Clarification Note</p>
+              <p className="font-semibold">
+                {ui(
+                  'Administrator Clarification Note',
+                  'Maelezo ya Ufafanuzi wa Msimamizi',
+                  'Nota de Aclaración del Administrador',
+                )}
+              </p>
               <p className="mt-0.5 text-xs leading-relaxed text-[#1C1917]">
                 {clarificationNote}
               </p>
@@ -441,7 +519,7 @@ export function OneTimeAccountVerificationCard({
           {/* Applicant Type Selector */}
           <div>
             <span className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">
-              1. Select Applicant Type *
+              {ui('1. Select Applicant Type *', '1. Chagua Aina ya Mwombaji *', '1. Seleccione Tipo de Solicitante *')}
             </span>
             <div className="mt-2.5 grid grid-cols-1 gap-3 md:grid-cols-3">
               {APPLICANT_CATEGORY_LIST.map((spec) => {
@@ -505,7 +583,7 @@ export function OneTimeAccountVerificationCard({
                 htmlFor="otv-phone"
                 className="block text-xs font-semibold uppercase tracking-wider text-[#3F3F46]"
               >
-                Direct Phone Number *
+                {ui('Direct Phone Number *', 'Namba ya Simu ya Moja kwa Moja *', 'Teléfono Directo *')}
               </label>
               <input
                 id="otv-phone"
@@ -694,10 +772,10 @@ export function OneTimeAccountVerificationCard({
               <ShieldCheck size={16} />
               <span>
                 {submitting
-                  ? 'Submitting Verification...'
+                  ? ui('Submitting Verification...', 'Inawasilisha Uthibitishaji...', 'Enviando Verificación...')
                   : verificationStatus === 'pending_review'
-                    ? 'Update Verification Submission'
-                    : 'Submit One-Time Verification'}
+                    ? ui('Update Verification Submission', 'Sasisha Uwasilishaji', 'Actualizar Solicitud')
+                    : ui('Submit One-Time Verification', 'Wasilisha Uthibitishaji Mara Moja', 'Enviar Verificación Única')}
               </span>
             </button>
           </div>

@@ -14,7 +14,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { useI18n } from '../i18n'
+import { useLanguageUi } from '../i18n'
 import {
   deleteOpportunityDataRoomItem,
   fetchOpportunityDataRoomItems,
@@ -46,7 +46,7 @@ const OwnerDataRoomManagerModal = memo(function OwnerDataRoomManagerModal({
   canUpload = false,
   onClose,
 }: OwnerDataRoomManagerModalProps) {
-  useI18n()
+  useLanguageUi()
 
   const [items, setItems] = useState<JvDataRoomItemRecord[]>([])
   const [loading, setLoading] = useState(true)

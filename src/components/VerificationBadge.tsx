@@ -1,6 +1,6 @@
 import { BadgeCheck, CircleSlash, Shield, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { type VerificationLevel } from '../data/fixtures'
-import { useI18n } from '../i18n'
+import { useI18n, useLanguageUi } from '../i18n'
 import {
   getVerificationSpec,
   normalizeVerificationLevel,
@@ -27,13 +27,17 @@ export function levelTone(level: VerificationLevel | VerificationLevelCode) {
  */
 export function VerifiedCounterpartyBadge({
   size = 'sm',
-  label = 'Verified Counterparty',
+  label,
   className = '',
 }: {
   size?: 'xs' | 'sm' | 'md'
   label?: string
   className?: string
 }) {
+  const { ui } = useLanguageUi()
+  const resolvedLabel =
+    label ||
+    ui('Verified Counterparty', 'Mshirika Aliyethibitishwa', 'Contraparte Verificada')
   const sizeClasses =
     size === 'xs'
       ? 'px-2 py-0.5 text-[9.5px]'
@@ -45,10 +49,14 @@ export function VerifiedCounterpartyBadge({
   return (
     <span
       className={`inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full border border-[#B7D7C4] bg-[#E7F3EC] font-mono font-semibold uppercase tracking-[0.07em] text-[#14532D] ${sizeClasses} ${className}`}
-      title="Verified Counterparty — One-time Admin credibility review completed under MineConnect's Verify-Once, Publish-Freely model"
+      title={ui(
+        "Verified Counterparty — One-time Admin credibility review completed under MineConnect's Verify-Once, Publish-Freely model",
+        'Mshirika Aliyethibitishwa — Uhakiki wa mara moja umekamilika chini ya mfumo wa MineConnect',
+        'Contraparte Verificada — Revisión única completada bajo el modelo de MineConnect',
+      )}
     >
       <BadgeCheck size={iconSize} strokeWidth={2} className="shrink-0 text-[#14532D]" />
-      <span className="truncate">{label}</span>
+      <span className="truncate">{resolvedLabel}</span>
     </span>
   )
 }
@@ -59,6 +67,7 @@ export function VerificationLimitsNotice({
   level?: VerificationLevel | VerificationLevelCode
   compact?: boolean
 }) {
+  const { ui } = useLanguageUi()
   return (
     <div
       className={`flex w-full max-w-full min-w-0 items-start gap-2 rounded-lg border border-[#E4DDD0] bg-[#FAF8F5] text-[#44403C] ${
@@ -68,11 +77,17 @@ export function VerificationLimitsNotice({
       <CircleSlash size={compact ? 12 : 14} className="mt-0.5 shrink-0 text-[#B85D19]" />
       <p className="min-w-0 flex-1 break-words">
         <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#1C1917]">
-          Counterparty Verification Scope:
+          {ui(
+            'Counterparty Verification Scope:',
+            'Wigo wa Uthibitishaji wa Mshirika:',
+            'Alcance de Verificación:',
+          )}
         </span>{' '}
-        MineConnect verifies counterparty identity, registration, or submitted mineral right
-        records once at account level. Independent technical, geological, and Mining Commission
-        cadastre due diligence remains the responsibility of transacting parties.
+        {ui(
+          'MineConnect verifies counterparty identity, registration, or submitted mineral right records once at account level. Independent technical, geological, and Mining Commission cadastre due diligence remains the responsibility of transacting parties.',
+          'MineConnect huthibitisha utambulisho, usajili au nyaraka za leseni za madini mara moja katika ngazi ya akaunti. Uhakiki huru wa kiufundi, kijiolojia na kadasta ya Tume ya Madini unabaki kuwa wajibu wa wahusika wa muamala.',
+          'MineConnect verifica identidad, registro o documentos de derechos mineros una sola vez a nivel de cuenta. La debida diligencia técnica, geológica y catastral sigue siendo responsabilidad de las partes.',
+        )}
       </p>
     </div>
   )

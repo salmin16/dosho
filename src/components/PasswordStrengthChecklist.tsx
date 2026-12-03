@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckCircle2, Circle } from 'lucide-react';
+import { useLanguageUi } from '../i18n';
 import { evaluatePasswordRules } from '../lib/validations/auth';
 
 interface PasswordStrengthChecklistProps {
@@ -14,7 +15,33 @@ export default function PasswordStrengthChecklist({
   confirmPassword,
   dark = false,
 }: PasswordStrengthChecklistProps) {
+  const { ui } = useLanguageUi();
   const evaluation = evaluatePasswordRules(password);
+  const localizedStrengthLabel =
+    evaluation.score <= 2
+      ? ui('Weak', 'Dhaifu', 'Débil')
+      : evaluation.score === 3
+        ? ui('Fair', 'Wastani', 'Aceptable')
+        : evaluation.score === 4
+          ? ui('Strong', 'Imara', 'Fuerte')
+          : ui('Very Strong', 'Imara Sana', 'Muy Fuerte');
+
+  const localizeRule = (id: string, fallback: string) => {
+    switch (id) {
+      case 'length':
+        return ui('At least 10 characters', 'Angalau herufi 10', 'Al menos 10 caracteres');
+      case 'upper':
+        return ui('One uppercase letter (A–Z)', 'Herufi moja kubwa (A–Z)', 'Una letra mayúscula (A–Z)');
+      case 'lower':
+        return ui('One lowercase letter (a–z)', 'Herufi moja ndogo (a–z)', 'Una letra minúscula (a–z)');
+      case 'number':
+        return ui('One number (0–9)', 'Namba moja (0–9)', 'Un número (0–9)');
+      case 'symbol':
+        return ui('One special character (!@#$...)', 'Alama moja maalum (!@#$...)', 'Un carácter especial (!@#$...)');
+      default:
+        return fallback;
+    }
+  };
   const showConfirmMatch =
     typeof confirmPassword === 'string' && confirmPassword.length > 0;
   const passwordsMatch = showConfirmMatch && password === confirmPassword;
@@ -46,10 +73,10 @@ export default function PasswordStrengthChecklist({
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="font-mono text-[10px] uppercase tracking-wider opacity-80">
-          Password Security Strength
+          {ui('Password Security Strength', 'Nguvu ya Nenosiri', 'Seguridad de la Contraseña')}
         </span>
         <span className={`font-mono text-[11px] font-semibold ${password ? labelColor : 'opacity-60'}`}>
-          {evaluation.label} ({evaluation.score}/5)
+          {localizedStrengthLabel} ({evaluation.score}/5)
         </span>
       </div>
 
@@ -87,7 +114,7 @@ export default function PasswordStrengthChecklist({
             ) : (
               <Circle size={14} className="shrink-0 opacity-45" />
             )}
-            <span>{rule.label}</span>
+            <span>{localizeRule(rule.id, rule.label)}</span>
           </li>
         ))}
 
@@ -109,7 +136,9 @@ export default function PasswordStrengthChecklist({
               <Circle size={14} className="shrink-0 text-red-500" />
             )}
             <span>
-              {passwordsMatch ? 'Passwords match' : 'Passwords do not match'}
+              {passwordsMatch
+                ? ui('Passwords match', 'Manenosiri yanalingana', 'Las contraseñas coinciden')
+                : ui('Passwords do not match', 'Manenosiri hayalingani', 'Las contraseñas no coinciden')}
             </span>
           </li>
         )}

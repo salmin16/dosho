@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
+import { useLanguageUi } from '../i18n'
 import { normalizePlanId } from '../lib/subscriptions'
 
 interface CheckoutSearch {
@@ -27,6 +28,7 @@ export const Route = createFileRoute('/checkout')({
 function CheckoutRedirectComponent() {
   const search = Route.useSearch()
   const navigate = useNavigate()
+  const { ui } = useLanguageUi()
 
   useEffect(() => {
     const normalized = normalizePlanId(search.plan ?? search.tier)
@@ -41,7 +43,11 @@ function CheckoutRedirectComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-paper pt-[72px] text-ink">
       <p className="font-mono text-xs uppercase tracking-wider text-stone">
-        Redirecting to AzamPay Checkout…
+        {ui(
+          'Redirecting to AzamPay Checkout…',
+          'Inakupeleka kwenye malipo ya AzamPay…',
+          'Redirigiendo al pago de AzamPay…',
+        )}
       </p>
     </div>
   )

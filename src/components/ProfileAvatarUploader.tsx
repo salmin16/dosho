@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle2, Loader2, Trash2, Upload } from 'lucide-react'
+import { useLanguageUi } from '../i18n'
 import {
   removeMyProfileAvatar,
   uploadMyProfileAvatar,
@@ -26,6 +27,7 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
   displayName,
   onUpdated,
 }: ProfileAvatarUploaderProps) {
+  const { ui } = useLanguageUi()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [optimisticUrl, setOptimisticUrl] = useState<string | null | undefined>(
     undefined,
@@ -64,7 +66,11 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
       onUpdated(res.avatarUrl)
       setFeedback({
         type: 'ok',
-        text: 'Profile photo updated (400×400 EXIF-stripped).',
+        text: ui(
+          'Profile photo updated (400×400 EXIF-stripped).',
+          'Picha ya wasifu imesasishwa (400×400 bila taarifa za EXIF).',
+          'Foto de perfil actualizada (400×400 sin metadatos EXIF).',
+        ),
       })
     } finally {
       setBusy(null)
@@ -79,7 +85,13 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
       if (!res.ok) {
         setFeedback({
           type: 'err',
-          text: res.error || 'Could not remove profile photo.',
+          text:
+            res.error ||
+            ui(
+              'Could not remove profile photo.',
+              'Haikuweza kuondoa picha ya wasifu.',
+              'No se pudo eliminar la foto de perfil.',
+            ),
         })
         return
       }
@@ -87,7 +99,11 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
       onUpdated(null)
       setFeedback({
         type: 'ok',
-        text: 'Profile photo removed.',
+        text: ui(
+          'Profile photo removed.',
+          'Picha ya wasifu imeondolewa.',
+          'Foto de perfil eliminada.',
+        ),
       })
     } finally {
       setBusy(null)
@@ -105,11 +121,18 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
           />
           <div className="min-w-0">
             <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#B85D19]">
-              Profile Picture / Company Logo
+              {ui(
+                'Profile Picture / Company Logo',
+                'Picha ya Wasifu / Nembo ya Kampuni',
+                'Foto de Perfil / Logotipo',
+              )}
             </p>
             <p className="mt-1 font-sans text-xs text-[#57534E]">
-              JPEG, PNG, or WebP up to 2 MB. Automatically square-cropped (400×400) with
-              EXIF metadata stripped.
+              {ui(
+                'JPEG, PNG, or WebP up to 2 MB. Automatically square-cropped (400×400) with EXIF metadata stripped.',
+                'JPEG, PNG au WebP hadi MB 2. Hukwatwa mraba (400×400) na kuondolewa taarifa za EXIF kiotomatiki.',
+                'JPEG, PNG o WebP hasta 2 MB. Recorte cuadrado automático (400×400) sin metadatos EXIF.',
+              )}
             </p>
           </div>
         </div>
@@ -121,7 +144,11 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
             accept="image/jpeg,image/png,image/webp"
             onChange={(e) => void handleFileSelected(e)}
             className="sr-only"
-            aria-label="Upload profile photo or company logo"
+            aria-label={ui(
+              'Upload profile photo or company logo',
+              'Pakia picha ya wasifu au nembo ya kampuni',
+              'Subir foto de perfil o logotipo',
+            )}
           />
           <button
             type="button"
@@ -136,10 +163,10 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
             )}
             <span>
               {busy === 'uploading'
-                ? 'Uploading...'
+                ? ui('Uploading...', 'Inapakia...', 'Subiendo...')
                 : effectiveAvatarUrl
-                  ? 'Change Photo'
-                  : 'Upload Photo'}
+                  ? ui('Change Photo', 'Badilisha Picha', 'Cambiar Foto')
+                  : ui('Upload Photo', 'Pakia Picha', 'Subir Foto')}
             </span>
           </button>
 
@@ -155,7 +182,11 @@ const ProfileAvatarUploader = memo(function ProfileAvatarUploader({
               ) : (
                 <Trash2 size={13} />
               )}
-              <span>{busy === 'removing' ? 'Removing...' : 'Remove'}</span>
+              <span>
+                {busy === 'removing'
+                  ? ui('Removing...', 'Inaondoa...', 'Eliminando...')
+                  : ui('Remove', 'Ondoa', 'Eliminar')}
+              </span>
             </button>
           )}
         </div>

@@ -14,7 +14,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react'
-import { useI18n } from '../i18n'
+import { useLanguageUi } from '../i18n'
 import { AVATAR_UPDATED_EVENT } from '../lib/avatarUpload'
 import { formatOpportunityCategory } from '../lib/opportunityCategories'
 import {
@@ -86,9 +86,7 @@ const ExecutiveDossierExportButton = memo(function ExecutiveDossierExportButton(
   variant = 'pill',
   className = '',
 }: ExecutiveDossierExportButtonProps) {
-  const { lang } = useI18n()
-  const ui = (en: string, sw: string, es: string) =>
-    lang === 'sw' ? sw : lang === 'es' ? es : en
+  const { ui } = useLanguageUi()
 
   const { session, profile: authProfile, isAdmin } = useAuthState()
   const { isPaidActive, canExportMarkets, accountState } = useSubscription()

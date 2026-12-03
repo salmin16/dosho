@@ -39,6 +39,7 @@ import {
   useAuthState,
   type MyLatestVerificationSubmission,
 } from '../lib/supabaseAuth'
+import { useLanguageUi } from '../i18n'
 
 export const Route = createFileRoute('/verification')({
   head: () => ({
@@ -54,6 +55,7 @@ const APPLICANT_ICONS: Record<ApplicantCategory, typeof Building2> = {
 }
 
 function VerificationPage() {
+  const { lang, ui } = useLanguageUi()
   const { session, profile: authProfile, isAdmin, loading: authLoading } = useAuthState()
   const {
     planId,
@@ -135,27 +137,30 @@ function VerificationPage() {
   const isVerifiedUser = Boolean(session && gate.verification_status === 'verified')
 
   return (
-    <div className="min-h-[100dvh] bg-[#F3EFE6] pt-[72px] text-[#1C1917]">
+    <div data-language={lang} className="min-h-[100dvh] bg-[#F3EFE6] pt-[72px] text-[#1C1917]">
       {/* Header */}
       <section className="border-b border-[#E4DDD0] bg-[#F3EFE6]">
         <div className="mx-auto w-full max-w-[1920px] px-4 py-10 sm:px-6 lg:px-8 lg:py-14 xl:px-10">
           <div className="max-w-3xl">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B85D19]">
-              Account Credibility · Verify-Once, Publish-Freely
+              {ui(
+                'Account Credibility · Verify-Once, Publish-Freely',
+                'Uaminifu wa Akaunti · Thibitisha Mara Moja, Chapisha kwa Uhuru',
+                'Credibilidad de Cuenta · Verifique Una Vez, Publique Libremente',
+              )}
             </p>
             <h1 className="mt-3 font-display text-4xl font-light leading-[1.06] tracking-tight text-[#1C1917] sm:text-5xl lg:text-6xl">
-              Verify your account once,{' '}
-              <em className="italic text-[#B85D19]">publish freely</em>
+              {ui('Verify your account once,', 'Thibitisha akaunti yako mara moja,', 'Verifique su cuenta una vez,')}{' '}
+              <em className="italic text-[#B85D19]">
+                {ui('publish freely', 'chapisha kwa uhuru', 'publique libremente')}
+              </em>
             </h1>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#44403C] sm:text-base">
-              Every publisher on MineConnect completes a single credibility check matched to
-              their role. Once approved alongside an active{' '}
-              <strong className="font-semibold text-[#1C1917]">Operator Pro</strong> or{' '}
-              <strong className="font-semibold text-[#1C1917]">
-                Institutional / JV Desk
-              </strong>{' '}
-              subscription, your opportunities and services publish immediately within your
-              plan quota—without repetitive per-listing queues.
+              {ui(
+                'Every publisher on MineConnect completes a single credibility check matched to their role. Once approved alongside an active Operator Pro or Institutional / JV Desk subscription, your opportunities and services publish immediately within your plan quota—without repetitive per-listing queues.',
+                'Kila mchapishaji kwenye MineConnect hukamilisha uhakiki mmoja wa uaminifu kulingana na nafasi yake. Ukishaidhinishwa ukiwa na mpango hai wa Operator Pro au Institutional / JV Desk, fursa na huduma zako huchapishwa papo hapo bila foleni za kurudia.',
+                'Cada editor en MineConnect completa una única verificación según su perfil. Una vez aprobada con una suscripción activa Operator Pro o Institutional / JV Desk, sus anuncios se publican de inmediato.',
+              )}
             </p>
           </div>
         </div>
@@ -168,7 +173,11 @@ function VerificationPage() {
       >
         {authLoading || loadingSubmission ? (
           <div className="rounded-2xl border border-[#E4DDD0] bg-[#FAF8F5] p-8 text-sm text-[#57534E]">
-            Loading account verification standing...
+            {ui(
+              'Loading account verification standing...',
+              'Inapakia hali ya uthibitishaji wa akaunti...',
+              'Cargando estado de verificación...',
+            )}
           </div>
         ) : !session ? (
           <div className="rounded-2xl border border-[#E4DDD0] bg-[#FAF8F5] p-6 sm:p-8">
@@ -177,16 +186,26 @@ function VerificationPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <AccountVerificationStatusPill status="unverified" />
                   <span className="font-mono text-xs text-[#57534E]">
-                    Paid Subscribers Verify Once
+                    {ui(
+                      'Paid Subscribers Verify Once',
+                      'Waliojisajili Huthibitisha Mara Moja',
+                      'Los Suscriptores Verifican Una Vez',
+                    )}
                   </span>
                 </div>
                 <h2 className="mt-3 font-display text-2xl font-medium text-[#1C1917] sm:text-3xl">
-                  Ready to become a Verified Counterparty?
+                  {ui(
+                    'Ready to become a Verified Counterparty?',
+                    'Uko tayari kuwa Mshirika Aliyethibitishwa?',
+                    '¿Listo para ser una Contraparte Verificada?',
+                  )}
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
-                  Sign in to check your active subscription tier and submit your one-time
-                  verification profile as an Individual / Specialist, Company / Service
-                  Provider / Association, or Mine Operator / Licence Holder.
+                  {ui(
+                    'Sign in to check your active subscription tier and submit your one-time verification profile as an Individual / Specialist, Company / Service Provider / Association, or Mine Operator / Licence Holder.',
+                    'Ingia ili kuona mpango wako hai na kuwasilisha uthibitishaji wako wa mara moja kama Mtu Binafsi / Mtaalamu, Kampuni / Mtoa Huduma, au Mwendeshaji wa Mgodi / Mmiliki wa Leseni.',
+                    'Inicie sesión para revisar su suscripción y enviar su perfil de verificación única como Particular, Empresa / Proveedor o Operador Minero.',
+                  )}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2.5">
@@ -194,14 +213,20 @@ function VerificationPage() {
                   to="/login"
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
                 >
-                  <span>Sign In</span>
+                  <span>{ui('Sign In', 'Ingia', 'Iniciar sesión')}</span>
                   <ArrowRight size={15} />
                 </Link>
                 <Link
                   to="/pricing"
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#DDD4C4] bg-white px-5 py-2.5 text-sm font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
                 >
-                  <span>Explore Subscription Plans</span>
+                  <span>
+                    {ui(
+                      'Explore Subscription Plans',
+                      'Tazama Mipango ya Usajili',
+                      'Ver Planes de Suscripción',
+                    )}
+                  </span>
                 </Link>
               </div>
             </div>
@@ -238,11 +263,18 @@ function VerificationPage() {
             <div className="mt-5 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
               <div className="max-w-3xl">
                 <h2 className="font-display text-2xl font-medium text-[#1C1917] sm:text-3xl">
-                  Your account is verified for direct publishing
+                  {ui(
+                    'Your account is verified for direct publishing',
+                    'Akaunti yako imethibitishwa kwa uchapishaji wa moja kwa moja',
+                    'Su cuenta está verificada para publicación directa',
+                  )}
                 </h2>
                 <p className="mt-2 font-sans text-sm leading-relaxed text-[#3F3F46] lg:text-[15px]">
-                  Your one-time credibility review is complete. You can publish mining
-                  opportunities and services directly with no per-listing approval queue.
+                  {ui(
+                    'Your one-time credibility review is complete. You can publish mining opportunities and services directly with no per-listing approval queue.',
+                    'Uhakiki wako wa mara moja umekamilika. Sasa unaweza kuchapisha fursa za madini na huduma za kiufundi moja kwa moja bila foleni ya ukaguzi.',
+                    'Su revisión única está completa. Puede publicar oportunidades y servicios mineros directamente sin cola de aprobación.',
+                  )}
                 </p>
 
                 {myPublicSlug && (
@@ -252,7 +284,7 @@ function VerificationPage() {
                       params={{ slug: myPublicSlug }}
                       className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#DDD4C4] bg-white px-3.5 py-1.5 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
                     >
-                      <span>View Public Profile</span>
+                      <span>{ui('View Public Profile', 'Tazama Wasifu wa Umma', 'Ver Perfil Público')}</span>
                       <ExternalLink size={12} />
                     </Link>
                     <button
@@ -270,23 +302,22 @@ function VerificationPage() {
                       }`}
                     >
                       {copiedProfileLink ? <Check size={12} /> : <Copy size={12} />}
-                      <span>{copiedProfileLink ? 'Copied' : 'Copy Profile Link'}</span>
+                      <span>
+                        {copiedProfileLink
+                          ? ui('Copied', 'Imenakiliwa', 'Copiado')
+                          : ui('Copy Profile Link', 'Nakili Kiungo cha Wasifu', 'Copiar Enlace')}
+                      </span>
                     </button>
                   </div>
                 )}
 
                 {gate.reachedListingQuota && (
                   <p className="mt-3 rounded-xl border border-[#E6C57A] bg-[#FEF3C7] px-4 py-2.5 text-xs font-medium text-[#78350F]">
-                    You are currently using all {gate.maxActiveListings} active listing slots
-                    on Operator Pro. Archive an existing listing or upgrade to{' '}
-                    <Link
-                      to="/pricing"
-                      search={{ plan: 'enterprise' }}
-                      className="font-semibold text-[#78350F] underline"
-                    >
-                      Institutional / JV Desk
-                    </Link>{' '}
-                    for unlimited active listings.
+                    {ui(
+                      `You are currently using all ${gate.maxActiveListings} active listing slots on Operator Pro. Archive an existing listing or upgrade to Institutional / JV Desk for unlimited active listings.`,
+                      `Kwa sasa unatumia nafasi zote ${gate.maxActiveListings} za matangazo hai kwenye Operator Pro. Funga tangazo moja au boresha hadi Institutional / JV Desk kwa matangazo yasiyo na kikomo.`,
+                      `Actualmente usa los ${gate.maxActiveListings} espacios activos de Operator Pro. Archive un anuncio o mejore a Institutional / JV Desk.`,
+                    )}
                   </p>
                 )}
               </div>
@@ -297,14 +328,14 @@ function VerificationPage() {
                   className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12]"
                 >
                   <Compass size={15} />
-                  <span>Publish Opportunity</span>
+                  <span>{ui('Publish Opportunity', 'Chapisha Fursa', 'Publicar Oportunidad')}</span>
                 </Link>
                 <Link
                   to="/dashboard/services"
                   className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#1C1917] bg-white px-5 py-2.5 text-sm font-semibold text-[#1C1917] transition hover:bg-[#1C1917] hover:text-[#FAF8F5]"
                 >
                   <Wrench size={15} />
-                  <span>Publish Service</span>
+                  <span>{ui('Publish Service', 'Chapisha Huduma', 'Publicar Servicio')}</span>
                 </Link>
               </div>
             </div>
@@ -318,17 +349,21 @@ function VerificationPage() {
           <div className="mx-auto w-full max-w-[1920px] px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
             <div className="max-w-2xl">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
-                Account Standing Lifecycle
+                {ui('Account Standing Lifecycle', 'Hatua za Hali ya Akaunti', 'Ciclo de Estado de Cuenta')}
               </p>
               <h2 className="mt-2 font-display text-3xl font-light text-[#1C1917] sm:text-4xl">
-                Three clear standing states—no tiered bureaucracy
+                {ui(
+                  'Three clear standing states—no tiered bureaucracy',
+                  'Hali tatu za uwazi—hakuna urasimu wa viwango',
+                  'Tres estados claros—sin burocracia compleja',
+                )}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
-                Standing is governed by two transparent signals: your active subscription tier (
-                <strong className="text-[#1C1917]">Explorer</strong>,{' '}
-                <strong className="text-[#1C1917]">Operator Pro</strong>, or{' '}
-                <strong className="text-[#1C1917]">Institutional / JV Desk</strong>) and your
-                one-time account verification status.
+                {ui(
+                  'Standing is governed by two transparent signals: your active subscription tier (Explorer, Operator Pro, or Institutional / JV Desk) and your one-time account verification status.',
+                  'Hali ya akaunti inaongozwa na vigezo viwili wazi: mpango wako hai (Explorer, Operator Pro au Institutional / JV Desk) na hali ya uthibitishaji wa akaunti yako mara moja.',
+                  'El estado se rige por dos señales transparentes: su nivel de suscripción y el estado de su verificación única.',
+                )}
               </p>
             </div>
 
@@ -339,27 +374,39 @@ function VerificationPage() {
                   <div className="flex items-center justify-between gap-2">
                     <AccountVerificationStatusPill status="unverified" />
                     <span className="font-mono text-[11px] font-semibold text-[#7F1D1D]">
-                      Step 01
+                      {ui('Step 01', 'Hatua 01', 'Paso 01')}
                     </span>
                   </div>
                   <h3 className="mt-4 font-display text-2xl font-medium text-[#1C1917]">
-                    Unverified Account
+                    {ui('Unverified Account', 'Akaunti Haijathibitishwa', 'Cuenta Sin Verificar')}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
-                    Default standing for new or view-only Explorer accounts. Browse live mineral
-                    benchmarks, inspect the regional GIS map, and review public listings.
+                    {ui(
+                      'Default standing for new or view-only Explorer accounts. Browse live mineral benchmarks, inspect the regional GIS map, and review public listings.',
+                      'Hali ya awali kwa akaunti mpya au za Explorer za kutazama pekee. Kagua bei elekezi za madini, ramani ya GIS na fursa za umma.',
+                      'Estado predeterminado para cuentas nuevas o Explorer de solo lectura. Explore precios, mapa GIS y anuncios públicos.',
+                    )}
                   </p>
                 </div>
                 <ul className="mt-5 space-y-2 border-t border-[#EAE4DA] pt-4 text-xs text-[#44403C]">
                   <li className="flex items-start gap-2">
                     <Check size={14} className="mt-0.5 shrink-0 text-[#7F1D1D]" />
-                    <span>Explorer accounts remain view-only (0 active listings).</span>
+                    <span>
+                      {ui(
+                        'Explorer accounts remain view-only (0 active listings).',
+                        'Akaunti za Explorer zinabaki za kutazama pekee (matangazo 0 hai).',
+                        'Las cuentas Explorer son de solo lectura (0 anuncios activos).',
+                      )}
+                    </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <Check size={14} className="mt-0.5 shrink-0 text-[#7F1D1D]" />
                     <span>
-                      Upgrade to Operator Pro or Institutional / JV Desk to unlock one-time
-                      verification.
+                      {ui(
+                        'Upgrade to Operator Pro or Institutional / JV Desk to unlock one-time verification.',
+                        'Boresha hadi Operator Pro au Institutional / JV Desk kufungua uthibitishaji wa mara moja.',
+                        'Mejore a Operator Pro o Institutional / JV Desk para activar la verificación única.',
+                      )}
                     </span>
                   </li>
                 </ul>
@@ -371,27 +418,39 @@ function VerificationPage() {
                   <div className="flex items-center justify-between gap-2">
                     <AccountVerificationStatusPill status="pending_review" />
                     <span className="font-mono text-[11px] font-semibold text-[#78350F]">
-                      Step 02
+                      {ui('Step 02', 'Hatua 02', 'Paso 02')}
                     </span>
                   </div>
                   <h3 className="mt-4 font-display text-2xl font-medium text-[#1C1917]">
-                    Verification Under Review
+                    {ui('Verification Under Review', 'Uthibitishaji Unakaguliwa', 'Verificación en Revisión')}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
-                    Paid subscribers submit role-specific credibility documents once. Our Admin
-                    Assessment Queue verifies identity, registration, or mineral licence records.
+                    {ui(
+                      'Paid subscribers submit role-specific credibility documents once. Our Admin Assessment Queue verifies identity, registration, or mineral licence records.',
+                      'Waliojisajili huwasilisha nyaraka za uaminifu mara moja. Timu yetu ya ukaguzi huhakiki utambulisho, usajili au kumbukumbu za leseni za madini.',
+                      'Los suscriptores envían sus documentos una sola vez para verificación de identidad, registro o licencias mineras.',
+                    )}
                   </p>
                 </div>
                 <ul className="mt-5 space-y-2 border-t border-[#EAE4DA] pt-4 text-xs text-[#44403C]">
                   <li className="flex items-start gap-2">
                     <Clock size={14} className="mt-0.5 shrink-0 text-[#78350F]" />
-                    <span>Prepare and save draft listings while verification is in review.</span>
+                    <span>
+                      {ui(
+                        'Prepare and save draft listings while verification is in review.',
+                        'Andaa na hifadhi rasimu za matangazo wakati ukaguzi unaendelea.',
+                        'Prepare y guarde borradores mientras su verificación está en revisión.',
+                      )}
+                    </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <FileCheck2 size={14} className="mt-0.5 shrink-0 text-[#78350F]" />
                     <span>
-                      If clarification is needed, admin notes appear directly on your
-                      verification card.
+                      {ui(
+                        'If clarification is needed, admin notes appear directly on your verification card.',
+                        'Ufafanuzi ukihitajika, maelezo ya msimamizi huonekana moja kwa moja kwenye ukurasa huu.',
+                        'Si se requiere aclaración, las notas del administrador aparecen directamente aquí.',
+                      )}
                     </span>
                   </li>
                 </ul>
@@ -403,30 +462,33 @@ function VerificationPage() {
                   <div className="flex items-center justify-between gap-2">
                     <AccountVerificationStatusPill status="verified" />
                     <span className="font-mono text-[11px] font-semibold text-[#14532D]">
-                      Step 03
+                      {ui('Step 03', 'Hatua 03', 'Paso 03')}
                     </span>
                   </div>
                   <h3 className="mt-4 font-display text-2xl font-medium text-[#1C1917]">
-                    Verified Counterparty
+                    {ui('Verified Counterparty', 'Mshirika Aliyethibitishwa', 'Contraparte Verificada')}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
-                    One-time credibility approved. Publish mining opportunities and services
-                    directly with a Verified Counterparty badge—zero per-listing wait.
+                    {ui(
+                      'One-time credibility approved. Publish mining opportunities and services directly with a Verified Counterparty badge—zero per-listing wait.',
+                      'Uthibitishaji wa mara moja umeidhinishwa. Chapisha fursa na huduma za madini moja kwa moja na beji ya Mshirika Aliyethibitishwa.',
+                      'Credibilidad aprobada. Publique oportunidades y servicios directamente con insignia verificada y sin esperas.',
+                    )}
                   </p>
                 </div>
                 <ul className="mt-5 space-y-2 border-t border-[#EAE4DA] pt-4 text-xs text-[#44403C]">
                   <li className="flex items-start gap-2">
                     <BadgeCheck size={14} className="mt-0.5 shrink-0 text-[#166534]" />
                     <span>
-                      <strong className="text-[#1C1917]">Operator Pro:</strong> up to 3 active
-                      listings &amp; 25 monthly RFQs.
+                      <strong className="text-[#1C1917]">Operator Pro:</strong>{' '}
+                      {ui('up to 3 active listings & 25 monthly RFQs.', 'hadi matangazo 3 hai na maombi 25 ya nukuu kwa mwezi.', 'hasta 3 anuncios activos y 25 RFQs mensuales.')}
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <BadgeCheck size={14} className="mt-0.5 shrink-0 text-[#166534]" />
                     <span>
                       <strong className="text-[#1C1917]">Institutional / JV Desk:</strong>{' '}
-                      unlimited active listings, unlimited RFQs &amp; NDA data rooms.
+                      {ui('unlimited active listings, unlimited RFQs & NDA data rooms.', 'matangazo bila kikomo, maombi bila kikomo na vyumba vya NDA.', 'anuncios ilimitados, RFQs ilimitados y salas NDA.')}
                     </span>
                   </li>
                 </ul>
@@ -442,15 +504,17 @@ function VerificationPage() {
           <div className="mx-auto w-full max-w-[1920px] px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
             <div className="max-w-2xl">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
-                Tailored Credibility Intake
+                {ui('Tailored Credibility Intake', 'Nyaraka Kulingana na Nafasi', 'Requisitos Según Perfil')}
               </p>
               <h2 className="mt-2 font-display text-3xl font-light text-[#1C1917] sm:text-4xl">
-                Documents matched to your applicant profile
+                {ui('Documents matched to your applicant profile', 'Nyaraka zinazolingana na wasifu wako', 'Documentos según su perfil de solicitante')}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
-                Select the single profile that reflects how you operate. Documents are stored in
-                encrypted private storage and reviewed exclusively by MineConnect&apos;s
-                compliance desk.
+                {ui(
+                  "Select the single profile that reflects how you operate. Documents are stored in encrypted private storage and reviewed exclusively by MineConnect's compliance desk.",
+                  'Chagua wasifu unaowakilisha shughuli zako. Nyaraka zinahifadhiwa kwa usiri na usimbaji fiche na hukaguliwa na dawati la uzingatiaji la MineConnect pekee.',
+                  'Seleccione el perfil que refleja su operación. Los documentos se almacenan de forma privada y cifrada exclusivamente para revisión de cumplimiento.',
+                )}
               </p>
             </div>
 
@@ -477,7 +541,7 @@ function VerificationPage() {
 
                       <div className="mt-5 space-y-2.5 border-t border-[#E4DDD0] pt-4">
                         <span className="block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                          Verification Checklist
+                          {ui('Verification Checklist', 'Orodha ya Nyaraka', 'Lista de Verificación')}
                         </span>
                         {spec.documents.map((doc) => (
                           <div
@@ -495,7 +559,9 @@ function VerificationPage() {
                                     : 'border-[#DDD4C4] bg-[#F3EFE6] text-[#57534E]'
                                 }`}
                               >
-                                {doc.required ? 'Required' : 'Optional'}
+                                {doc.required
+                                  ? ui('Required', 'Lazima', 'Requerido')
+                                  : ui('Optional', 'Hiari', 'Opcional')}
                               </span>
                             </div>
                             <p className="mt-1 text-[11px] leading-relaxed text-[#57534E]">
@@ -524,17 +590,37 @@ function VerificationPage() {
             <div className="flex items-center gap-2 text-[#B85D19]">
               <ShieldCheck size={18} />
               <span className="font-mono text-[11px] font-semibold uppercase tracking-wider">
-                Regulatory Scope &amp; Marketplace Integrity
+                {ui(
+                  'Regulatory Scope & Marketplace Integrity',
+                  'Wigo wa Kisheria na Uaminifu wa Soko',
+                  'Alcance Regulatorio e Integridad',
+                )}
               </span>
             </div>
             <h2 className="mt-3 font-display text-3xl font-light text-[#1C1917]">
-              What verification covers—and what it does not
+              {ui(
+                'What verification covers—and what it does not',
+                'Kinachofunikwa na uthibitishaji—na kisichofunikwa',
+                'Qué cubre la verificación—y qué no cubre',
+              )}
             </h2>
             <ul className="mt-5 space-y-3 text-sm leading-relaxed text-[#44403C]">
               {[
-                'MineConnect verifies counterparty identity, registration, and submitted mineral right records—not geological reserves, assay grades, or commercial profitability.',
-                'MineConnect is not a licensing authority, broker-dealer, escrow custodian, or legal advisor. Always verify licences directly with the Mining Commission of Tanzania.',
-                'To keep the market clean after publication, administrators maintain post-publication oversight with the right to suspend any listing or revoke account verification upon confirmed misrepresentation.',
+                ui(
+                  'MineConnect verifies counterparty identity, registration, and submitted mineral right records—not geological reserves, assay grades, or commercial profitability.',
+                  'MineConnect huthibitisha utambulisho, usajili na nyaraka za leseni zilizowasilishwa—si hifadhi ya madini ardhini, ubora wa sampuli wala faida ya kibiashara.',
+                  'MineConnect verifica identidad, registro y derechos mineros presentados—no reservas geológicas, leyes de ensayo ni rentabilidad comercial.',
+                ),
+                ui(
+                  'MineConnect is not a licensing authority, broker-dealer, escrow custodian, or legal advisor. Always verify licences directly with the Mining Commission of Tanzania.',
+                  'MineConnect si mamlaka ya utoaji leseni, dalali wala mshauri wa kisheria. Thibitisha leseni moja kwa moja na Tume ya Madini Tanzania.',
+                  'MineConnect no es autoridad minera, corredor, agente fiduciario ni asesor legal. Verifique siempre las licencias con Tume ya Madini.',
+                ),
+                ui(
+                  'To keep the market clean after publication, administrators maintain post-publication oversight with the right to suspend any listing or revoke account verification upon confirmed misrepresentation.',
+                  'Ili kulinda uaminifu wa soko baada ya uchapishaji, wasimamizi wana mamlaka ya kusitisha tangazo au kufuta uthibitishaji ikithibitika kuna taarifa za upotoshaji.',
+                  'Para mantener la integridad tras la publicación, los administradores pueden suspender anuncios o revocar verificaciones ante falsedad comprobada.',
+                ),
               ].map((item) => (
                 <li key={item} className="flex items-start gap-2.5">
                   <CircleSlash size={16} className="mt-1 shrink-0 text-[#B85D19]" />
@@ -548,16 +634,25 @@ function VerificationPage() {
             <div className="flex flex-col justify-between rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 sm:p-8">
               <div>
                 <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#B85D19]">
-                  Transparent Publishing Entitlements
+                  {ui(
+                    'Transparent Publishing Entitlements',
+                    'Haki za Uchapishaji zilizo Wazi',
+                    'Derechos de Publicación Transparentes',
+                  )}
                 </p>
                 <h3 className="mt-3 font-display text-3xl font-light text-[#1C1917]">
-                  Activate a plan and verify once
+                  {ui(
+                    'Activate a plan and verify once',
+                    'Washa mpango na uthibitishe mara moja',
+                    'Active un plan y verifique una vez',
+                  )}
                 </h3>
                 <p className="mt-3 text-sm leading-relaxed text-[#44403C]">
-                  Choose <strong className="text-[#1C1917]">Operator Pro</strong> for up to 3
-                  active listings and 25 monthly RFQs, or{' '}
-                  <strong className="text-[#1C1917]">Institutional / JV Desk</strong> for
-                  unlimited active listings, unlimited RFQs, and full NDA data rooms.
+                  {ui(
+                    'Choose Operator Pro for up to 3 active listings and 25 monthly RFQs, or Institutional / JV Desk for unlimited active listings, unlimited RFQs, and full NDA data rooms.',
+                    'Chagua Operator Pro kwa hadi matangazo 3 hai na maombi 25 ya nukuu kwa mwezi, au Institutional / JV Desk kwa matangazo na maombi yasiyo na kikomo pamoja na vyumba vya NDA.',
+                    'Elija Operator Pro para hasta 3 anuncios activos y 25 RFQs mensuales, o Institutional / JV Desk para publicaciones ilimitadas y salas de datos NDA.',
+                  )}
                 </p>
               </div>
               <div className="mt-8 flex flex-wrap gap-3">
@@ -565,14 +660,14 @@ function VerificationPage() {
                   to="/pricing"
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
                 >
-                  <span>View Subscription Plans</span>
+                  <span>{ui('View Subscription Plans', 'Tazama Mipango ya Usajili', 'Ver Planes de Suscripción')}</span>
                   <ArrowRight size={15} />
                 </Link>
                 <Link
                   to="/dashboard"
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#1C1917] bg-white px-5 py-2.5 text-sm font-semibold text-[#1C1917] transition hover:bg-[#1C1917] hover:text-[#FAF8F5]"
                 >
-                  <span>Open Workspace Dashboard</span>
+                  <span>{ui('Open Workspace Dashboard', 'Fungua Dashibodi ya Kazi', 'Abrir Panel de Trabajo')}</span>
                 </Link>
               </div>
             </div>

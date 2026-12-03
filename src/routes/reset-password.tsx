@@ -10,6 +10,7 @@ import {
   Loader2,
   Lock,
 } from 'lucide-react'
+import { useLanguageUi } from '../i18n'
 import {
   completePasswordRecoveryReset,
   useAuthState,
@@ -25,6 +26,7 @@ export const Route = createFileRoute('/reset-password')({
 
 function ResetPasswordRouteComponent() {
   const navigate = useNavigate()
+  const { ui } = useLanguageUi()
   const { passwordRecovery } = useAuthState()
 
   const [checking, setChecking] = useState(true)
@@ -150,10 +152,18 @@ function ResetPasswordRouteComponent() {
                 <CheckCircle2 size={20} className="mt-0.5 shrink-0" />
                 <div>
                   <p className="font-semibold">
-                    Your password has been updated successfully.
+                    {ui(
+                      'Your password has been updated successfully.',
+                      'Nenosiri lako limesasishwa kwa mafanikio.',
+                      'Su contraseña se actualizó con éxito.',
+                    )}
                   </p>
                   <p className="mt-1 text-xs opacity-90">
-                    Redirecting you to the Sign In page so you can sign in securely with your new password…
+                    {ui(
+                      'Redirecting you to the Sign In page so you can sign in securely with your new password…',
+                      'Unapelekwa kwenye ukurasa wa Kuingia ili uingie kwa nenosiri lako jipya…',
+                      'Redirigiendo al inicio de sesión para que acceda con su nueva contraseña…',
+                    )}
                   </p>
                 </div>
               </div>
@@ -163,13 +173,13 @@ function ResetPasswordRouteComponent() {
                 search={{ reset: 'success' } as unknown as undefined}
                 className="btn-primary w-full justify-center"
               >
-                Continue to Sign In
+                {ui('Continue to Sign In', 'Endelea Kuingia', 'Continuar al Inicio de Sesión')}
               </Link>
             </div>
           ) : !validRecovery ? (
             <div className="mt-5 space-y-5">
               <h1 className="font-display text-2xl font-semibold text-ink">
-                Reset Link Invalid or Expired
+                {ui('Reset Link Invalid or Expired', 'Kiungo Si Sahihi au Muda Umeisha', 'Enlace Inválido o Expirado')}
               </h1>
               <div
                 role="alert"
@@ -177,7 +187,12 @@ function ResetPasswordRouteComponent() {
               >
                 <AlertTriangle size={17} className="mt-0.5 shrink-0" />
                 <span>
-                  {invalidReason} Recovery links are single-use and expire shortly after issue. Please request a new password reset link.
+                  {invalidReason}{' '}
+                  {ui(
+                    'Recovery links are single-use and expire shortly after issue. Please request a new password reset link.',
+                    'Viungo vya kurejesha ni vya matumizi moja na huisha muda mfupi. Tafadhali omba kiungo kipya.',
+                    'Los enlaces son de un solo uso y caducan pronto. Solicite un nuevo enlace.',
+                  )}
                 </span>
               </div>
 
@@ -187,24 +202,28 @@ function ResetPasswordRouteComponent() {
                   search={{ mode: 'forgot' } as unknown as undefined}
                   className="btn-primary w-full justify-center"
                 >
-                  Request a New Reset Link
+                  {ui('Request a New Reset Link', 'Omba Kiungo Kipya', 'Solicitar Nuevo Enlace')}
                 </Link>
                 <Link
                   to="/login"
                   className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 text-sm font-semibold text-ochre hover:underline"
                 >
                   <ArrowLeft size={15} />
-                  Back to Sign In
+                  {ui('Back to Sign In', 'Rudi Kuingia', 'Volver al Inicio de Sesión')}
                 </Link>
               </div>
             </div>
           ) : (
             <>
               <h1 className="mt-4 font-display text-3xl font-semibold text-ink">
-                Create New Password
+                {ui('Create New Password', 'Weka Nenosiri Jipya', 'Crear Nueva Contraseña')}
               </h1>
               <p className="mt-1.5 text-sm text-stone">
-                Choose a strong new password to secure your MineConnect account.
+                {ui(
+                  'Choose a strong new password to secure your MineConnect account.',
+                  'Chagua nenosiri jipya imara kulinda akaunti yako ya MineConnect.',
+                  'Elija una nueva contraseña segura para proteger su cuenta de MineConnect.',
+                )}
               </p>
 
               {error && (
@@ -219,7 +238,7 @@ function ResetPasswordRouteComponent() {
               <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
                 <div>
                   <label htmlFor="new-password" className="label">
-                    New Password
+                    {ui('New Password', 'Nenosiri Jipya', 'Nueva Contraseña')}
                   </label>
                   <div className="relative">
                     <Lock
@@ -255,7 +274,7 @@ function ResetPasswordRouteComponent() {
 
                 <div>
                   <label htmlFor="confirm-new-password" className="label">
-                    Confirm New Password
+                    {ui('Confirm New Password', 'Thibitisha Nenosiri Jipya', 'Confirmar Nueva Contraseña')}
                   </label>
                   <div className="relative">
                     <Lock
@@ -299,10 +318,10 @@ function ResetPasswordRouteComponent() {
                   {submitting ? (
                     <>
                       <Loader2 size={16} className="animate-spin" />
-                      Updating Password...
+                      {ui('Updating Password...', 'Inasasisha Nenosiri...', 'Actualizando...')}
                     </>
                   ) : (
-                    'Update Password'
+                    ui('Update Password', 'Sasisha Nenosiri', 'Actualizar Contraseña')
                   )}
                 </button>
               </form>

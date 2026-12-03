@@ -1,8 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { Lock, Menu, ShieldCheck, User, X } from 'lucide-react'
-import { type TranslationKey } from '../i18n'
-import { useLocalization } from '../context/LocalizationContext'
+import { useLanguageUi, type TranslationKey } from '../i18n'
 import { useAuthState } from '../lib/supabaseAuth'
 import { useSubscription } from '../lib/subscriptions'
 import LanguageSwitcher from './LanguageSwitcher'
@@ -40,7 +39,7 @@ export function Logo({ light = false }: { light?: boolean }) {
 }
 
 export default function Header({ overlay = false }: { overlay?: boolean }) {
-  const { t, ui } = useLocalization()
+  const { tStatic: t, ui } = useLanguageUi()
   const { session, isAdmin } = useAuthState()
   const { tierName } = useSubscription()
   const [open, setOpen] = useState(false)

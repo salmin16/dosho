@@ -41,7 +41,7 @@ import {
   fetchVerificationSubmissionPreview,
   useAuthState,
 } from '../lib/supabaseAuth'
-import { useI18n } from '../i18n'
+import { useLanguageUi } from '../i18n'
 import { useCurrency } from '../lib/currency'
 import CurrencySwitcher from '../components/CurrencySwitcher'
 import LanguageSwitcher from '../components/LanguageSwitcher'
@@ -254,12 +254,7 @@ export function MasterAdminDashboard({
     profileLoading,
     profileError,
   } = useAuthState()
-  const { lang: language } = useI18n()
-  const ui = useCallback(
-    (en: string, sw: string, es: string) =>
-      language === 'sw' ? sw : language === 'es' ? es : en,
-    [language],
-  )
+  const { lang: language, ui } = useLanguageUi()
 
   const [authorized, setAuthorized] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
@@ -1036,34 +1031,54 @@ export function MasterAdminDashboard({
   }
 
   const tabs = [
-    { id: 'overview' as const, label: 'Overview & Telemetry', icon: LayoutDashboard, badge: 0 },
+    {
+      id: 'overview' as const,
+      label: ui('Overview & Telemetry', 'Muhtasari na Takwimu', 'Resumen y Telemetría'),
+      icon: LayoutDashboard,
+      badge: 0,
+    },
     {
       id: 'account_verification' as const,
-      label: 'Account Verification',
+      label: ui('Account Verification', 'Uthibitishaji wa Akaunti', 'Verificación de Cuenta'),
       icon: UserCheck,
       badge: kpis.pendingVerifications,
     },
     {
       id: 'listings_reports' as const,
-      label: 'Listings & Reports',
+      label: ui('Listings & Reports', 'Matangazo na Ripoti', 'Anuncios y Reportes'),
       icon: ShieldAlert,
       badge: openComplaintsCount,
     },
-    { id: 'users' as const, label: 'Users & Directory', icon: Users, badge: 0 },
+    {
+      id: 'users' as const,
+      label: ui('Users & Directory', 'Watumiaji na Orodha', 'Usuarios y Directorio'),
+      icon: Users,
+      badge: 0,
+    },
     {
       id: 'billing' as const,
-      label: 'Subscriptions & Billing',
+      label: ui('Subscriptions & Billing', 'Usajili na Malipo', 'Suscripciones y Pagos'),
       icon: CreditCard,
       badge: billingPayments.filter((p) => p.status === 'pending_verification').length,
     },
-    { id: 'quotes_audit' as const, label: 'Quotes & Audit Trail', icon: Activity, badge: kpis.pendingQuotes },
+    {
+      id: 'quotes_audit' as const,
+      label: ui('Quotes & Audit Trail', 'Nukuu na Kumbukumbu', 'Cotizaciones y Auditoría'),
+      icon: Activity,
+      badge: kpis.pendingQuotes,
+    },
     {
       id: 'knowledge' as const,
       label: ui('Knowledge & News Desk', 'Dawati la Maarifa na Habari', 'Conocimiento y Noticias'),
       icon: BookOpen,
       badge: 0,
     },
-    { id: 'minerals' as const, label: 'Mineral Prices', icon: Coins, badge: 0 },
+    {
+      id: 'minerals' as const,
+      label: ui('Mineral Prices', 'Bei za Madini', 'Precios de Minerales'),
+      icon: Coins,
+      badge: 0,
+    },
   ]
 
   return (
@@ -1079,7 +1094,11 @@ export function MasterAdminDashboard({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex min-h-[26px] shrink-0 items-center gap-1.5 rounded-full bg-moss/30 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-gold">
                   <ShieldCheck size={14} className="shrink-0" />
-                  Verify-Once Governance Console
+                  {ui(
+                    'Verify-Once Governance Console',
+                    'Kituo cha Usimamizi wa Uthibitishaji',
+                    'Consola de Gobernanza',
+                  )}
                 </span>
                 <AdminLiveFxPill dbLatencyMs={dbLatencyMs} />
               </div>
@@ -1091,7 +1110,13 @@ export function MasterAdminDashboard({
                 )}
               </h1>
               <p className="mt-1 text-sm text-paper/75">
-                Signed in as <span className="font-mono text-gold">{session.user.email}</span> · One-time account verification, post-publication listing safety, subscription plans, and audit logs.
+                {ui('Signed in as', 'Umeingia kama', 'Conectado como')}{' '}
+                <span className="font-mono text-gold">{session.user.email}</span> ·{' '}
+                {ui(
+                  'One-time account verification, post-publication listing safety, subscription plans, and audit logs.',
+                  'Uthibitishaji wa akaunti mara moja, usalama wa matangazo, mipango ya usajili na kumbukumbu za ukaguzi.',
+                  'Verificación única de cuenta, seguridad de anuncios, suscripciones y registros de auditoría.',
+                )}
               </p>
             </div>
 
@@ -1110,7 +1135,9 @@ export function MasterAdminDashboard({
               >
                 <RefreshCw size={14} className={`shrink-0 ${isRefreshing ? 'animate-spin' : ''}`} />
                 <span className="whitespace-nowrap">
-                  {isRefreshing ? 'Syncing DB...' : 'Refresh Live DB'}
+                  {isRefreshing
+                    ? ui('Syncing DB...', 'Inasawazisha...', 'Sincronizando...')
+                    : ui('Refresh Live DB', 'Onyesha Upya DB', 'Actualizar DB')}
                 </span>
               </button>
             </div>
@@ -1181,17 +1208,17 @@ export function MasterAdminDashboard({
           <div className="space-y-6">
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
               {[
-                { label: 'Total Users', value: kpis.totalUsers, tab: 'users' as const, accent: 'text-ink' },
-                { label: 'Verified Users', value: kpis.verifiedUsers, tab: 'users' as const, accent: 'text-moss' },
-                { label: 'Pending Verifications', value: kpis.pendingVerifications, tab: 'users' as const, accent: 'text-ochre' },
-                { label: 'Pending Services', value: kpis.pendingServices, tab: 'services' as const, accent: 'text-ochre' },
+                { label: ui('Total Users', 'Jumla ya Watumiaji', 'Total Usuarios'), value: kpis.totalUsers, tab: 'users' as const, accent: 'text-ink' },
+                { label: ui('Verified Users', 'Waliothibitishwa', 'Verificados'), value: kpis.verifiedUsers, tab: 'users' as const, accent: 'text-moss' },
+                { label: ui('Pending Verifications', 'Zinasubiri Uhakiki', 'Verif. Pendientes'), value: kpis.pendingVerifications, tab: 'users' as const, accent: 'text-ochre' },
+                { label: ui('Pending Services', 'Huduma Zinasubiri', 'Servicios Pend.'), value: kpis.pendingServices, tab: 'services' as const, accent: 'text-ochre' },
                 {
-                  label: 'Pending Opps & Projects',
+                  label: ui('Pending Opps & Projects', 'Fursa Zinasubiri', 'Oport. Pendientes'),
                   value: kpis.pendingOpportunities + kpis.pendingProjects,
                   tab: 'opportunities' as const,
                   accent: 'text-ochre',
                 },
-                { label: 'Pending Quotes', value: kpis.pendingQuotes, tab: 'quotes_audit' as const, accent: 'text-ochre' },
+                { label: ui('Pending Quotes', 'Nukuu Zinasubiri', 'Cotiz. Pendientes'), value: kpis.pendingQuotes, tab: 'quotes_audit' as const, accent: 'text-ochre' },
               ].map((card) => (
                 <button
                   key={card.label}

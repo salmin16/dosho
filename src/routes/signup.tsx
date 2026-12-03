@@ -1,6 +1,7 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Eye, EyeOff, Loader2, Lock, Mail, User } from 'lucide-react'
+import { useLanguageUi } from '../i18n'
 import { signUpWithEmail, useAuthState } from '../lib/supabaseAuth'
 import { formatSafeUserError } from '../lib/verifyTurnstileClient'
 import { validateSignUpPayload } from '../lib/validations/auth'
@@ -20,6 +21,7 @@ export const Route = createFileRoute('/signup')({
 
 function SignUpRouteComponent() {
   const navigate = useNavigate()
+  const { lang, ui } = useLanguageUi()
   const { session, loading: authLoading, configured } = useAuthState()
   const { next, reason } = Route.useSearch()
 
@@ -143,14 +145,18 @@ function SignUpRouteComponent() {
           : null
 
   return (
-    <div className="min-h-[100dvh] bg-paper pb-20 pt-24 text-ink sm:pt-28">
+    <div data-language={lang} className="min-h-[100dvh] bg-paper pb-20 pt-24 text-ink sm:pt-28">
       <div className="mx-auto max-w-md px-4 sm:px-5">
         <div className="rounded-xl border border-ink/12 bg-[#FCFBF8] p-6 shadow-sm sm:p-8">
           <h1 className="font-display text-3xl font-semibold text-ink">
-            Create an account
+            {ui('Create an account', 'Fungua akaunti', 'Crear una cuenta')}
           </h1>
           <p className="mt-1.5 text-sm text-stone">
-            Create your private mining &amp; investment due-diligence workspace.
+            {ui(
+              'Create your private mining & investment due-diligence workspace.',
+              'Fungua eneo lako binafsi la madini, fursa na uhakiki wa uwekezaji.',
+              'Cree su espacio privado de minería e inversión en MineConnect.',
+            )}
           </p>
 
           {reasonBanner && (
@@ -190,7 +196,7 @@ function SignUpRouteComponent() {
           <form onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
             <div className="field-group">
               <label htmlFor="signup-name" className="label">
-                Full Name / Organization
+                {ui('Full Name / Organization', 'Jina Kamili / Kampuni', 'Nombre Completo / Organización')}
               </label>
               <div className="relative">
                 <User
@@ -203,7 +209,11 @@ function SignUpRouteComponent() {
                   autoComplete="name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Enter your full name or registered organization"
+                  placeholder={ui(
+                    'Enter your full name or registered organization',
+                    'Ingiza jina lako kamili au jina la kampuni',
+                    'Ingrese su nombre completo u organización',
+                  )}
                   className="field !bg-paper/45 !pl-10 text-base"
                 />
               </div>
@@ -211,7 +221,7 @@ function SignUpRouteComponent() {
 
             <div>
               <label htmlFor="signup-email" className="label">
-                Email
+                {ui('Email', 'Barua Pepe', 'Correo electrónico')}
               </label>
               <div className="relative">
                 <Mail
@@ -234,7 +244,7 @@ function SignUpRouteComponent() {
 
             <div>
               <label htmlFor="signup-password" className="label">
-                Password
+                {ui('Password', 'Nenosiri', 'Contraseña')}
               </label>
               <div className="relative">
                 <Lock
@@ -248,13 +258,21 @@ function SignUpRouteComponent() {
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Create a strong password (8–64 chars)"
+                  placeholder={ui(
+                    'Create a strong password (8–64 chars)',
+                    'Tengeneza nenosiri imara (herufi 8–64)',
+                    'Cree una contraseña segura (8–64 caracteres)',
+                  )}
                   className="field !bg-paper/45 !pl-10 !pr-12 text-base"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={
+                    showPassword
+                      ? ui('Hide password', 'Ficha nenosiri', 'Ocultar contraseña')
+                      : ui('Show password', 'Onyesha nenosiri', 'Mostrar contraseña')
+                  }
                   className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-stone transition hover:text-ink"
                 >
                   {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -268,7 +286,7 @@ function SignUpRouteComponent() {
 
             <div>
               <label htmlFor="signup-confirm" className="label">
-                Confirm Password
+                {ui('Confirm Password', 'Thibitisha Nenosiri', 'Confirmar Contraseña')}
               </label>
               <div className="relative">
                 <Lock
@@ -282,7 +300,11 @@ function SignUpRouteComponent() {
                   autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter your password"
+                  placeholder={ui(
+                    'Re-enter your password',
+                    'Ingiza tena nenosiri lako',
+                    'Vuelva a ingresar su contraseña',
+                  )}
                   className="field !bg-paper/45 !pl-10 !pr-12 text-base"
                 />
                 <button
@@ -344,23 +366,23 @@ function SignUpRouteComponent() {
                 className="mt-0.5 h-4 w-4 shrink-0 accent-ochre"
               />
               <span>
-                I agree to the Mine Connect{' '}
+                {ui('I agree to the MineConnect', 'Ninakubaliana na', 'Acepto los')}{' '}
                 <a
                   href="/legal/terms-of-use"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-semibold text-ochre underline hover:text-ochre-dark"
                 >
-                  Terms of Use
+                  {ui('Terms of Use', 'Masharti ya Matumizi', 'Términos de Uso')}
                 </a>{' '}
-                and{' '}
+                {ui('and', 'na', 'y')}{' '}
                 <a
                   href="/legal/privacy-policy"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-semibold text-ochre underline hover:text-ochre-dark"
                 >
-                  Privacy Policy
+                  {ui('Privacy Policy', 'Sera ya Faragha', 'Política de Privacidad')}
                 </a>
                 .
               </span>
@@ -374,22 +396,22 @@ function SignUpRouteComponent() {
               {submitting ? (
                 <>
                   <Loader2 size={16} className="animate-spin" />
-                  Creating account...
+                  {ui('Creating account...', 'Inaunda akaunti...', 'Creando cuenta...')}
                 </>
               ) : (
-                'Create an account'
+                ui('Create an account', 'Fungua akaunti', 'Crear una cuenta')
               )}
             </button>
           </form>
 
           <p className="mt-6 text-center text-sm text-stone">
-            Already have an account?{' '}
+            {ui('Already have an account?', 'Tayari una akaunti?', '¿Ya tiene una cuenta?')}{' '}
             <Link
               to="/login"
               search={{ next, reason } as unknown as undefined}
               className="font-semibold text-ochre hover:text-ochre-dark hover:underline"
             >
-              Login
+              {ui('Login', 'Ingia', 'Iniciar sesión')}
             </Link>
           </p>
         </div>

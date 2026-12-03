@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Globe } from 'lucide-react'
-import { LANGUAGES, useI18n, type LanguageCode } from '../i18n'
+import { LANGUAGES, useLanguageUi, type LanguageCode } from '../i18n'
 
 export interface LanguageSwitcherProps {
   dark?: boolean
@@ -13,7 +13,7 @@ export default function LanguageSwitcher({
   align = 'right',
   fullWidth = false,
 }: LanguageSwitcherProps) {
-  const { lang, setLang, t } = useI18n()
+  const { lang, setLang, tStatic } = useLanguageUi()
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -58,7 +58,7 @@ export default function LanguageSwitcher({
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`${t('nav.selectLanguage')}: ${current.label}`}
+        aria-label={`${tStatic('nav.selectLanguage')}: ${current.label}`}
         className={`inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ochre ${
           fullWidth ? 'w-full min-w-0 justify-between text-[11px]' : ''
         } ${
@@ -85,7 +85,7 @@ export default function LanguageSwitcher({
       {open && (
         <ul
           role="listbox"
-          aria-label={t('nav.selectLanguage')}
+          aria-label={tStatic('nav.selectLanguage')}
           className={`absolute top-full z-50 mt-2 max-h-64 min-w-[156px] overflow-y-auto rounded-lg border border-ink/15 bg-paper py-1 text-ink shadow-xl ${
             align === 'left'
               ? 'left-0 max-w-[calc(100vw-4rem)]'

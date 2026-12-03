@@ -30,7 +30,7 @@ import {
   useAuthState,
   type MyLatestVerificationSubmission,
 } from '../lib/supabaseAuth'
-import { useI18n } from '../i18n'
+import { useLanguageUi } from '../i18n'
 import { DashboardWorkspaceSkeleton } from '../components/Skeletons'
 import { AccountVerificationStatusPill } from '../components/OneTimeVerificationGate'
 import CounterpartyAlertButton from '../components/CounterpartyAlertButton'
@@ -238,7 +238,7 @@ function parseLocationAndPrecision(
 
 export function DashboardRouteComponent() {
   const navigate = useNavigate()
-  const { lang } = useI18n()
+  const { lang, ui, formatDate, dateLocale } = useLanguageUi()
   const { session, profile: authProfile, isAdmin, loading: authLoading } = useAuthState()
   const {
     planId,
@@ -807,6 +807,22 @@ export function DashboardRouteComponent() {
     }
   }
 
+  const localizeInquiryStatus = (st: ListingInquiryStatus) =>
+    st === 'Responded'
+      ? ui('Responded', 'Imeshajibiwa', 'Respondido')
+      : st === 'Archived'
+        ? ui('Archived', 'Imehifadhiwa', 'Archivado')
+        : ui('New', 'Mpya', 'Nuevo')
+
+  const localizeDataRoomStatus = (st: JvDataRoomRequestStatus) =>
+    st === 'approved'
+      ? ui('Approved', 'Imeidhinishwa', 'Aprobado')
+      : st === 'pending'
+        ? ui('Pending', 'Inasubiri', 'Pendiente')
+        : st === 'revoked'
+          ? ui('Revoked', 'Imefutwa', 'Revocado')
+          : ui('Declined', 'Imekataliwa', 'Rechazado')
+
   const tabs: Array<{
     id: WorkspaceTab
     label: string
@@ -815,25 +831,28 @@ export function DashboardRouteComponent() {
   }> = [
     {
       id: 'listings',
-      label: 'My Listings',
+      label: ui('My Listings', 'Matangazo Yangu', 'Mis Anuncios'),
       icon: Briefcase,
       badge: String(unifiedListings.length),
     },
     {
       id: 'rfqs_alerts',
-      label: 'RFQs & Alerts',
+      label: ui('RFQs & Alerts', 'Maombi na Arifa', 'RFQs y Alertas'),
       icon: Inbox,
-      badge: rfqAlertBadgeCount > 0 ? `${rfqAlertBadgeCount} new` : undefined,
+      badge:
+        rfqAlertBadgeCount > 0
+          ? `${rfqAlertBadgeCount} ${ui('new', 'mpya', 'nuevos')}`
+          : undefined,
     },
     {
       id: 'followed',
-      label: 'Followed Counterparties',
+      label: ui('Followed Counterparties', 'Washirika Unaowafuata', 'Contrapartes Seguidas'),
       icon: UserCheck,
       badge: String(follows.length),
     },
     {
       id: 'account',
-      label: 'Account & Plan',
+      label: ui('Account & Plan', 'Akaunti na Mpango', 'Cuenta y Plan'),
       icon: UserCircle2,
     },
   ]
@@ -854,7 +873,7 @@ export function DashboardRouteComponent() {
             />
             <div className="min-w-0">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
-                Workspace Dashboard
+                {ui('Workspace Dashboard', 'Dashibodi ya Kazi', 'Panel de Trabajo')}
               </p>
               <h1 className="mt-1 truncate font-display text-3xl font-light text-[#1C1917] sm:text-4xl">
                 {profile?.full_name || session.user.fullName}
@@ -872,7 +891,7 @@ export function DashboardRouteComponent() {
               className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-4 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917] hover:bg-white"
             >
               <LogOut size={14} />
-              <span>Sign Out</span>
+              <span>{ui('Sign Out', 'Toka', 'Cerrar Sesión')}</span>
             </button>
           </div>
         </header>
@@ -955,11 +974,14 @@ export function DashboardRouteComponent() {
             <div className="flex flex-col justify-between gap-4 border-b border-[#E6DFD3] pb-5 lg:flex-row lg:items-center">
               <div>
                 <h2 className="font-display text-2xl font-medium text-[#1C1917] sm:text-3xl">
-                  My Listings
+                  {ui('My Listings', 'Matangazo Yangu', 'Mis Anuncios')}
                 </h2>
                 <p className="mt-1 font-sans text-sm text-[#57534E]">
-                  Manage your published Mining Opportunities and Technical Services, pause or
-                  resume availability, and monitor incoming inquiry volume.
+                  {ui(
+                    'Manage your published Mining Opportunities and Technical Services, pause or resume availability, and monitor incoming inquiry volume.',
+                    'Simamia Fursa za Madini na Huduma za Kiufundi ulizochapisha, sitisha au rejesha upatikanaji na fuatilia maombi yanayoingia.',
+                    'Gestione sus Oportunidades Mineras y Servicios Técnicos publicados, pause o reanude disponibilidad y siga sus consultas.',
+                  )}
                 </p>
               </div>
 
@@ -973,14 +995,14 @@ export function DashboardRouteComponent() {
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#B85D19] px-4 py-2.5 text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] sm:text-sm"
                 >
                   <Compass size={15} />
-                  <span>Publish Opportunity</span>
+                  <span>{ui('Publish Opportunity', 'Chapisha Fursa', 'Publicar Oportunidad')}</span>
                 </Link>
                 <Link
                   to="/dashboard/services"
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#1C1917] bg-white px-4 py-2.5 text-xs font-semibold text-[#1C1917] transition hover:bg-[#1C1917] hover:text-[#FAF8F5] sm:text-sm"
                 >
                   <Wrench size={15} />
-                  <span>Publish Service</span>
+                  <span>{ui('Publish Service', 'Chapisha Huduma', 'Publicar Servicio')}</span>
                 </Link>
               </div>
             </div>
@@ -991,11 +1013,11 @@ export function DashboardRouteComponent() {
                 <div className="flex items-start gap-2.5">
                   <AlertCircle size={15} className="mt-0.5 shrink-0 text-[#78350F]" />
                   <p className="text-xs leading-relaxed text-[#78350F] sm:text-sm">
-                    Your listings are automatically <strong className="font-semibold">Paused</strong>{' '}
-                    (hidden from public Opportunities, Services, and GIS Map discovery) and
-                    outgoing counterparty alerts are suppressed until both{' '}
-                    <strong className="font-semibold">Verified Counterparty</strong> standing
-                    and an active paid subscription are restored.
+                    {ui(
+                      'Your listings are automatically Paused (hidden from public Opportunities, Services, and GIS Map discovery) and outgoing counterparty alerts are suppressed until both Verified Counterparty standing and an active paid subscription are restored.',
+                      'Matangazo yako yamesitishwa kiotomatiki (yamefichwa kwa umma) hadi hali ya Mshirika Aliyethibitishwa na usajili hai wa malipo virejeshwe.',
+                      'Sus anuncios están pausados automáticamente hasta restaurar el estado de Contraparte Verificada y una suscripción activa.',
+                    )}
                   </p>
                 </div>
                 <Link
@@ -1008,8 +1030,8 @@ export function DashboardRouteComponent() {
                 >
                   <span>
                     {verificationGate.verification_status !== 'verified'
-                      ? 'Check Verification'
-                      : 'Restore Plan'}
+                      ? ui('Check Verification', 'Kagua Uthibitishaji', 'Revisar Verificación')
+                      : ui('Restore Plan', 'Rejesha Mpango', 'Restaurar Plan')}
                   </span>
                   <ArrowRight size={13} />
                 </Link>
@@ -1021,19 +1043,18 @@ export function DashboardRouteComponent() {
                 <div className="flex items-start gap-2.5">
                   <Lock size={15} className="mt-0.5 shrink-0 text-[#B85D19]" />
                   <p className="text-xs leading-relaxed text-[#3F3F46] sm:text-sm">
-                    <strong className="text-[#1C1917]">Explorer</strong> accounts are
-                    view-only (0 active listings). Activate{' '}
-                    <strong className="text-[#1C1917]">Operator Pro</strong> (up to 3 active
-                    listings) or{' '}
-                    <strong className="text-[#1C1917]">Institutional / JV Desk</strong>{' '}
-                    (unlimited) to publish directly.
+                    {ui(
+                      'Explorer accounts are view-only (0 active listings). Activate Operator Pro (up to 3 active listings) or Institutional / JV Desk (unlimited) to publish directly.',
+                      'Akaunti za Explorer ni za kutazama pekee (matangazo 0 hai). Washa Operator Pro (hadi matangazo 3 hai) au Institutional / JV Desk (bila kikomo) ili kuchapisha moja kwa moja.',
+                      'Las cuentas Explorer son de solo lectura (0 anuncios). Active Operator Pro (hasta 3) o Institutional / JV Desk (ilimitados) para publicar.',
+                    )}
                   </p>
                 </div>
                 <Link
                   to="/pricing"
                   className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
                 >
-                  <span>Upgrade Plan</span>
+                  <span>{ui('Upgrade Plan', 'Boresha Mpango', 'Mejorar Plan')}</span>
                   <ArrowRight size={13} />
                 </Link>
               </div>
@@ -1044,9 +1065,9 @@ export function DashboardRouteComponent() {
               <div className="flex flex-wrap items-center gap-2">
                 {(
                   [
-                    ['all', `All (${unifiedListings.length})`],
-                    ['opportunity', `Opportunities (${userOpportunities.length})`],
-                    ['service', `Services (${userServices.length})`],
+                    ['all', `${ui('All', 'Zote', 'Todos')} (${unifiedListings.length})`],
+                    ['opportunity', `${ui('Opportunities', 'Fursa', 'Oportunidades')} (${userOpportunities.length})`],
+                    ['service', `${ui('Services', 'Huduma', 'Servicios')} (${userServices.length})`],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -1065,7 +1086,11 @@ export function DashboardRouteComponent() {
               </div>
               {verificationGate.subscription_tier === 'operator_pro' && (
                 <span className="font-sans text-xs font-medium text-[#57534E] tabular-nums">
-                  {liveListingsCount} of 3 active listing slots used on Operator Pro
+                  {ui(
+                    `${liveListingsCount} of 3 active listing slots used on Operator Pro`,
+                    `Nafasi ${liveListingsCount} kati ya 3 za matangazo hai zimetumika kwenye Operator Pro`,
+                    `${liveListingsCount} de 3 espacios activos usados en Operator Pro`,
+                  )}
                 </span>
               )}
             </div>
@@ -1074,11 +1099,14 @@ export function DashboardRouteComponent() {
             {filteredListings.length === 0 ? (
               <div className="mt-6 rounded-2xl border border-dashed border-[#DDD4C4] bg-[#F3EFE6]/60 px-6 py-12 text-center">
                 <h3 className="font-display text-2xl font-light text-[#1C1917]">
-                  No listings published yet
+                  {ui('No listings published yet', 'Bado hujachapisha tangazo lolote', 'Aún no hay anuncios publicados')}
                 </h3>
                 <p className="mx-auto mt-2 max-w-md text-sm text-[#57534E]">
-                  Use the guided Opportunity or Technical Service wizards above to publish
-                  verified listings onto MineConnect&apos;s marketplace and regional GIS map.
+                  {ui(
+                    "Use the guided Opportunity or Technical Service wizards above to publish verified listings onto MineConnect's marketplace and regional GIS map.",
+                    'Tumia fomu za Fursa au Huduma za Kiufundi hapo juu kuchapisha matangazo yaliyothibitishwa kwenye soko na ramani ya GIS ya MineConnect.',
+                    'Utilice los botones superiores de Oportunidad o Servicio Técnico para publicar anuncios verificados en MineConnect y el mapa GIS.',
+                  )}
                 </p>
               </div>
             ) : (
@@ -1095,9 +1123,9 @@ export function DashboardRouteComponent() {
                           <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#1C1917]">
                             {row.type === 'opportunity'
                               ? row.isProcurementTender
-                                ? 'Subcontract Tender'
-                                : 'Opportunity'
-                              : 'Service'}
+                                ? ui('Subcontract Tender', 'Zabuni ya Ukandarasi', 'Licitación')
+                                : ui('Opportunity', 'Fursa', 'Oportunidad')
+                              : ui('Service', 'Huduma', 'Servicio')}
                           </span>
                           <span className="font-sans text-xs font-medium text-[#B85D19]">
                             {row.categoryLabel}
@@ -1128,7 +1156,9 @@ export function DashboardRouteComponent() {
                             }`}
                           >
                             <Crosshair size={10} />
-                            {row.precision}
+                            {row.precision === 'Exact GPS'
+                              ? ui('Exact GPS', 'GPS Sahihi', 'GPS Exacto')
+                              : ui('District-level', 'Ngazi ya Wilaya', 'Nivel Distrital')}
                           </span>
                           <button
                             type="button"
@@ -1138,7 +1168,9 @@ export function DashboardRouteComponent() {
                             <Inbox size={12} className="text-[#B85D19]" />
                             <span>
                               {row.inquiryCount}{' '}
-                              {row.inquiryCount === 1 ? 'inquiry' : 'inquiries'}
+                              {row.inquiryCount === 1
+                                ? ui('inquiry', 'ombi', 'consulta')
+                                : ui('inquiries', 'maombi', 'consultas')}
                             </span>
                           </button>
                         </div>
@@ -1160,9 +1192,9 @@ export function DashboardRouteComponent() {
                           }
                           className={`min-h-[38px] cursor-pointer rounded-xl border px-3 py-1.5 font-sans text-xs font-semibold outline-none transition focus:ring-2 focus:ring-[#B85D19]/25 disabled:cursor-not-allowed disabled:opacity-50 ${listingStatusBadgeClasses(row.status)}`}
                         >
-                          <option value="Live">Live</option>
-                          <option value="Paused">Paused</option>
-                          <option value="Closed">Closed</option>
+                          <option value="Live">{ui('Live', 'Hai', 'Activo')}</option>
+                          <option value="Paused">{ui('Paused', 'Imesitishwa', 'Pausado')}</option>
+                          <option value="Closed">{ui('Closed', 'Imefungwa', 'Cerrado')}</option>
                         </select>
                         {row.type === 'opportunity' && (
                           <button
@@ -1177,7 +1209,7 @@ export function DashboardRouteComponent() {
                             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
                           >
                             <FolderLock size={13} className="text-[#B85D19]" />
-                            <span>Data Room</span>
+                            <span>{ui('Data Room', 'Chumba cha Nyaraka', 'Sala de Datos')}</span>
                           </button>
                         )}
                         <button
@@ -1186,7 +1218,7 @@ export function DashboardRouteComponent() {
                           className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917] hover:bg-[#F3EFE6]"
                         >
                           <Edit3 size={13} />
-                          <span>Edit</span>
+                          <span>{ui('Edit', 'Hariri', 'Editar')}</span>
                         </button>
                       </div>
                     </article>
@@ -1205,15 +1237,19 @@ export function DashboardRouteComponent() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] pb-4">
                 <div>
                   <h2 className="font-display text-2xl font-medium text-[#1C1917]">
-                    Incoming RFQs &amp; Inquiries
+                    {ui('Incoming RFQs & Inquiries', 'Maombi na Maswali Yanayoingia', 'RFQs y Consultas Entrantes')}
                   </h2>
                   <p className="mt-1 text-xs text-[#57534E] sm:text-sm">
-                    Review incoming buyer and partner inquiries and update their status.
+                    {ui(
+                      'Review incoming buyer and partner inquiries and update their status.',
+                      'Kagua maombi ya wanunuzi na washirika na usasishe hali yake.',
+                      'Revise las consultas entrantes de compradores y socios y actualice su estado.',
+                    )}
                   </p>
                 </div>
                 {newIncomingCount > 0 && (
                   <span className="rounded-full border border-[#E6C57A] bg-[#FEF3C7] px-3 py-1 font-mono text-[10.5px] font-semibold text-[#78350F] tabular-nums">
-                    {newIncomingCount} new
+                    {newIncomingCount} {ui('new', 'mpya', 'nuevos')}
                   </span>
                 )}
               </div>
@@ -1221,11 +1257,14 @@ export function DashboardRouteComponent() {
               {incomingInquiries.length === 0 ? (
                 <div className="mt-5 rounded-xl border border-dashed border-[#DDD4C4] bg-[#F3EFE6]/60 px-5 py-10 text-center">
                   <p className="text-sm font-medium text-[#1C1917]">
-                    No incoming inquiries yet
+                    {ui('No incoming inquiries yet', 'Hakuna maombi yaliyoingia bado', 'Aún no hay consultas entrantes')}
                   </p>
                   <p className="mt-1 text-xs text-[#57534E]">
-                    RFQs and Expressions of Interest sent to your published opportunities and
-                    services will appear here.
+                    {ui(
+                      'RFQs and Expressions of Interest sent to your published opportunities and services will appear here.',
+                      'Maombi ya nukuu na nia ya ushirikiano yaliyotumwa kwenye fursa na huduma zako yataonekana hapa.',
+                      'Los RFQs y expresiones de interés enviados a sus anuncios aparecerán aquí.',
+                    )}
                   </p>
                 </div>
               ) : (
@@ -1241,13 +1280,13 @@ export function DashboardRouteComponent() {
                             <span
                               className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${inquiryStatusPillClasses(inq.status)}`}
                             >
-                              {inq.status}
+                              {localizeInquiryStatus(inq.status)}
                             </span>
                             <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1C1917]">
                               {inq.inquiry_type}
                             </span>
                             <span className="font-mono text-[10.5px] text-[#57534E] tabular-nums">
-                              {new Date(inq.created_at).toLocaleString()}
+                              {new Date(inq.created_at).toLocaleString(dateLocale)}
                             </span>
                           </div>
 
@@ -1256,7 +1295,7 @@ export function DashboardRouteComponent() {
                           </h3>
                           {inq.listing_title && (
                             <p className="mt-0.5 text-xs text-[#57534E]">
-                              Listing:{' '}
+                              {ui('Listing:', 'Tangazo:', 'Anuncio:')}{' '}
                               <strong className="font-medium text-[#1C1917]">
                                 {inq.listing_title}
                               </strong>
@@ -1267,9 +1306,9 @@ export function DashboardRouteComponent() {
                           </p>
                           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#57534E]">
                             <span>
-                              From:{' '}
+                              {ui('From:', 'Kutoka:', 'De:')}{' '}
                               <strong className="text-[#1C1917]">
-                                {inq.requester_name || 'Verified Member'}
+                                {inq.requester_name || ui('Verified Member', 'Mwanachama Aliyethibitishwa', 'Miembro Verificado')}
                               </strong>
                             </span>
                             {inq.requester_email && (
@@ -1285,7 +1324,7 @@ export function DashboardRouteComponent() {
                               onClick={() => setInspectingInquiry(inq)}
                               className="font-semibold text-[#1C1917] underline hover:text-[#B85D19]"
                             >
-                              Read full message
+                              {ui('Read full message', 'Soma ujumbe kamili', 'Leer mensaje completo')}
                             </button>
                           </div>
                         </div>
@@ -1305,7 +1344,7 @@ export function DashboardRouteComponent() {
                                     : 'border-[#DDD4C4] bg-[#FAF8F5] text-[#1C1917] hover:border-[#B85D19] hover:text-[#B85D19]'
                                 }`}
                               >
-                                {st}
+                                {localizeInquiryStatus(st)}
                               </button>
                             )
                           })}
@@ -1322,7 +1361,7 @@ export function DashboardRouteComponent() {
                   <div className="flex items-center gap-2">
                     <Send size={14} className="text-[#B85D19]" />
                     <h3 className="font-display text-lg font-medium text-[#1C1917]">
-                      Sent Inquiries ({sentInquiries.length})
+                      {ui('Sent Inquiries', 'Maombi Uliyotuma', 'Consultas Enviadas')} ({sentInquiries.length})
                     </h3>
                   </div>
                   <div className="mt-3 space-y-2.5">
@@ -1343,7 +1382,7 @@ export function DashboardRouteComponent() {
                         <span
                           className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${inquiryStatusPillClasses(inq.status)}`}
                         >
-                          {inq.status}
+                          {localizeInquiryStatus(inq.status)}
                         </span>
                       </div>
                     ))}
@@ -1357,16 +1396,19 @@ export function DashboardRouteComponent() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] pb-4">
                 <div>
                   <h2 className="font-display text-2xl font-medium text-[#1C1917]">
-                    Followed Counterparty Alerts
+                    {ui('Followed Counterparty Alerts', 'Arifa za Washirika Unaowafuata', 'Alertas de Contrapartes Seguidas')}
                   </h2>
                   <p className="mt-1 text-xs text-[#57534E] sm:text-sm">
-                    New Opportunities and Services published by verified profiles with Alerts
-                    On.
+                    {ui(
+                      'New Opportunities and Services published by verified profiles with Alerts On.',
+                      'Fursa na Huduma mpya zilizochapishwa na washirika waliothibitishwa wenye Arifa Zimewashwa.',
+                      'Nuevas Oportunidades y Servicios publicados por perfiles verificados con Alertas Activas.',
+                    )}
                   </p>
                 </div>
                 {unreadNotifications.length > 0 && (
                   <span className="rounded-full border border-[#B85D19]/40 bg-[#FDF6EE] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#9A470E] tabular-nums">
-                    {unreadNotifications.length} unread
+                    {unreadNotifications.length} {ui('unread', 'hazijasomwa', 'sin leer')}
                   </span>
                 )}
               </div>
@@ -1375,19 +1417,21 @@ export function DashboardRouteComponent() {
                 <div className="mt-5 rounded-xl border border-dashed border-[#DDD4C4] bg-[#F3EFE6]/60 px-5 py-10 text-center">
                   <Bell size={20} className="mx-auto text-[#B85D19]" />
                   <p className="mt-2 text-sm font-medium text-[#1C1917]">
-                    No workspace alerts yet
+                    {ui('No workspace alerts yet', 'Hakuna arifa bado', 'Aún no hay alertas')}
                   </p>
                   <p className="mt-1 text-xs text-[#57534E]">
-                    Follow Verified Counterparties with{' '}
-                    <strong className="text-[#1C1917]">Alerts On</strong> to be notified here
-                    whenever they publish new listings.
+                    {ui(
+                      'Follow Verified Counterparties with Alerts On to be notified here whenever they publish new listings.',
+                      'Fuata Washirika Waliothibitishwa ukiwa na Arifa Zimewashwa ili kupata taarifa hapa wanapochapisha matangazo mapya.',
+                      'Siga a Contrapartes Verificadas con Alertas Activas para recibir avisos aquí cuando publiquen.',
+                    )}
                   </p>
                   <button
                     type="button"
                     onClick={() => setActiveTab('followed')}
                     className="mt-4 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-white px-4 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
                   >
-                    <span>View Followed Counterparties</span>
+                    <span>{ui('View Followed Counterparties', 'Tazama Washirika Unaowafuata', 'Ver Contrapartes Seguidas')}</span>
                     <ArrowRight size={13} />
                   </button>
                 </div>
@@ -1411,11 +1455,13 @@ export function DashboardRouteComponent() {
                             />
                           )}
                           <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
-                            New {notif.listing_type}
+                            {notif.listing_type === 'service'
+                              ? ui('New Service', 'Huduma Mpya', 'Nuevo Servicio')
+                              : ui('New Opportunity', 'Fursa Mpya', 'Nueva Oportunidad')}
                           </span>
                         </div>
                         <span className="font-mono text-[10px] text-[#57534E] tabular-nums">
-                          {new Date(notif.created_at).toLocaleDateString()}
+                          {formatDate(notif.created_at)}
                         </span>
                       </div>
 
@@ -1423,9 +1469,9 @@ export function DashboardRouteComponent() {
                         {notif.title}
                       </p>
                       <p className="mt-0.5 text-xs text-[#57534E]">
-                        Published by{' '}
+                        {ui('Published by', 'Imechapishwa na', 'Publicado por')}{' '}
                         <strong className="font-medium text-[#1C1917]">
-                          {notif.counterparty_name || 'Verified Counterparty'}
+                          {notif.counterparty_name || ui('Verified Counterparty', 'Mshirika Aliyethibitishwa', 'Contraparte Verificada')}
                         </strong>
                       </p>
 
@@ -1443,7 +1489,7 @@ export function DashboardRouteComponent() {
                           }
                           className="inline-flex items-center gap-1 text-xs font-semibold text-[#B85D19] hover:underline"
                         >
-                          <span>View Listing</span>
+                          <span>{ui('View Listing', 'Tazama Tangazo', 'Ver Anuncio')}</span>
                           <ArrowRight size={12} />
                         </Link>
                         {!notif.is_read && (
@@ -1453,7 +1499,7 @@ export function DashboardRouteComponent() {
                             onClick={() => void handleMarkNotificationRead(notif.id)}
                             className="rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-2.5 py-1 text-[11px] font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] disabled:opacity-50"
                           >
-                            Mark as read
+                            {ui('Mark as read', 'Weka imesomwa', 'Marcar leído')}
                           </button>
                         )}
                       </div>
@@ -1470,22 +1516,28 @@ export function DashboardRouteComponent() {
                   <div className="flex items-center gap-2">
                     <FolderLock size={16} className="text-[#B85D19]" />
                     <h2 className="font-display text-2xl font-medium text-[#1C1917]">
-                      Structured JV Data Room Access
+                      {ui('Structured JV Data Room Access', 'Ruhusa ya Chumba cha Nyaraka (JV Data Room)', 'Acceso a Sala de Datos JV')}
                     </h2>
                   </div>
                   <p className="mt-1 text-xs text-[#57534E] sm:text-sm">
-                    Approve, decline, or revoke confidential Data Room requests on your
-                    Opportunities, and access approved Institutional / JV Desk document rooms.
+                    {ui(
+                      'Approve, decline, or revoke confidential Data Room requests on your Opportunities, and access approved Institutional / JV Desk document rooms.',
+                      'Idhinisha, kataa au futa maombi ya Chumba cha Nyaraka za Siri kwenye Fursa zako, na fungua vyumba vilivyoidhinishwa.',
+                      'Apruebe, rechace o revoque solicitudes confidenciales de Sala de Datos en sus Oportunidades.',
+                    )}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {pendingDataRoomCount > 0 && (
                     <span className="rounded-full border border-[#E6C57A] bg-[#FEF3C7] px-3 py-1 font-mono text-[10.5px] font-semibold text-[#78350F] tabular-nums">
-                      {pendingDataRoomCount} pending approval
+                      {pendingDataRoomCount} {ui('pending approval', 'inasubiri idhini', 'pendientes')}
                     </span>
                   )}
                   <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
-                    Data Room: {hasInstitutionalDataRoom ? 'Yes' : 'Institutional Only'}
+                    {ui('Data Room:', 'Chumba cha Nyaraka:', 'Sala de Datos:')}{' '}
+                    {hasInstitutionalDataRoom
+                      ? ui('Yes', 'Ndiyo', 'Sí')
+                      : ui('Institutional Only', 'Taasisi Pekee', 'Solo Institucional')}
                   </span>
                 </div>
               </div>
@@ -1494,22 +1546,27 @@ export function DashboardRouteComponent() {
                 {/* Incoming Requests for Listing Owner */}
                 <div className="xl:col-span-7">
                   <h3 className="font-display text-lg font-medium text-[#1C1917]">
-                    Incoming Access Requests ({incomingDataRoomRequests.length})
+                    {ui('Incoming Access Requests', 'Maombi ya Ruhusa Yanayoingia', 'Solicitudes de Acceso Entrantes')} ({incomingDataRoomRequests.length})
                   </h3>
                   <p className="mt-0.5 text-xs text-[#57534E]">
-                    Verified Opportunity owners control exactly who can view confidential JV
-                    Data Room files.
+                    {ui(
+                      'Verified Opportunity owners control exactly who can view confidential JV Data Room files.',
+                      'Wamiliki wa Fursa waliothibitishwa hudhibiti nani anayeweza kuona nyaraka za siri za JV Data Room.',
+                      'Los titulares verificados controlan exactamente quién puede ver los documentos confidenciales.',
+                    )}
                   </p>
 
                   {incomingDataRoomRequests.length === 0 ? (
                     <div className="mt-3 rounded-xl border border-dashed border-[#DDD4C4] bg-[#F3EFE6]/60 px-5 py-8 text-center">
                       <p className="text-sm font-medium text-[#1C1917]">
-                        No incoming JV Data Room requests yet
+                        {ui('No incoming JV Data Room requests yet', 'Hakuna maombi ya Chumba cha Nyaraka bado', 'Aún no hay solicitudes de Sala de Datos')}
                       </p>
                       <p className="mt-1 text-xs text-[#57534E]">
-                        When Institutional / JV Desk members request confidential technical
-                        documents on your Opportunities, you can approve, decline, or revoke
-                        access here.
+                        {ui(
+                          'When Institutional / JV Desk members request confidential technical documents on your Opportunities, you can approve, decline, or revoke access here.',
+                          'Wanachama wa Institutional / JV Desk wanapoomba nyaraka za kiufundi kwenye Fursa zako, unaweza kuidhinisha au kukataa hapa.',
+                          'Cuando miembros Institucionales soliciten documentos técnicos en sus Oportunidades, podrá gestionarlos aquí.',
+                        )}
                       </p>
                     </div>
                   ) : (
@@ -1530,16 +1587,16 @@ export function DashboardRouteComponent() {
                                 <span
                                   className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${dataRoomStatusPillClasses(req.status)}`}
                                 >
-                                  {req.status}
+                                  {localizeDataRoomStatus(req.status)}
                                 </span>
                                 {req.nda_acknowledged && (
                                   <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1C1917]">
-                                    NDA Acknowledged
+                                    {ui('NDA Acknowledged', 'NDA Imekubaliwa', 'NDA Aceptado')}
                                   </span>
                                 )}
                               </div>
                               <span className="font-mono text-[10px] text-[#57534E] tabular-nums">
-                                {new Date(req.created_at).toLocaleDateString()}
+                                {formatDate(req.created_at)}
                               </span>
                             </div>
 
@@ -1547,7 +1604,7 @@ export function DashboardRouteComponent() {
                               {req.opportunity_title}
                             </h4>
                             <p className="mt-0.5 text-xs text-[#57534E]">
-                              Requester:{' '}
+                              {ui('Requester:', 'Mwombaji:', 'Solicitante:')}{' '}
                               <strong className="font-semibold text-[#1C1917]">
                                 {req.requester_name}
                               </strong>
@@ -1571,7 +1628,11 @@ export function DashboardRouteComponent() {
                                     [req.id]: e.target.value,
                                   }))
                                 }
-                                placeholder="Optional decision note for requester..."
+                                placeholder={ui(
+                                  'Optional decision note for requester...',
+                                  'Maelezo ya hiari kwa mwombaji...',
+                                  'Nota opcional para el solicitante...',
+                                )}
                                 className="min-h-[36px] flex-1 rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-3 py-1.5 text-xs text-[#1C1917] placeholder:text-[#57534E]/75 focus:border-[#B85D19] focus:bg-white focus:outline-none"
                               />
                               <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -1584,7 +1645,7 @@ export function DashboardRouteComponent() {
                                     }
                                     className="min-h-[36px] rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#166534] disabled:opacity-50"
                                   >
-                                    Approve
+                                    {ui('Approve', 'Idhinisha', 'Aprobar')}
                                   </button>
                                 )}
                                 {req.status === 'pending' && (
@@ -1596,7 +1657,7 @@ export function DashboardRouteComponent() {
                                     }
                                     className="min-h-[36px] rounded-lg border border-[#E5B4B4] bg-[#FEE2E2] px-3 py-1.5 text-xs font-semibold text-[#7F1D1D] transition hover:bg-[#FECACA] disabled:opacity-50"
                                   >
-                                    Decline
+                                    {ui('Decline', 'Kataa', 'Rechazar')}
                                   </button>
                                 )}
                                 {req.status === 'approved' && (
@@ -1608,7 +1669,7 @@ export function DashboardRouteComponent() {
                                     }
                                     className="min-h-[36px] rounded-lg border border-[#E5B4B4] bg-[#FEE2E2] px-3 py-1.5 text-xs font-semibold text-[#7F1D1D] transition hover:bg-[#FECACA] disabled:opacity-50"
                                   >
-                                    Revoke Access
+                                    {ui('Revoke Access', 'Futa Ruhusa', 'Revocar Acceso')}
                                   </button>
                                 )}
                                 <button
@@ -1622,7 +1683,7 @@ export function DashboardRouteComponent() {
                                   }
                                   className="min-h-[36px] rounded-lg border border-[#DDD4C4] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
                                 >
-                                  Manage Files
+                                  {ui('Manage Files', 'Simamia Faili', 'Gestionar Archivos')}
                                 </button>
                               </div>
                             </div>
@@ -1636,11 +1697,14 @@ export function DashboardRouteComponent() {
                 {/* Outgoing Requests & Approved Data Room Access (Institutional Requester View) */}
                 <div className="xl:col-span-5">
                   <h3 className="font-display text-lg font-medium text-[#1C1917]">
-                    My Requested Data Rooms ({outgoingDataRoomRequests.length})
+                    {ui('My Requested Data Rooms', 'Vyumba vya Nyaraka Nilivyoomba', 'Salas de Datos Solicitadas')} ({outgoingDataRoomRequests.length})
                   </h3>
                   <p className="mt-0.5 text-xs text-[#57534E]">
-                    Track your Institutional JV Data Room requests and download approved
-                    confidential documents.
+                    {ui(
+                      'Track your Institutional JV Data Room requests and download approved confidential documents.',
+                      'Fuatilia maombi yako ya Chumba cha Nyaraka na upakue faili za siri zilizoidhinishwa.',
+                      'Siga sus solicitudes de Sala de Datos y descargue los documentos aprobados.',
+                    )}
                   </p>
 
                   {!hasInstitutionalDataRoom && outgoingDataRoomRequests.length === 0 ? (
@@ -1649,22 +1713,21 @@ export function DashboardRouteComponent() {
                         <Lock size={15} className="mt-0.5 shrink-0 text-[#B85D19]" />
                         <div className="text-xs leading-relaxed text-[#3F3F46]">
                           <p className="font-semibold text-[#1C1917]">
-                            Institutional / JV Desk Required (Data Room: Yes)
+                            {ui('Institutional / JV Desk Required', 'Mpango wa Institutional / JV Desk Unahitajika', 'Se Requiere Plan Institutional / JV Desk')}
                           </p>
                           <p className="mt-1">
-                            Explorer and Operator Pro plans do not include confidential JV
-                            Data Room access. Upgrade to{' '}
-                            <strong className="text-[#1C1917]">
-                              Institutional / JV Desk
-                            </strong>{' '}
-                            to request and review owner-approved technical Data Rooms.
+                            {ui(
+                              'Explorer and Operator Pro plans do not include confidential JV Data Room access. Upgrade to Institutional / JV Desk to request and review owner-approved technical Data Rooms.',
+                              'Mipango ya Explorer na Operator Pro haijumuishi Chumba cha Nyaraka za Siri. Boresha hadi Institutional / JV Desk ili kuomba na kukagua nyaraka za kiufundi.',
+                              'Explorer y Operator Pro no incluyen Sala de Datos confidencial. Mejore a Institutional / JV Desk para acceder.',
+                            )}
                           </p>
                           <Link
                             to="/pricing"
                             search={{ plan: 'enterprise', checkout: '1' } as unknown as undefined}
                             className="mt-3 inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-3.5 py-1.5 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
                           >
-                            <span>Upgrade to Institutional / JV Desk</span>
+                            <span>{ui('Upgrade to Institutional / JV Desk', 'Boresha hadi Institutional / JV Desk', 'Mejorar a Institutional / JV Desk')}</span>
                             <ArrowRight size={13} />
                           </Link>
                         </div>
@@ -1673,17 +1736,20 @@ export function DashboardRouteComponent() {
                   ) : outgoingDataRoomRequests.length === 0 ? (
                     <div className="mt-3 rounded-xl border border-dashed border-[#DDD4C4] bg-[#F3EFE6]/60 px-5 py-8 text-center">
                       <p className="text-sm font-medium text-[#1C1917]">
-                        No Data Room requests submitted yet
+                        {ui('No Data Room requests submitted yet', 'Bado hujatuma ombi la Chumba cha Nyaraka', 'Aún no ha enviado solicitudes')}
                       </p>
                       <p className="mt-1 text-xs text-[#57534E]">
-                        Open any verified Opportunity dossier and submit a Structured JV Data
-                        Room request to track owner approval here.
+                        {ui(
+                          'Open any verified Opportunity dossier and submit a Structured JV Data Room request to track owner approval here.',
+                          'Fungua taarifa ya Fursa iliyothibitishwa na utume ombi la Chumba cha Nyaraka ili kufuatilia idhini hapa.',
+                          'Abra cualquier Oportunidad verificada y envíe una solicitud de Sala de Datos para seguir su aprobación aquí.',
+                        )}
                       </p>
                       <Link
                         to="/opportunities"
                         className="mt-3 inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
                       >
-                        <span>Explore Opportunities</span>
+                        <span>{ui('Explore Opportunities', 'Gundua Fursa', 'Explorar Oportunidades')}</span>
                         <ArrowRight size={12} />
                       </Link>
                     </div>
@@ -1701,10 +1767,10 @@ export function DashboardRouteComponent() {
                               <span
                                 className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${dataRoomStatusPillClasses(req.status)}`}
                               >
-                                {req.status}
+                                {localizeDataRoomStatus(req.status)}
                               </span>
                               <span className="font-mono text-[10px] text-[#57534E] tabular-nums">
-                                {new Date(req.created_at).toLocaleDateString()}
+                                {formatDate(req.created_at)}
                               </span>
                             </div>
 
@@ -1713,7 +1779,7 @@ export function DashboardRouteComponent() {
                             </h4>
                             {req.owner_decision_note && (
                               <p className="mt-1 text-xs text-[#57534E]">
-                                Owner note: {req.owner_decision_note}
+                                {ui('Owner note:', 'Maelezo ya mmiliki:', 'Nota del titular:')} {req.owner_decision_note}
                               </p>
                             )}
 
@@ -1731,7 +1797,7 @@ export function DashboardRouteComponent() {
                                   className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-3.5 py-1.5 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
                                 >
                                   <FolderLock size={13} />
-                                  <span>Open Data Room Documents</span>
+                                  <span>{ui('Open Data Room Documents', 'Fungua Nyaraka za Chumba', 'Abrir Documentos')}</span>
                                 </button>
                               ) : req.status === 'approved' && !hasInstitutionalDataRoom ? (
                                 <Link
@@ -1739,14 +1805,14 @@ export function DashboardRouteComponent() {
                                   search={{ plan: 'enterprise', checkout: '1' } as unknown as undefined}
                                   className="inline-flex items-center gap-1 text-xs font-semibold text-[#B85D19] hover:underline"
                                 >
-                                  <span>Renew Institutional / JV Desk to Access Files</span>
+                                  <span>{ui('Renew Institutional / JV Desk to Access Files', 'Huisha Institutional / JV Desk kufungua faili', 'Renueve Institutional / JV Desk para acceder')}</span>
                                   <ArrowRight size={12} />
                                 </Link>
                               ) : (
                                 <span className="font-sans text-[11px] text-[#57534E]">
                                   {req.status === 'pending'
-                                    ? 'Awaiting listing owner approval'
-                                    : 'Access not active'}
+                                    ? ui('Awaiting listing owner approval', 'Inasubiri idhini ya mmiliki', 'Esperando aprobación del titular')
+                                    : ui('Access not active', 'Ruhusa haipo hai', 'Acceso inactivo')}
                                 </span>
                               )}
                             </div>
@@ -1767,11 +1833,14 @@ export function DashboardRouteComponent() {
             <div className="flex flex-col justify-between gap-3 border-b border-[#E6DFD3] pb-5 sm:flex-row sm:items-end">
               <div>
                 <h2 className="font-display text-2xl font-medium text-[#1C1917] sm:text-3xl">
-                  Followed Counterparties
+                  {ui('Followed Counterparties', 'Washirika Unaowafuata', 'Contrapartes Seguidas')}
                 </h2>
                 <p className="mt-1 text-sm text-[#57534E]">
-                  Manage Verified Counterparty profiles in your watchlist and control alert
-                  delivery from one place.
+                  {ui(
+                    'Manage Verified Counterparty profiles in your watchlist and control alert delivery from one place.',
+                    'Simamia washirika waliothibitishwa unaowafuatilia na udhibiti arifa kutoka sehemu moja.',
+                    'Gestione los perfiles verificados que sigue y controle sus alertas desde un solo lugar.',
+                  )}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1779,14 +1848,14 @@ export function DashboardRouteComponent() {
                   to="/opportunities"
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
                 >
-                  <span>Explore Opportunities</span>
+                  <span>{ui('Explore Opportunities', 'Gundua Fursa', 'Explorar Oportunidades')}</span>
                   <ArrowRight size={12} />
                 </Link>
                 <Link
                   to="/services"
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
                 >
-                  <span>Explore Services</span>
+                  <span>{ui('Explore Services', 'Gundua Huduma', 'Explorar Servicios')}</span>
                   <ArrowRight size={12} />
                 </Link>
               </div>
@@ -1797,11 +1866,11 @@ export function DashboardRouteComponent() {
                 <div className="flex items-start gap-2.5">
                   <Lock size={15} className="mt-0.5 shrink-0 text-[#B85D19]" />
                   <p className="text-xs leading-relaxed text-[#3F3F46] sm:text-sm">
-                    <strong className="text-[#1C1917]">Explorer</strong> includes 1 followed
-                    counterparty preview without instant alerts. Upgrade to{' '}
-                    <strong className="text-[#1C1917]">Operator Pro</strong> or{' '}
-                    <strong className="text-[#1C1917]">Institutional / JV Desk</strong> for
-                    unlimited follows and active workspace alerts.
+                    {ui(
+                      'Explorer includes 1 followed counterparty preview without instant alerts. Upgrade to Operator Pro or Institutional / JV Desk for unlimited follows and active workspace alerts.',
+                      'Explorer inajumuisha mshirika 1 wa majaribio bila arifa. Boresha hadi Operator Pro au Institutional / JV Desk kwa ufuatiliaji usio na kikomo na arifa hai.',
+                      'Explorer incluye 1 seguimiento sin alertas instantáneas. Mejore a Operator Pro o Institutional / JV Desk para seguimientos ilimitados.',
+                    )}
                   </p>
                 </div>
                 <Link
@@ -1809,7 +1878,7 @@ export function DashboardRouteComponent() {
                   search={{ plan: 'pro', checkout: '1' } as unknown as undefined}
                   className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
                 >
-                  <span>Upgrade Plan</span>
+                  <span>{ui('Upgrade Plan', 'Boresha Mpango', 'Mejorar Plan')}</span>
                   <ArrowRight size={13} />
                 </Link>
               </div>
@@ -1818,12 +1887,14 @@ export function DashboardRouteComponent() {
             {follows.length === 0 ? (
               <div className="mt-6 rounded-2xl border border-dashed border-[#DDD4C4] bg-[#F3EFE6]/60 px-6 py-12 text-center">
                 <h3 className="font-display text-2xl font-light text-[#1C1917]">
-                  No followed counterparties yet
+                  {ui('No followed counterparties yet', 'Bado hujafuata mshirika yeyote', 'Aún no sigue contrapartes')}
                 </h3>
                 <p className="mx-auto mt-2 max-w-md text-sm text-[#57534E]">
-                  Click <strong className="text-[#1C1917]">Follow · Alerts On</strong> on any
-                  Opportunity card, Service card, Map inspector, or Listing Detail Modal to
-                  track new verified listings here.
+                  {ui(
+                    'Click Follow · Alerts On on any Opportunity card, Service card, Map inspector, or Listing Detail Modal to track new verified listings here.',
+                    'Bofya Fuata · Arifa Washa kwenye kadi yoyote ya Fursa, Huduma au Ramani ili kufuatilia matangazo mapya hapa.',
+                    'Haga clic en Seguir · Alertas en cualquier tarjeta de Oportunidad, Servicio o Mapa para seguir nuevos anuncios.',
+                  )}
                 </p>
               </div>
             ) : (
@@ -1892,7 +1963,7 @@ export function DashboardRouteComponent() {
                         </div>
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                           <p className="font-sans text-[11px] text-[#57534E] tabular-nums">
-                            Followed {new Date(follow.created_at).toLocaleDateString()}
+                            {ui('Followed', 'Umeanza kufuata', 'Seguido')} {formatDate(follow.created_at)}
                           </p>
                           {targetSlug && (
                             <Link
@@ -1900,7 +1971,7 @@ export function DashboardRouteComponent() {
                               params={{ slug: targetSlug }}
                               className="inline-flex items-center gap-1 font-sans text-xs font-semibold text-[#B85D19] hover:underline"
                             >
-                              <span>View Profile</span>
+                              <span>{ui('View Profile', 'Tazama Wasifu', 'Ver Perfil')}</span>
                               <ArrowRight size={12} />
                             </Link>
                           )}
@@ -1913,7 +1984,7 @@ export function DashboardRouteComponent() {
                             htmlFor={`counterparty-note-${follow.id}`}
                             className="block font-sans text-[11px] font-semibold text-[#57534E]"
                           >
-                            Private Note
+                            {ui('Private Note', 'Dokezo la Siri', 'Nota Privada')}
                           </label>
                           <textarea
                             id={`counterparty-note-${follow.id}`}
@@ -1926,14 +1997,18 @@ export function DashboardRouteComponent() {
                                 [follow.id]: e.target.value,
                               }))
                             }
-                            placeholder="Add private deal notes (only visible to you)..."
+                            placeholder={ui(
+                              'Add private deal notes (only visible to you)...',
+                              'Ongeza maelezo binafsi (yanaonekana kwako pekee)...',
+                              'Agregue notas privadas (solo visibles para usted)...',
+                            )}
                             className="mt-1.5 w-full resize-none rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-3 py-2 font-sans text-xs leading-relaxed text-[#1C1917] placeholder:text-[#57534E]/75 focus:border-[#B85D19] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B85D19]/15"
                           />
                           <div className="mt-2 flex items-center justify-between gap-2">
                             <span className="font-sans text-[10.5px] text-[#57534E]">
                               {isSavedNote
-                                ? 'Note saved'
-                                : 'Private to your account'}
+                                ? ui('Note saved', 'Dokezo limehifadhiwa', 'Nota guardada')
+                                : ui('Private to your account', 'Siri kwa akaunti yako', 'Privado en su cuenta')}
                             </span>
                             <button
                               type="button"
@@ -1943,7 +2018,9 @@ export function DashboardRouteComponent() {
                               }
                               className="min-h-[32px] rounded-lg bg-[#B85D19] px-3 py-1 font-sans text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12] disabled:cursor-not-allowed disabled:opacity-45"
                             >
-                              {isSavingNote ? 'Saving...' : 'Save Note'}
+                              {isSavingNote
+                                ? ui('Saving...', 'Inahifadhi...', 'Guardando...')
+                                : ui('Save Note', 'Hifadhi Dokezo', 'Guardar Nota')}
                             </button>
                           </div>
                         </div>
@@ -1973,23 +2050,59 @@ export function DashboardRouteComponent() {
                 <div>
                   <h2 className="font-display text-2xl font-medium text-[#1C1917] sm:text-3xl">
                     {verificationGate.verification_status === 'verified'
-                      ? 'Account verified for direct publishing'
+                      ? ui(
+                          'Account verified for direct publishing',
+                          'Akaunti imethibitishwa kwa uchapishaji wa moja kwa moja',
+                          'Cuenta verificada para publicación directa',
+                        )
                       : verificationGate.verification_status === 'pending_review'
-                        ? 'One-time verification under review'
+                        ? ui(
+                            'One-time verification under review',
+                            'Uthibitishaji wa mara moja unakaguliwa',
+                            'Verificación única en revisión',
+                          )
                         : verificationGate.verification_status === 'rejected'
-                          ? 'Verification clarification needed'
-                          : 'Account standing & subscription'}
+                          ? ui(
+                              'Verification clarification needed',
+                              'Ufafanuzi wa uthibitishaji unahitajika',
+                              'Se requiere aclaración de verificación',
+                            )
+                          : ui(
+                              'Account standing & subscription',
+                              'Hali ya akaunti na usajili',
+                              'Estado de cuenta y suscripción',
+                            )}
                   </h2>
                   <p className="mt-2 font-sans text-sm leading-relaxed text-[#3F3F46] lg:text-[15px]">
                     {verificationGate.verification_status === 'verified'
-                      ? 'Your one-time credibility review is complete. You can publish mining opportunities and services directly with no per-listing approval queue.'
+                      ? ui(
+                          'Your one-time credibility review is complete. You can publish mining opportunities and services directly with no per-listing approval queue.',
+                          'Uhakiki wako wa mara moja umekamilika. Sasa unaweza kuchapisha fursa na huduma za madini moja kwa moja bila kusubiri foleni.',
+                          'Su revisión única está completa. Puede publicar oportunidades y servicios mineros directamente sin cola.',
+                        )
                       : verificationGate.verification_status === 'pending_review'
-                        ? 'Your one-time credibility submission is currently being reviewed by the compliance desk. Once approved, your opportunities and services publish immediately.'
+                        ? ui(
+                            'Your one-time credibility submission is currently being reviewed by the compliance desk. Once approved, your opportunities and services publish immediately.',
+                            'Uwasilishaji wako wa uthibitishaji unakaguliwa na dawati la uzingatiaji. Ukishaidhinishwa, matangazo yako yatachapishwa mara moja.',
+                            'Su solicitud está siendo revisada por cumplimiento. Una vez aprobada, sus anuncios se publicarán de inmediato.',
+                          )
                         : verificationGate.verification_status === 'rejected'
-                          ? 'Our compliance desk requested clarification on your verification details. Review the note below and update your submission.'
+                          ? ui(
+                              'Our compliance desk requested clarification on your verification details. Review the note below and update your submission.',
+                              'Dawati letu la uzingatiaji limeomba ufafanuzi kwenye taarifa zako. Soma maelezo hapa chini na usasishe uwasilishaji wako.',
+                              'Nuestro equipo solicitó aclaraciones sobre su verificación. Revise la nota inferior y actualice su envío.',
+                            )
                           : verificationGate.subscription_tier === 'explorer'
-                            ? 'Explorer accounts can explore benchmarks, the regional GIS map, and public listings. Upgrade to Operator Pro or Institutional / JV Desk to verify once and publish directly.'
-                            : 'Your paid subscription is active. Complete one-time credibility verification once to unlock direct publishing across Opportunities and Technical Services.'}
+                            ? ui(
+                                'Explorer accounts can explore benchmarks, the regional GIS map, and public listings. Upgrade to Operator Pro or Institutional / JV Desk to verify once and publish directly.',
+                                'Akaunti za Explorer zinaweza kukagua bei, ramani ya GIS na fursa za umma. Boresha hadi Operator Pro au Institutional / JV Desk uthibitishe mara moja na uchapishe.',
+                                'Las cuentas Explorer permiten consultar precios, mapa GIS y anuncios públicos. Mejore a Operator Pro o Institutional / JV Desk para publicar.',
+                              )
+                            : ui(
+                                'Your paid subscription is active. Complete one-time credibility verification once to unlock direct publishing across Opportunities and Technical Services.',
+                                'Usajili wako wa malipo uko hai. Kamilisha uthibitishaji wa mara moja ili kufungua uchapishaji wa moja kwa moja wa Fursa na Huduma.',
+                                'Su suscripción está activa. Complete la verificación única para desbloquear publicación directa.',
+                              )}
                   </p>
                 </div>
 
@@ -2000,7 +2113,9 @@ export function DashboardRouteComponent() {
                   >
                     <AlertCircle size={15} className="mt-0.5 shrink-0" />
                     <div>
-                      <span className="font-semibold">Administrator Clarification Note: </span>
+                      <span className="font-semibold">
+                        {ui('Administrator Clarification Note: ', 'Maelezo ya Msimamizi: ', 'Nota del Administrador: ')}
+                      </span>
                       <span>{verificationClarificationNote}</span>
                     </div>
                   </div>
@@ -2016,20 +2131,26 @@ export function DashboardRouteComponent() {
 
                 <dl className="grid grid-cols-1 gap-4 border-t border-[#E6DFD3] pt-4 text-sm sm:grid-cols-3">
                   <div>
-                    <dt className="text-xs font-medium text-[#57534E]">Account Holder</dt>
+                    <dt className="text-xs font-medium text-[#57534E]">
+                      {ui('Account Holder', 'Mmiliki wa Akaunti', 'Titular de la Cuenta')}
+                    </dt>
                     <dd className="mt-0.5 font-sans font-semibold text-[#1C1917]">
                       {profile?.full_name || session.user.fullName}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-medium text-[#57534E]">Email</dt>
+                    <dt className="text-xs font-medium text-[#57534E]">
+                      {ui('Email', 'Barua Pepe', 'Correo')}
+                    </dt>
                     <dd className="mt-0.5 truncate font-sans font-medium text-[#1C1917]">
                       {session.user.email}
                     </dd>
                   </div>
                   {profile?.company_name && (
                     <div>
-                      <dt className="text-xs font-medium text-[#57534E]">Organization</dt>
+                      <dt className="text-xs font-medium text-[#57534E]">
+                        {ui('Organization', 'Shirika / Kampuni', 'Organización')}
+                      </dt>
                       <dd className="mt-0.5 truncate font-sans font-semibold text-[#1C1917]">
                         {profile.company_name}
                       </dd>
@@ -2041,7 +2162,7 @@ export function DashboardRouteComponent() {
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E6DFD3] bg-white px-4 py-3">
                     <div className="min-w-0">
                       <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#B85D19]">
-                        Public Counterparty Profile
+                        {ui('Public Counterparty Profile', 'Wasifu wa Umma wa Mshirika', 'Perfil Público')}
                       </p>
                       <p className="mt-0.5 truncate font-mono text-xs text-[#3F3F46]">
                         /counterparty/{myPublicSlug}
@@ -2063,7 +2184,11 @@ export function DashboardRouteComponent() {
                         }`}
                       >
                         {copiedProfileLink ? <Check size={13} /> : <Copy size={13} />}
-                        <span>{copiedProfileLink ? 'Copied' : 'Copy Profile Link'}</span>
+                        <span>
+                          {copiedProfileLink
+                            ? ui('Copied', 'Imenakiliwa', 'Copiado')
+                            : ui('Copy Profile Link', 'Nakili Kiungo', 'Copiar Enlace')}
+                        </span>
                       </button>
                       <ExecutiveDossierExportButton
                         profileSlug={myPublicSlug}
@@ -2074,7 +2199,7 @@ export function DashboardRouteComponent() {
                         params={{ slug: myPublicSlug }}
                         className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#DDD4C4] bg-white px-3 py-1.5 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917]"
                       >
-                        <span>View Profile</span>
+                        <span>{ui('View Profile', 'Tazama Wasifu', 'Ver Perfil')}</span>
                         <ExternalLink size={12} />
                       </Link>
                     </div>
@@ -2087,7 +2212,7 @@ export function DashboardRouteComponent() {
                   to="/pricing"
                   className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12]"
                 >
-                  <span>Manage / Renew Plan</span>
+                  <span>{ui('Manage / Renew Plan', 'Simamia / Huisha Mpango', 'Gestionar / Renovar Plan')}</span>
                   <ArrowRight size={15} />
                 </Link>
                 {verificationGate.verification_status !== 'verified' && (
@@ -2097,8 +2222,8 @@ export function DashboardRouteComponent() {
                   >
                     <span>
                       {verificationGate.verification_status === 'pending_review'
-                        ? 'View Verification Status'
-                        : 'Complete Verification'}
+                        ? ui('View Verification Status', 'Tazama Hali ya Uthibitishaji', 'Ver Estado de Verificación')
+                        : ui('Complete Verification', 'Kamilisha Uthibitishaji', 'Completar Verificación')}
                     </span>
                   </Link>
                 )}
@@ -2134,17 +2259,19 @@ export function DashboardRouteComponent() {
             <div className="flex items-start justify-between gap-3 border-b border-[#E6DFD3] pb-4">
               <div>
                 <p className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#B85D19]">
-                  Edit {editingListing.type === 'opportunity' ? 'Opportunity' : 'Service'} ·{' '}
-                  {editingListing.referenceCode}
+                  {editingListing.type === 'opportunity'
+                    ? ui('Edit Opportunity', 'Hariri Fursa', 'Editar Oportunidad')
+                    : ui('Edit Service', 'Hariri Huduma', 'Editar Servicio')}{' '}
+                  · {editingListing.referenceCode}
                 </p>
                 <h3 className="mt-1 font-display text-2xl font-medium text-[#1C1917]">
-                  Update Listing Details
+                  {ui('Update Listing Details', 'Sasisha Taarifa za Tangazo', 'Actualizar Anuncio')}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingListing(null)}
-                aria-label="Close edit dialog"
+                aria-label={ui('Close edit dialog', 'Funga dirisha', 'Cerrar')}
                 className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#DDD4C4] bg-white text-[#57534E] hover:border-[#1C1917] hover:text-[#1C1917]"
               >
                 <X size={16} />
@@ -2167,7 +2294,7 @@ export function DashboardRouteComponent() {
                   htmlFor="edit-listing-title"
                   className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]"
                 >
-                  Listing Title *
+                  {ui('Listing Title *', 'Kichwa cha Tangazo *', 'Título del Anuncio *')}
                 </label>
                 <input
                   id="edit-listing-title"
@@ -2185,7 +2312,7 @@ export function DashboardRouteComponent() {
                   htmlFor="edit-listing-location"
                   className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]"
                 >
-                  Region / Coverage Location *
+                  {ui('Region / Coverage Location *', 'Mkoa / Eneo *', 'Región / Ubicación *')}
                 </label>
                 <input
                   id="edit-listing-location"
@@ -2203,7 +2330,7 @@ export function DashboardRouteComponent() {
                   htmlFor="edit-listing-description"
                   className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]"
                 >
-                  Scope &amp; Technical Summary *
+                  {ui('Scope & Technical Summary *', 'Maelezo na Muhtasari wa Kiufundi *', 'Alcance y Resumen Técnico *')}
                 </label>
                 <textarea
                   id="edit-listing-description"
@@ -2223,14 +2350,16 @@ export function DashboardRouteComponent() {
                 onClick={() => setEditingListing(null)}
                 className="min-h-[42px] rounded-xl border border-[#DDD4C4] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] hover:border-[#1C1917]"
               >
-                Cancel
+                {ui('Cancel', 'Ghairi', 'Cancelar')}
               </button>
               <button
                 type="submit"
                 disabled={savingEdit}
                 className="min-h-[42px] rounded-xl bg-[#B85D19] px-5 py-2 text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] disabled:opacity-50"
               >
-                {savingEdit ? 'Saving Changes...' : 'Save Changes'}
+                {savingEdit
+                  ? ui('Saving Changes...', 'Inahifadhi...', 'Guardando...')
+                  : ui('Save Changes', 'Hifadhi Mabadiliko', 'Guardar Cambios')}
               </button>
             </div>
           </form>
@@ -2256,7 +2385,7 @@ export function DashboardRouteComponent() {
                   <span
                     className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${inquiryStatusPillClasses(inspectingInquiry.status)}`}
                   >
-                    {inspectingInquiry.status}
+                    {localizeInquiryStatus(inspectingInquiry.status)}
                   </span>
                   <span className="rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1C1917]">
                     {inspectingInquiry.inquiry_type}
@@ -2266,20 +2395,20 @@ export function DashboardRouteComponent() {
                   {inspectingInquiry.subject}
                 </h3>
                 <p className="mt-0.5 text-xs text-[#57534E]">
-                  From{' '}
+                  {ui('From', 'Kutoka', 'De')}{' '}
                   <strong className="text-[#1C1917]">
-                    {inspectingInquiry.requester_name || 'Verified Member'}
+                    {inspectingInquiry.requester_name || ui('Verified Member', 'Mwanachama Aliyethibitishwa', 'Miembro Verificado')}
                   </strong>
                   {inspectingInquiry.requester_email
                     ? ` · ${inspectingInquiry.requester_email}`
                     : ''}{' '}
-                  · {new Date(inspectingInquiry.created_at).toLocaleString()}
+                  · {new Date(inspectingInquiry.created_at).toLocaleString(dateLocale)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setInspectingInquiry(null)}
-                aria-label="Close inquiry drawer"
+                aria-label={ui('Close inquiry drawer', 'Funga dirisha', 'Cerrar')}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#DDD4C4] bg-white text-[#57534E] hover:border-[#1C1917] hover:text-[#1C1917]"
               >
                 <X size={16} />
@@ -2288,7 +2417,7 @@ export function DashboardRouteComponent() {
 
             {inspectingInquiry.listing_title && (
               <p className="mt-4 text-xs text-[#57534E]">
-                Regarding:{' '}
+                {ui('Regarding:', 'Kuhusu:', 'Referente a:')}{' '}
                 <strong className="font-semibold text-[#1C1917]">
                   {inspectingInquiry.listing_title}
                 </strong>
@@ -2319,7 +2448,7 @@ export function DashboardRouteComponent() {
                           : 'border-[#DDD4C4] bg-white text-[#1C1917] hover:border-[#B85D19] hover:text-[#B85D19]'
                       }`}
                     >
-                      {st}
+                      {localizeInquiryStatus(st)}
                     </button>
                   )
                 })}
@@ -2330,7 +2459,7 @@ export function DashboardRouteComponent() {
                   href={`mailto:${inspectingInquiry.requester_email}?subject=${encodeURIComponent(`Re: ${inspectingInquiry.subject}`)}`}
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
                 >
-                  <span>Reply via Email</span>
+                  <span>{ui('Reply via Email', 'Jibu kwa Barua Pepe', 'Responder por Correo')}</span>
                   <ArrowRight size={13} />
                 </a>
               )}

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Cookie, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
+import { useLanguageUi } from '../i18n';
 
 export const COOKIE_CONSENT_STORAGE_KEY = 'mineconnect_cookie_consent_v1';
 export const OPEN_COOKIE_SETTINGS_EVENT = 'mineconnect:open-cookie-settings';
@@ -47,7 +48,6 @@ function clearNonEssentialPreferenceStorage(): void {
   try {
     window.localStorage.removeItem('mineconnect.currency.v1');
     window.localStorage.removeItem('dosho_preferred_currency');
-    window.localStorage.removeItem('mc:lang');
     document.cookie = 'mc_currency=; path=/; max-age=0; SameSite=Lax';
   } catch {
     // ignore storage errors
@@ -91,6 +91,7 @@ function saveCookieConsent(next: {
 }
 
 export default function CookieConsentBanner() {
+  const { ui } = useLanguageUi();
   const [visible, setVisible] = useState(false);
   const [showPreferences, setShowPreferences] = useState(false);
   const [allowPreferences, setAllowPreferences] = useState(true);
@@ -163,12 +164,18 @@ export default function CookieConsentBanner() {
                 </div>
                 <div className="space-y-1">
                   <h2 className="font-display text-lg font-medium text-[#1C1917]">
-                    Cookie &amp; Storage Preferences
+                    {ui(
+                      'Cookie & Storage Preferences',
+                      'Mapendeleo ya Vidakuzi na Hifadhi',
+                      'Preferencias de Cookies y Almacenamiento',
+                    )}
                   </h2>
                   <p className="max-w-2xl text-sm leading-relaxed text-[#3F3F46]">
-                    MineConnect uses essential session and security storage to keep your
-                    account signed in and protect platform integrity. Optional preference and
-                    analytics storage stays off unless you choose to enable it.
+                    {ui(
+                      'MineConnect uses essential session and security storage to keep your account signed in and protect platform integrity. Optional preference and analytics storage stays off unless you choose to enable it.',
+                      'MineConnect hutumia hifadhi muhimu ya usalama na kikao ili kulinda akaunti yako na uaminifu wa jukwaa. Hifadhi ya hiari ya mapendeleo na takwimu inabaki imezimwa hadi utakapochagua kuiwasha.',
+                      'MineConnect utiliza almacenamiento esencial de sesión y seguridad para mantener su cuenta protegida. El almacenamiento opcional permanece desactivado salvo que decida habilitarlo.',
+                    )}
                   </p>
                 </div>
               </div>
@@ -179,7 +186,7 @@ export default function CookieConsentBanner() {
                   onClick={handleRejectOptional}
                   className="min-h-[44px] rounded-xl border border-[#D6CEC0] bg-white px-4 py-2.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917] hover:bg-[#F3EFE6]"
                 >
-                  Reject Optional
+                  {ui('Reject Optional', 'Kataa ya Hiari', 'Rechazar Opcionales')}
                 </button>
                 <button
                   type="button"
@@ -187,14 +194,14 @@ export default function CookieConsentBanner() {
                   className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#B85D19]/45 bg-[#F3EFE6] px-4 py-2.5 text-xs font-semibold text-[#B85D19] transition hover:border-[#B85D19] hover:bg-[#B85D19]/10"
                 >
                   <SlidersHorizontal size={14} />
-                  <span>Preferences</span>
+                  <span>{ui('Preferences', 'Mapendeleo', 'Preferencias')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleAcceptAll}
                   className="min-h-[44px] rounded-xl bg-[#B85D19] px-5 py-2.5 text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12]"
                 >
-                  Accept All
+                  {ui('Accept All', 'Kubali Zote', 'Aceptar Todo')}
                 </button>
               </div>
             </div>
@@ -205,11 +212,15 @@ export default function CookieConsentBanner() {
                   <div className="flex items-center gap-2 text-[#B85D19]">
                     <ShieldCheck size={16} />
                     <span className="font-mono text-[11px] font-semibold uppercase tracking-wider">
-                      Storage Controls
+                      {ui('Storage Controls', 'Udhibiti wa Hifadhi', 'Controles de Almacenamiento')}
                     </span>
                   </div>
                   <h2 className="mt-1 font-display text-xl font-medium text-[#1C1917]">
-                    Manage Cookie &amp; Browser Storage Preferences
+                    {ui(
+                      'Manage Cookie & Browser Storage Preferences',
+                      'Simamia Mapendeleo ya Vidakuzi na Hifadhi',
+                      'Gestionar Preferencias de Cookies y Almacenamiento',
+                    )}
                   </h2>
                 </div>
                 <button
@@ -218,7 +229,7 @@ export default function CookieConsentBanner() {
                     setShowPreferences(false);
                     if (getCookieConsent()) setVisible(false);
                   }}
-                  aria-label="Close cookie preferences"
+                  aria-label={ui('Close cookie preferences', 'Funga mapendeleo', 'Cerrar preferencias')}
                   className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[#D6CEC0] bg-white text-[#57534E] transition hover:border-[#1C1917] hover:text-[#1C1917]"
                 >
                   <X size={18} />
@@ -231,15 +242,22 @@ export default function CookieConsentBanner() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-[#1C1917]">
-                        Essential Session &amp; Security
+                        {ui(
+                          'Essential Session, Language & Security',
+                          'Kikao Muhimu, Lugha na Usalama',
+                          'Sesión Esencial, Idioma y Seguridad',
+                        )}
                       </span>
                       <span className="rounded-full border border-[#B7D7C4] bg-[#E7F3EC] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#14532D]">
-                        Always Active
+                        {ui('Always Active', 'Hai Wakati Wote', 'Siempre Activo')}
                       </span>
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-[#3F3F46]">
-                      Required to keep your signed-in session active, prevent automated abuse,
-                      and protect core account and checkout security.
+                      {ui(
+                        'Required to keep your signed-in session and selected interface language active, prevent automated abuse, and protect core account and checkout security.',
+                        'Inahitajika kuweka akaunti yako na lugha uliyochagua hai, kuzuia matumizi mabaya na kulinda usalama wa akaunti na malipo.',
+                        'Necesario para mantener su sesión e idioma seleccionados, prevenir abusos y proteger la seguridad de cuenta y pagos.',
+                      )}
                     </p>
                   </div>
                   <input
@@ -255,11 +273,14 @@ export default function CookieConsentBanner() {
                 <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-[#DDD4C4] bg-white p-4 transition hover:border-[#B85D19]/50">
                   <div>
                     <span className="text-sm font-semibold text-[#1C1917]">
-                      Display Preferences
+                      {ui('Display Currency Preferences', 'Mapendeleo ya Sarafu', 'Preferencias de Moneda')}
                     </span>
                     <p className="mt-1 text-xs leading-relaxed text-[#3F3F46]">
-                      Remembers your preferred display currency (TZS, USD, EUR) and interface
-                      language (EN, SW, ES) across visits.
+                      {ui(
+                        'Remembers your preferred display currency (TZS, USD, EUR) across visits.',
+                        'Hukumbuka sarafu unayopendelea (TZS, USD, EUR) unaporudi kwenye jukwaa.',
+                        'Recuerda su moneda de visualización preferida (TZS, USD, EUR) entre visitas.',
+                      )}
                     </p>
                   </div>
                   <input
@@ -274,11 +295,18 @@ export default function CookieConsentBanner() {
                 <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-[#DDD4C4] bg-white p-4 transition hover:border-[#B85D19]/50">
                   <div>
                     <span className="text-sm font-semibold text-[#1C1917]">
-                      Performance &amp; Reliability Analytics
+                      {ui(
+                        'Performance & Reliability Analytics',
+                        'Takwimu za Utendaji na Uaminifu',
+                        'Analítica de Rendimiento y Fiabilidad',
+                      )}
                     </span>
                     <p className="mt-1 text-xs leading-relaxed text-[#3F3F46]">
-                      Helps us measure marketplace performance and improve reliability.
-                      Disabled by default until you choose to enable it.
+                      {ui(
+                        'Helps us measure marketplace performance and improve reliability. Disabled by default until you choose to enable it.',
+                        'Hutusaidia kupima utendaji wa jukwaa na kuboresha huduma. Imezimwa kwa chaguomsingi hadi utakapoiwasha.',
+                        'Nos ayuda a medir el rendimiento y mejorar la fiabilidad. Desactivado por defecto hasta que lo habilite.',
+                      )}
                     </p>
                   </div>
                   <input
@@ -296,21 +324,21 @@ export default function CookieConsentBanner() {
                   onClick={handleRejectOptional}
                   className="min-h-[44px] rounded-xl border border-[#D6CEC0] bg-white px-4 py-2.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917] hover:bg-[#F3EFE6]"
                 >
-                  Reject Optional
+                  {ui('Reject Optional', 'Kataa ya Hiari', 'Rechazar Opcionales')}
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveCustom}
                   className="min-h-[44px] rounded-xl border border-[#B85D19]/55 bg-[#F3EFE6] px-4 py-2.5 text-xs font-semibold text-[#B85D19] transition hover:border-[#B85D19] hover:bg-[#B85D19]/10"
                 >
-                  Save Preferences
+                  {ui('Save Preferences', 'Hifadhi Mapendeleo', 'Guardar Preferencias')}
                 </button>
                 <button
                   type="button"
                   onClick={handleAcceptAll}
                   className="min-h-[44px] rounded-xl bg-[#B85D19] px-5 py-2.5 text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12]"
                 >
-                  Accept All
+                  {ui('Accept All', 'Kubali Zote', 'Aceptar Todo')}
                 </button>
               </div>
             </div>
