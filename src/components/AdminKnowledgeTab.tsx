@@ -8,6 +8,8 @@ import {
   BookOpen,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Edit3,
   ExternalLink,
   Eye,
@@ -18,6 +20,7 @@ import {
   Heading3,
   ImagePlus,
   Italic,
+  Languages,
   Link2,
   List,
   ListOrdered,
@@ -27,7 +30,9 @@ import {
   Plus,
   Quote,
   RefreshCw,
+  RotateCcw,
   Search,
+  Sparkles,
   Table2,
   Trash2,
   Upload,
@@ -53,6 +58,10 @@ import {
   uploadKnowledgeAttachment,
   uploadKnowledgeImage,
 } from '../lib/knowledgeDesk'
+import {
+  autoTranslateKnowledgeEntry,
+  detectKnowledgeLanguage,
+} from '../lib/knowledgeTranslate'
 import type {
   KnowledgeArticleRecord,
   KnowledgeArticleStatus,
@@ -81,8 +90,21 @@ interface EditorDraft {
   cover_image_url: string | null
   cover_storage_path: string | null
   attachments: KnowledgeAttachmentRecord[]
+  /** Single-input primary content written once by the Admin in any language. */
+  primary: LocaleFieldsDraft
+  /** True once the Admin modifies any primary text field or attachment label. */
+  primaryDirty: boolean
+  /** Optional explicit override when Admin wants to force the written source language. */
+  sourceLangOverride: LanguageCode | null
+  /** Stored / previewed localized versions (EN / SW / ES) for the collapsed fine-tune drawer. */
   locales: Record<LanguageCode, LocaleFieldsDraft>
+  /** Locales manually edited inside the collapsed "Edit Auto-Translations" drawer. */
+  manualOverrides: Partial<Record<LanguageCode, boolean>>
+  /** Per-attachment primary label written by the Admin in the primary language. */
+  primaryAttachmentLabels: Record<string, string>
 }
+
+const ALL_LANGS: readonly LanguageCode[] = ['en', 'sw', 'es']
 
 function todayDateInput(): string {
   return new Date().toISOString().slice(0, 10)
@@ -99,6 +121,22 @@ function emptyLocaleFields(): LocaleFieldsDraft {
   }
 }
 
+function hasLocaleContent(loc?: LocaleFieldsDraft | null): boolean {
+  if (!loc) return false
+  return Boolean(loc.title.trim() || loc.body_content.trim() || loc.summary.trim())
+}
+
+function parseChecklistLines(raw: string): string[] {
+  return raw
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+}
+
+function getLangDisplayName(code: LanguageCode): string {
+  return LANGUAGES.find((l) => l.code === code)?.label ?? code.toUpperCase()
+}
+
 function createEmptyDraft(pillar: KnowledgePillar = 'madini_licensing'): EditorDraft {
   const meta = KNOWLEDGE_PILLARS[pillar]
   return {
@@ -111,22 +149,30 @@ function createEmptyDraft(pillar: KnowledgePillar = 'madini_licensing'): EditorD
     cover_image_url: null,
     cover_storage_path: null,
     attachments: [],
+    primary: {
+      title: '',
+      subtopic_tag: meta.defaultSubtopic,
+      summary: '',
+      body_content: '',
+      source_authority: meta.defaultAuthority,
+      checklistText: '',
+    },
+    primaryDirty: true,
+    sourceLangOverride: null,
     locales: {
-      en: {
-        title: '',
-        subtopic_tag: meta.defaultSubtopic,
-        summary: '',
-        body_content: '',
-        source_authority: meta.defaultAuthority,
-        checklistText: '',
-      },
+      en: emptyLocaleFields(),
       sw: emptyLocaleFields(),
       es: emptyLocaleFields(),
     },
+    manualOverrides: {},
+    primaryAttachmentLabels: {},
   }
 }
 
-function draftFromArticle(article: KnowledgeArticleRecord): EditorDraft {
+function draftFromArticle(
+  article: KnowledgeArticleRecord,
+  preferredLang: LanguageCode,
+): EditorDraft {
   const dateSource = article.published_at || article.updated_at
   const parsedDate =
     dateSource && Number.isFinite(Date.parse(dateSource))
@@ -136,7 +182,18 @@ function draftFromArticle(article: KnowledgeArticleRecord): EditorDraft {
   const enBody =
     article.body_content.trim() || sectionsToMarkdown(article.content_sections)
 
-  const buildSecondaryLocale = (code: Exclude<LanguageCode, 'en'>): LocaleFieldsDraft => {
+  const enFields: LocaleFieldsDraft = {
+    title: article.title,
+    subtopic_tag: article.subtopic_tag,
+    summary: article.summary,
+    body_content: enBody,
+    source_authority: article.source_authority,
+    checklistText: article.checklist.join('\n'),
+  }
+
+  const buildSecondaryLocale = (
+    code: Exclude<LanguageCode, 'en'>,
+  ): LocaleFieldsDraft => {
     const tr = article.translations?.[code]
     if (!tr) return emptyLocaleFields()
     return {
@@ -151,6 +208,28 @@ function draftFromArticle(article: KnowledgeArticleRecord): EditorDraft {
     }
   }
 
+  const locales: Record<LanguageCode, LocaleFieldsDraft> = {
+    en: enFields,
+    sw: buildSecondaryLocale('sw'),
+    es: buildSecondaryLocale('es'),
+  }
+
+  // Open the single-input composer prefilled in the Admin's active dashboard language if available, else English.
+  const initialLang: LanguageCode =
+    preferredLang !== 'en' &&
+    locales[preferredLang].title.trim() &&
+    locales[preferredLang].body_content.trim()
+      ? preferredLang
+      : 'en'
+
+  const primaryAttachmentLabels: Record<string, string> = {}
+  for (const att of article.attachments ?? []) {
+    primaryAttachmentLabels[att.id] =
+      initialLang === 'en'
+        ? att.label
+        : att.labels?.[initialLang]?.trim() || att.label
+  }
+
   return {
     id: article.id,
     slug: article.slug,
@@ -162,18 +241,12 @@ function draftFromArticle(article: KnowledgeArticleRecord): EditorDraft {
     cover_image_url: article.cover_image_url ?? null,
     cover_storage_path: null,
     attachments: article.attachments ?? [],
-    locales: {
-      en: {
-        title: article.title,
-        subtopic_tag: article.subtopic_tag,
-        summary: article.summary,
-        body_content: enBody,
-        source_authority: article.source_authority,
-        checklistText: article.checklist.join('\n'),
-      },
-      sw: buildSecondaryLocale('sw'),
-      es: buildSecondaryLocale('es'),
-    },
+    primary: { ...locales[initialLang] },
+    primaryDirty: false,
+    sourceLangOverride: null,
+    locales,
+    manualOverrides: {},
+    primaryAttachmentLabels,
   }
 }
 
@@ -182,9 +255,11 @@ export interface AdminKnowledgeTabProps {
 }
 
 /**
- * Flexible Freeform Multi-Language Admin Publisher for the Four-Pillar Knowledge & News Desk.
- * Supports rich Markdown toolbar, cover & inline image uploads, downloadable supporting
- * documents in `knowledge-media`, optional metadata, and EN/SW/ES language tabs.
+ * Single-Input Admin Publisher with Automatic Multi-Language Conversion (EN · SW · ES)
+ * for the Four-Pillar Knowledge & News Desk.
+ * Admin writes once in any language; on save/publish, MineConnect detects the written language
+ * and converts headline, summary, Markdown body, checklist, and attachment labels across all
+ * active platform languages while keeping an optional collapsed manual override panel.
  * Strictly isolated from background live market/FX price ticks (`useActiveLanguage()` + `React.memo`).
  */
 const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
@@ -205,10 +280,14 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
   const [search, setSearch] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [savingPhase, setSavingPhase] = useState<'idle' | 'translating' | 'saving'>('idle')
+  const [translatingPreview, setTranslatingPreview] = useState(false)
   const [editor, setEditor] = useState<EditorDraft | null>(null)
-  const [editorLang, setEditorLang] = useState<LanguageCode>('en')
   const [editorMode, setEditorMode] = useState<'write' | 'preview'>('write')
   const [editorError, setEditorError] = useState<string | null>(null)
+  const [translationNotice, setTranslationNotice] = useState<string | null>(null)
+  const [showManualTranslations, setShowManualTranslations] = useState(false)
+  const [overrideLang, setOverrideLang] = useState<LanguageCode>('sw')
   const [uploadingCover, setUploadingCover] = useState(false)
   const [uploadingInline, setUploadingInline] = useState(false)
   const [uploadingAttachment, setUploadingAttachment] = useState(false)
@@ -272,39 +351,81 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
     })
   }, [articles, pillarFilter, statusFilter, search, uiLang])
 
+  const detectedSourceLang = useMemo<LanguageCode>(() => {
+    if (!editor) return 'en'
+    if (editor.sourceLangOverride) return editor.sourceLangOverride
+    const sample = `${editor.primary.title}\n${editor.primary.summary}\n${editor.primary.body_content}`.trim()
+    if (!sample) return uiLang
+    return detectKnowledgeLanguage(sample)
+  }, [editor, uiLang])
+
   const handleOpenNew = (defaultPillar: KnowledgePillar = 'madini_licensing') => {
     setEditorError(null)
-    setEditorLang('en')
+    setTranslationNotice(null)
     setEditorMode('write')
+    setShowManualTranslations(false)
+    setOverrideLang(uiLang === 'sw' ? 'en' : 'sw')
     setEditor(createEmptyDraft(defaultPillar))
   }
 
   const handleOpenEdit = (article: KnowledgeArticleRecord) => {
     setEditorError(null)
-    setEditorLang(uiLang)
+    setTranslationNotice(null)
     setEditorMode('write')
-    setEditor(draftFromArticle(article))
+    setShowManualTranslations(false)
+    setOverrideLang(uiLang === 'sw' ? 'en' : 'sw')
+    setEditor(draftFromArticle(article, uiLang))
   }
 
-  const updateLocaleField = (
+  const updatePrimaryField = (field: keyof LocaleFieldsDraft, value: string) => {
+    setEditor((prev) => {
+      if (!prev) return prev
+      const nextPrimary = { ...prev.primary, [field]: value }
+      const nextSlug =
+        field === 'title' && !prev.slugTouched
+          ? slugifyKnowledgeTitle(value)
+          : prev.slug
+      return {
+        ...prev,
+        slug: nextSlug,
+        primary: nextPrimary,
+        primaryDirty: true,
+      }
+    })
+  }
+
+  const updateOverrideLocaleField = (
     locale: LanguageCode,
     field: keyof LocaleFieldsDraft,
     value: string,
   ) => {
     setEditor((prev) => {
       if (!prev) return prev
-      const nextLocale = { ...prev.locales[locale], [field]: value }
-      const nextSlug =
-        locale === 'en' && field === 'title' && !prev.slugTouched
-          ? slugifyKnowledgeTitle(value)
-          : prev.slug
       return {
         ...prev,
-        slug: nextSlug,
         locales: {
           ...prev.locales,
-          [locale]: nextLocale,
+          [locale]: {
+            ...prev.locales[locale],
+            [field]: value,
+          },
         },
+        manualOverrides: {
+          ...prev.manualOverrides,
+          [locale]: true,
+        },
+      }
+    })
+  }
+
+  const handleResetLocaleOverride = (locale: LanguageCode) => {
+    setEditor((prev) => {
+      if (!prev) return prev
+      const nextOverrides = { ...prev.manualOverrides }
+      delete nextOverrides[locale]
+      return {
+        ...prev,
+        manualOverrides: nextOverrides,
       }
     })
   }
@@ -312,10 +433,9 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
   const insertAtCursor = (snippet: string, wrapSelected?: [string, string]) => {
     if (!editor) return
     const ta = bodyTextareaRef.current
-    const current = editor.locales[editorLang].body_content
+    const current = editor.primary.body_content
     if (!ta) {
-      updateLocaleField(
-        editorLang,
+      updatePrimaryField(
         'body_content',
         current ? `${current}\n\n${snippet}` : snippet,
       )
@@ -329,7 +449,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
       inserted = `${wrapSelected[0]}${selected || snippet}${wrapSelected[1]}`
     }
     const next = current.slice(0, start) + inserted + current.slice(end)
-    updateLocaleField(editorLang, 'body_content', next)
+    updatePrimaryField('body_content', next)
     window.requestAnimationFrame(() => {
       ta.focus()
       const caret = start + inserted.length
@@ -405,11 +525,19 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
         uploaded.push(res.attachment)
       }
       if (uploaded.length > 0) {
-        setEditor((prev) =>
-          prev
-            ? { ...prev, attachments: [...prev.attachments, ...uploaded] }
-            : prev,
-        )
+        setEditor((prev) => {
+          if (!prev) return prev
+          const nextPrimaryLabels = { ...prev.primaryAttachmentLabels }
+          for (const att of uploaded) {
+            nextPrimaryLabels[att.id] = att.label
+          }
+          return {
+            ...prev,
+            attachments: [...prev.attachments, ...uploaded],
+            primaryAttachmentLabels: nextPrimaryLabels,
+            primaryDirty: true,
+          }
+        })
       }
     } finally {
       setUploadingAttachment(false)
@@ -417,108 +545,354 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
   }
 
   const handleRemoveAttachment = async (att: KnowledgeAttachmentRecord) => {
-    setEditor((prev) =>
-      prev
-        ? {
-            ...prev,
-            attachments: prev.attachments.filter((item) => item.id !== att.id),
-          }
-        : prev,
-    )
+    setEditor((prev) => {
+      if (!prev) return prev
+      const nextPrimaryLabels = { ...prev.primaryAttachmentLabels }
+      delete nextPrimaryLabels[att.id]
+      return {
+        ...prev,
+        attachments: prev.attachments.filter((item) => item.id !== att.id),
+        primaryAttachmentLabels: nextPrimaryLabels,
+      }
+    })
     if (att.storage_path) {
       await deleteKnowledgeMediaObject(att.storage_path)
     }
   }
 
-  const handleAttachmentLabelChange = (attId: string, nextLabel: string) => {
+  const handlePrimaryAttachmentLabelChange = (
+    attId: string,
+    nextLabel: string,
+  ) => {
     setEditor((prev) => {
       if (!prev) return prev
       return {
         ...prev,
+        primaryDirty: true,
+        primaryAttachmentLabels: {
+          ...prev.primaryAttachmentLabels,
+          [attId]: nextLabel,
+        },
+        attachments: prev.attachments.map((att) =>
+          att.id === attId ? { ...att, label: nextLabel } : att,
+        ),
+      }
+    })
+  }
+
+  const handleOverrideAttachmentLabelChange = (
+    attId: string,
+    locale: LanguageCode,
+    nextLabel: string,
+  ) => {
+    setEditor((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        manualOverrides: {
+          ...prev.manualOverrides,
+          [locale]: true,
+        },
         attachments: prev.attachments.map((att) => {
           if (att.id !== attId) return att
-          if (editorLang === 'en') {
-            return {
-              ...att,
-              label: nextLabel,
-              labels: { ...(att.labels ?? {}), en: nextLabel },
-            }
-          }
           return {
             ...att,
-            labels: { ...(att.labels ?? {}), [editorLang]: nextLabel },
+            ...(locale === 'en' ? { label: nextLabel } : {}),
+            labels: {
+              ...(att.labels ?? {}),
+              [locale]: nextLabel,
+            },
           }
         }),
       }
     })
   }
 
+  /**
+   * Generates or refreshes auto-translations inside the collapsed fine-tuning panel
+   * so the Admin can preview or polish EN / SW / ES before saving.
+   */
+  const handleGenerateTranslationsPreview = async () => {
+    if (!editor) return
+    setEditorError(null)
+    setTranslationNotice(null)
+
+    if (editor.primary.title.trim().length < 5 || !editor.primary.body_content.trim()) {
+      setEditorError(
+        ui(
+          'Enter a headline (at least 5 characters) and body content before generating translations.',
+          'Weka kichwa cha habari (angalau herufi 5) na maudhui kabla ya kutengeneza tafsiri.',
+          'Ingrese un título (mínimo 5 caracteres) y contenido antes de generar traducciones.',
+        ),
+      )
+      return
+    }
+
+    const sourceLang = detectedSourceLang
+    const targetLangs = ALL_LANGS.filter(
+      (code) => code === sourceLang || !editor.manualOverrides[code],
+    )
+
+    setTranslatingPreview(true)
+    try {
+      const res = await autoTranslateKnowledgeEntry({
+        title: editor.primary.title,
+        subtopic_tag: editor.primary.subtopic_tag,
+        summary: editor.primary.summary,
+        body_content: editor.primary.body_content,
+        source_authority: editor.primary.source_authority,
+        checklist: parseChecklistLines(editor.primary.checklistText),
+        attachments: editor.attachments.map((att) => ({
+          id: att.id,
+          label: (editor.primaryAttachmentLabels[att.id] ?? att.label).trim(),
+        })),
+        source_lang: sourceLang,
+        target_langs: targetLangs,
+      })
+
+      setEditor((prev) => {
+        if (!prev) return prev
+        const nextLocales: Record<LanguageCode, LocaleFieldsDraft> = {
+          ...prev.locales,
+        }
+        for (const code of ALL_LANGS) {
+          if (code === sourceLang) {
+            nextLocales[code] = { ...prev.primary }
+          } else if (!prev.manualOverrides[code]) {
+            const tr = res.translations[code]
+            nextLocales[code] = {
+              title: tr.title,
+              subtopic_tag: tr.subtopic_tag,
+              summary: tr.summary,
+              body_content: tr.body_content,
+              source_authority: tr.source_authority,
+              checklistText: tr.checklist.join('\n'),
+            }
+          }
+        }
+
+        const nextAttachments = prev.attachments.map((att) => {
+          const translatedLabels = res.attachmentLabels[att.id] ?? {}
+          const mergedLabels: Partial<Record<string, string>> = {
+            ...(att.labels ?? {}),
+          }
+          for (const code of ALL_LANGS) {
+            if (code === sourceLang || !prev.manualOverrides[code]) {
+              const candidate = translatedLabels[code]?.trim()
+              if (candidate) mergedLabels[code] = candidate
+            }
+          }
+          return {
+            ...att,
+            label:
+              mergedLabels.en?.trim() ||
+              att.label ||
+              prev.primaryAttachmentLabels[att.id] ||
+              '',
+            labels: mergedLabels,
+          }
+        })
+
+        return {
+          ...prev,
+          locales: nextLocales,
+          attachments: nextAttachments,
+        }
+      })
+
+      if (res.ok) {
+        setTranslationNotice(
+          ui(
+            `Auto-translations generated from ${getLangDisplayName(res.sourceLang)} into EN · SW · ES. Review or customize below.`,
+            `Tafsiri za kiotomatiki zimetengenezwa kutoka ${getLangDisplayName(res.sourceLang)} kwenda EN · SW · ES. Hakiki au hariri hapa chini.`,
+            `Traducciones generadas desde ${getLangDisplayName(res.sourceLang)} a EN · SW · ES. Revise o ajuste abajo.`,
+          ),
+        )
+      } else {
+        setTranslationNotice(
+          res.error ||
+            ui(
+              'Auto-translation service is temporarily unreachable. You can edit languages manually below or save now.',
+              'Huduma ya tafsiri ya kiotomatiki haipatikani kwa sasa. Unaweza kuhariri lugha hapa chini au kuhifadhi sasa.',
+              'El servicio de traducción automática no está disponible temporalmente. Puede editar manualmente abajo o guardar ahora.',
+            ),
+        )
+      }
+    } finally {
+      setTranslatingPreview(false)
+    }
+  }
+
   const handleSaveEditor = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!editor) return
     setEditorError(null)
+    setTranslationNotice(null)
 
-    const en = editor.locales.en
-    if (en.title.trim().length < 5) {
-      setEditorLang('en')
+    if (editor.primary.title.trim().length < 5) {
       setEditorError(
-        'Primary English headline is required (at least 5 characters). Switch to the English tab to complete it.',
+        ui(
+          'Headline / title is required (at least 5 characters).',
+          'Kichwa cha habari kinahitajika (angalau herufi 5).',
+          'El título es obligatorio (mínimo 5 caracteres).',
+        ),
       )
       return
     }
-    if (!en.body_content.trim()) {
-      setEditorLang('en')
+    if (!editor.primary.body_content.trim()) {
       setEditorError(
-        'Primary English article body is required. Switch to the English tab to write content.',
+        ui(
+          'Article body content is required before publishing.',
+          'Maudhui ya makala yanahitajika kabla ya kuchapisha.',
+          'El contenido del artículo es obligatorio antes de publicar.',
+        ),
       )
       return
     }
 
-    const translations: Partial<Record<string, KnowledgeLocaleTranslation>> = {}
-    for (const code of ['sw', 'es'] as const) {
-      const loc = editor.locales[code]
-      const checklist = loc.checklistText
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean)
-      const tr: KnowledgeLocaleTranslation = {}
-      if (loc.title.trim()) tr.title = loc.title.trim()
-      if (loc.subtopic_tag.trim()) tr.subtopic_tag = loc.subtopic_tag.trim()
-      if (loc.summary.trim()) tr.summary = loc.summary.trim()
-      if (loc.body_content.trim()) tr.body_content = loc.body_content.trim()
-      if (loc.source_authority.trim()) {
-        tr.source_authority = loc.source_authority.trim()
-      }
-      if (checklist.length > 0) tr.checklist = checklist
-      if (Object.keys(tr).length > 0) {
-        translations[code] = tr
-      }
-    }
+    const sourceLang = detectedSourceLang
+    const primaryChecklist = parseChecklistLines(editor.primary.checklistText)
 
-    const enChecklist = en.checklistText
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean)
-
-    const publishedIso = editor.published_date
-      ? `${editor.published_date}T09:00:00.000Z`
-      : null
+    // Determine which languages need automatic translation on save:
+    // - Always translate any non-source language that has not been manually customized when primary content changed
+    //   OR when that locale is still blank.
+    const localesToAutoTranslate = ALL_LANGS.filter((code) => {
+      if (code === sourceLang) return false
+      if (editor.manualOverrides[code]) return false
+      if (editor.primaryDirty) return true
+      return !hasLocaleContent(editor.locales[code])
+    })
 
     setSaving(true)
+    setSavingPhase(localesToAutoTranslate.length > 0 ? 'translating' : 'saving')
+
     try {
+      let resolvedLocales: Record<LanguageCode, LocaleFieldsDraft> = {
+        en: { ...editor.locales.en },
+        sw: { ...editor.locales.sw },
+        es: { ...editor.locales.es },
+      }
+      resolvedLocales[sourceLang] = { ...editor.primary }
+
+      let resolvedAttachments: KnowledgeAttachmentRecord[] =
+        editor.attachments.map((att) => {
+          const primaryLabel = (
+            editor.primaryAttachmentLabels[att.id] ?? att.label
+          ).trim()
+          return {
+            ...att,
+            label:
+              sourceLang === 'en'
+                ? primaryLabel || att.label
+                : att.labels?.en?.trim() || att.label || primaryLabel,
+            labels: {
+              ...(att.labels ?? {}),
+              ...(primaryLabel ? { [sourceLang]: primaryLabel } : {}),
+            },
+          }
+        })
+
+      let autoTranslatedOk = true
+      let didAutoTranslate = false
+
+      if (localesToAutoTranslate.length > 0) {
+        didAutoTranslate = true
+        const trRes = await autoTranslateKnowledgeEntry({
+          title: editor.primary.title,
+          subtopic_tag: editor.primary.subtopic_tag,
+          summary: editor.primary.summary,
+          body_content: editor.primary.body_content,
+          source_authority: editor.primary.source_authority,
+          checklist: primaryChecklist,
+          attachments: editor.attachments.map((att) => ({
+            id: att.id,
+            label: (editor.primaryAttachmentLabels[att.id] ?? att.label).trim(),
+          })),
+          source_lang: sourceLang,
+          target_langs: [sourceLang, ...localesToAutoTranslate],
+        })
+
+        autoTranslatedOk = trRes.ok
+
+        for (const code of localesToAutoTranslate) {
+          const tr = trRes.translations[code]
+          if (tr) {
+            resolvedLocales[code] = {
+              title: tr.title,
+              subtopic_tag: tr.subtopic_tag,
+              summary: tr.summary,
+              body_content: tr.body_content,
+              source_authority: tr.source_authority,
+              checklistText: tr.checklist.join('\n'),
+            }
+          }
+        }
+
+        resolvedAttachments = resolvedAttachments.map((att) => {
+          const attLabels = trRes.attachmentLabels[att.id] ?? {}
+          const mergedLabels: Partial<Record<string, string>> = {
+            ...(att.labels ?? {}),
+          }
+          for (const code of localesToAutoTranslate) {
+            const candidate = attLabels[code]?.trim()
+            if (candidate) mergedLabels[code] = candidate
+          }
+          return {
+            ...att,
+            label: mergedLabels.en?.trim() || att.label,
+            labels: mergedLabels,
+          }
+        })
+      }
+
+      setSavingPhase('saving')
+
+      // Primary English record stored in top-level columns (clean fallback if EN is still blank)
+      const enLoc = hasLocaleContent(resolvedLocales.en)
+        ? resolvedLocales.en
+        : editor.primary
+
+      const translations: Partial<Record<string, KnowledgeLocaleTranslation>> = {}
+      for (const code of ['sw', 'es'] as const) {
+        const loc = resolvedLocales[code]
+        const checklist = parseChecklistLines(loc.checklistText)
+        const tr: KnowledgeLocaleTranslation = {}
+        if (loc.title.trim()) tr.title = loc.title.trim()
+        if (loc.subtopic_tag.trim()) tr.subtopic_tag = loc.subtopic_tag.trim()
+        if (loc.summary.trim()) tr.summary = loc.summary.trim()
+        if (loc.body_content.trim()) tr.body_content = loc.body_content.trim()
+        if (loc.source_authority.trim()) {
+          tr.source_authority = loc.source_authority.trim()
+        }
+        if (checklist.length > 0) tr.checklist = checklist
+        if (Object.keys(tr).length > 0) {
+          translations[code] = tr
+        }
+      }
+
+      const enChecklist = parseChecklistLines(enLoc.checklistText)
+      const publishedIso = editor.published_date
+        ? `${editor.published_date}T09:00:00.000Z`
+        : null
+
+      const resolvedSlug =
+        (editor.slugTouched && editor.slug.trim()) ||
+        slugifyKnowledgeTitle(enLoc.title || editor.primary.title) ||
+        slugifyKnowledgeTitle(editor.primary.title)
+
       const res = await adminSaveKnowledgeArticle({
         id: editor.id,
-        slug: editor.slug,
-        title: en.title,
+        slug: resolvedSlug,
+        title: enLoc.title || editor.primary.title,
         pillar: editor.pillar,
-        subtopic_tag: en.subtopic_tag,
-        summary: en.summary,
-        body_content: en.body_content,
+        subtopic_tag: enLoc.subtopic_tag,
+        summary: enLoc.summary,
+        body_content: enLoc.body_content || editor.primary.body_content,
         cover_image_url: editor.cover_image_url,
-        attachments: editor.attachments,
+        attachments: resolvedAttachments,
         checklist: enChecklist,
         translations,
-        source_authority: en.source_authority,
+        source_authority: enLoc.source_authority,
         read_time_minutes: Number(editor.read_time_minutes) || undefined,
         status: editor.status,
         published_at: publishedIso,
@@ -529,16 +903,38 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
         return
       }
 
+      const displaySavedTitle = resolveLocalizedArticle(res.article, uiLang).title
+      const translationSuffix = didAutoTranslate
+        ? autoTranslatedOk
+          ? ui(
+              ' · Auto-translated to EN · SW · ES',
+              ' · Imetafsiriwa kiotomatiki kwa EN · SW · ES',
+              ' · Traducido automáticamente a EN · SW · ES',
+            )
+          : ui(
+              ' · Saved (auto-translation will retry on next save)',
+              ' · Imehifadhiwa (tafsiri ya kiotomatiki itajaribu tena utakapohifadhi)',
+              ' · Guardado (la traducción automática se reintentará al guardar)',
+            )
+        : ''
+
       onFeedback({
         type: 'success',
         message: editor.id
-          ? `Updated "${res.article.title}" (${res.article.status === 'published' ? 'Published' : 'Draft'}).`
-          : `Published "${res.article.title}" in ${KNOWLEDGE_PILLARS[res.article.pillar].label}.`,
+          ? `${ui('Updated', 'Imesasishwa', 'Actualizado')} "${displaySavedTitle}" (${
+              res.article.status === 'published'
+                ? ui('Published', 'Imechapishwa', 'Publicado')
+                : ui('Draft', 'Rasimu', 'Borrador')
+            })${translationSuffix}.`
+          : `${ui('Published', 'Imechapishwa', 'Publicado')} "${displaySavedTitle}" — ${
+              getLocalizedPillarMeta(res.article.pillar, uiLang).label
+            }${translationSuffix}.`,
       })
       setEditor(null)
       await loadArticles()
     } finally {
       setSaving(false)
+      setSavingPhase('idle')
     }
   }
 
@@ -556,9 +952,22 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
         onFeedback({ type: 'error', message: res.error })
         return
       }
+      const localizedTitle = resolveLocalizedArticle(article, uiLang).title
       onFeedback({
         type: 'success',
-        message: `"${article.title}" is now ${nextStatus === 'published' ? 'Published (Live on /knowledge)' : 'Draft (Hidden from public)'}.`,
+        message: `"${localizedTitle}" ${
+          nextStatus === 'published'
+            ? ui(
+                'is now Published (Live on /knowledge).',
+                'sasa Imechapishwa (Moja kwa moja kwenye /knowledge).',
+                'ahora está Publicado (En vivo en /knowledge).',
+              )
+            : ui(
+                'is now Draft (Hidden from public).',
+                'sasa ni Rasimu (Imefichwa kwa umma).',
+                'ahora es Borrador (Oculto al público).',
+              )
+        }`,
       })
       await loadArticles()
     } finally {
@@ -567,9 +976,14 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
   }
 
   const handleDelete = async (article: KnowledgeArticleRecord) => {
+    const localizedTitle = resolveLocalizedArticle(article, uiLang).title
     if (
       !window.confirm(
-        `Permanently delete "${article.title}" from the Knowledge & News Desk?`,
+        ui(
+          `Permanently delete "${localizedTitle}" from the Knowledge & News Desk?`,
+          `Futa kabisa "${localizedTitle}" kutoka Dawati la Maarifa na Habari?`,
+          `¿Eliminar permanentemente "${localizedTitle}" de la Mesa de Conocimiento y Noticias?`,
+        ),
       )
     ) {
       return
@@ -586,7 +1000,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
       }
       onFeedback({
         type: 'success',
-        message: `Deleted "${article.title}".`,
+        message: `${ui('Deleted', 'Imefutwa', 'Eliminado')} "${localizedTitle}".`,
       })
       if (editor?.id === article.id) {
         setEditor(null)
@@ -597,7 +1011,10 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
     }
   }
 
-  const activeLocaleDraft = editor ? editor.locales[editorLang] : null
+  const activeOverrideDraft = editor ? editor.locales[overrideLang] : null
+  const customOverrideCount = editor
+    ? ALL_LANGS.filter((c) => Boolean(editor.manualOverrides[c])).length
+    : 0
 
   return (
     <section className="space-y-6 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 text-[#1C1917] sm:p-7">
@@ -608,9 +1025,9 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             <BookOpen size={13} />
             <span>
               {ui(
-                'Four-Pillar Freeform & Multi-Language Publisher',
-                'Mchapishaji Huru wa Lugha Nyingi (Nguzo 4)',
-                'Editor Libre y Multilingüe de Cuatro Pilares',
+                'Write-Once · Auto-Translated Publisher (EN · SW · ES)',
+                'Andika Mara Moja · Tafsiri Kiotomatiki (EN · SW · ES)',
+                'Redacte Una Vez · Traducción Automática (EN · SW · ES)',
               )}
             </span>
           </p>
@@ -624,9 +1041,9 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
           </h2>
           <p className="mt-1 text-xs text-[#57534E] sm:text-sm">
             {ui(
-              'Write freely in Markdown with rich formatting, cover & inline images, downloadable PDFs/DOCX/XLSX, and English/Kiswahili translations published live to',
-              'Andika kwa uhuru kwa mpangilio mzuri, picha za jalada na ndani ya makala, nyaraka za PDF/DOCX/XLSX na tafsiri za Kiingereza/Kiswahili moja kwa moja kwenye',
-              'Redacte libremente en Markdown con imágenes, documentos descargables PDF/DOCX/XLSX y traducciones publicadas en vivo en',
+              'Write once in any language with rich Markdown, header & inline images, and supporting documents. MineConnect automatically translates every post to EN, SW, and ES on save for',
+              'Andika mara moja kwa lugha yoyote ukiwa na picha za jalada, picha za ndani na nyaraka za rejea. MineConnect hutafsiri kiotomatiki kwa EN, SW na ES unapohifadhi kwenye',
+              'Redacte una sola vez en cualquier idioma con Markdown, imágenes y documentos. MineConnect traduce automáticamente cada publicación a EN, SW y ES al guardar en',
             )}{' '}
             <Link to="/knowledge" className="font-semibold text-[#B85D19] underline">
               /knowledge
@@ -681,8 +1098,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
         </div>
       )}
 
-      {/* Flexible Freeform Multi-Language Editor */}
-      {editor && activeLocaleDraft && (
+      {/* Single-Input Admin Composer with Automatic Multi-Language Conversion */}
+      {editor && (
         <form
           onSubmit={handleSaveEditor}
           className="space-y-5 rounded-2xl border border-[#B85D19]/40 bg-[#F3EFE6] p-5 sm:p-6"
@@ -692,7 +1109,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#B85D19]">
                 {editor.id
                   ? ui('Edit Entry', 'Hariri Taarifa', 'Editar Artículo')
-                  : ui('Compose Freeform Entry', 'Andika Taarifa Mpya', 'Redactar Artículo')}
+                  : ui('Compose Once · Auto-Translate', 'Andika Mara Moja · Tafsiri Kiotomatiki', 'Redactar Una Vez · Traducción Automática')}
               </span>
               <h3 className="mt-0.5 font-display text-xl font-medium text-[#1C1917]">
                 {getLocalizedPillarMeta(editor.pillar, uiLang).label}
@@ -703,6 +1120,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               onClick={() => {
                 setEditor(null)
                 setEditorError(null)
+                setTranslationNotice(null)
               }}
               className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#DDD4C4] bg-white px-3 py-1.5 text-xs font-semibold text-[#57534E] hover:text-[#1C1917]"
             >
@@ -721,11 +1139,11 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             </div>
           )}
 
-          {/* Core Routing & Publication Controls (Shared across languages) */}
+          {/* Core Routing & Publication Controls */}
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
             <div className="lg:col-span-2">
               <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                Pillar *
+                {ui('Pillar *', 'Nguzo *', 'Pilar *')}
               </label>
               <select
                 value={editor.pillar}
@@ -747,7 +1165,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
             <div>
               <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                Status *
+                {ui('Status *', 'Hali *', 'Estado *')}
               </label>
               <select
                 value={editor.status}
@@ -763,14 +1181,20 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                 }
                 className="min-h-[42px] w-full rounded-xl border border-[#DDD4C4] bg-white px-3 py-2 text-sm text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
               >
-                <option value="published">Published</option>
-                <option value="draft">Draft</option>
+                <option value="published">
+                  {ui('Published', 'Imechapishwa', 'Publicado')}
+                </option>
+                <option value="draft">
+                  {ui('Draft', 'Rasimu', 'Borrador')}
+                </option>
               </select>
             </div>
 
             <div>
               <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                {editor.pillar === 'sector_news' ? 'Publish Date *' : 'Verified Date'}
+                {editor.pillar === 'sector_news'
+                  ? ui('Publish Date *', 'Tarehe ya Tangazo *', 'Fecha de Publicación *')
+                  : ui('Verified Date', 'Tarehe ya Uhakiki', 'Fecha Verificada')}
               </label>
               <input
                 type="date"
@@ -786,11 +1210,10 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
             <div>
               <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                URL Slug *
+                {ui('URL Slug (Auto)', 'URL Slug (Otomatiki)', 'Slug URL (Auto)')}
               </label>
               <input
                 type="text"
-                required
                 maxLength={140}
                 value={editor.slug}
                 onChange={(e) =>
@@ -804,80 +1227,86 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                       : prev,
                   )
                 }
-                placeholder="url-slug"
+                placeholder="auto-generated-from-headline"
                 className="min-h-[42px] w-full rounded-xl border border-[#DDD4C4] bg-white px-3 py-2 font-mono text-xs text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
               />
             </div>
           </div>
 
-          {/* Language Switcher Tabs Inside Editor */}
-          <div className="rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                  <Globe size={13} className="text-[#B85D19]" />
-                  <span>Content Language:</span>
+          {/* Automatic Multi-Language Detection & Sync Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B85D19]/35 bg-[#FDF6EE] px-2.5 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#9A470E]">
+                <Sparkles size={12} />
+                <span>
+                  {ui(
+                    'Auto-translates to EN · SW · ES on save',
+                    'Hutafsiriwa kiotomatiki kwa EN · SW · ES unapohifadhi',
+                    'Traducción automática a EN · SW · ES al guardar',
+                  )}
                 </span>
-                {LANGUAGES.map((l) => {
-                  const active = editorLang === l.code
-                  const loc = editor.locales[l.code]
-                  const hasContent = Boolean(
-                    loc.title.trim() || loc.body_content.trim() || loc.summary.trim(),
-                  )
-                  return (
-                    <button
-                      key={l.code}
-                      type="button"
-                      onClick={() => setEditorLang(l.code)}
-                      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold transition ${
-                        active
-                          ? 'border-[#B85D19] bg-[#B85D19] text-[#FAF8F5]'
-                          : 'border-[#DDD4C4] bg-white text-[#1C1917] hover:border-[#B85D19]'
-                      }`}
-                    >
-                      <span>
-                        {l.label}
-                        {l.code === 'en' ? ' (Primary)' : ''}
-                      </span>
-                      {hasContent && (
-                        <span
-                          className={`h-2 w-2 rounded-full ${
-                            active ? 'bg-[#FAF8F5]' : 'bg-[#14532D]'
-                          }`}
-                          title="Translation populated"
-                        />
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-              <span className="text-[11px] text-[#57534E]">
-                {editorLang === 'en'
-                  ? 'Primary English version (automatic fallback when another language is blank).'
-                  : `Editing ${LANGUAGES.find((l) => l.code === editorLang)?.label} translation (leave any field blank to fall back to English).`}
+              </span>
+              <span className="text-xs text-[#57534E]">
+                {ui(
+                  'Write once in any language—mining terms (PML, PL, ML, SML, Tume ya Madini, GePG, NEMC, ERB) are preserved automatically.',
+                  'Andika mara moja kwa lugha yoyote—istilahi za madini (PML, PL, ML, SML, Tume ya Madini, GePG, NEMC, ERB) huhifadhiwa zilivyo.',
+                  'Redacte una vez en cualquier idioma: los términos mineros (PML, PL, ML, SML, Tume ya Madini, GePG, NEMC, ERB) se conservan intactos.',
+                )}
               </span>
             </div>
+
+            <label className="inline-flex shrink-0 items-center gap-2 text-xs text-[#57534E]">
+              <Globe size={13} className="text-[#B85D19]" />
+              <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider">
+                {ui('Written In:', 'Imeandikwa Kwa:', 'Escrito En:')}
+              </span>
+              <select
+                value={editor.sourceLangOverride ?? 'auto'}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setEditor((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          sourceLangOverride:
+                            val === 'auto' ? null : (val as LanguageCode),
+                          primaryDirty: true,
+                        }
+                      : prev,
+                  )
+                }}
+                aria-label="Source language detection"
+                className="min-h-[32px] rounded-lg border border-[#DDD4C4] bg-white px-2.5 py-1 text-xs font-semibold text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
+              >
+                <option value="auto">
+                  {ui('Auto', 'Otomatiki', 'Auto')} ({getLangDisplayName(detectedSourceLang)})
+                </option>
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label} ({l.code.toUpperCase()})
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
-          {/* Title + Optional Metadata (Localized per active editor language tab) */}
+          {/* Single-Input Title + Optional Metadata */}
           <div className="space-y-3.5">
             <div>
               <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                Headline / Title ({editorLang.toUpperCase()}){editorLang === 'en' ? ' *' : ' (Optional)'}
+                {ui('Headline / Title *', 'Kichwa cha Habari / Mwongozo *', 'Titular / Título *')}
               </label>
               <input
                 type="text"
-                required={editorLang === 'en'}
+                required
                 maxLength={220}
-                value={activeLocaleDraft.title}
-                onChange={(e) =>
-                  updateLocaleField(editorLang, 'title', e.target.value)
-                }
-                placeholder={
-                  editorLang === 'sw'
-                    ? 'Kichwa cha habari au mwongozo kwa Kiswahili...'
-                    : 'e.g. Tume ya Madini Circular: Updated PML Renewal Schedule'
-                }
+                value={editor.primary.title}
+                onChange={(e) => updatePrimaryField('title', e.target.value)}
+                placeholder={ui(
+                  'Write your headline in English, Kiswahili, or Español...',
+                  'Andika kichwa cha habari kwa Kiswahili, Kiingereza au Kihispania...',
+                  'Escriba el titular en Español, English o Kiswahili...',
+                )}
                 className="min-h-[44px] w-full rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-2 text-sm font-medium text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
               />
             </div>
@@ -885,34 +1314,34 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
               <div>
                 <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                  Subtopic Tag (Optional)
+                  {ui('Subtopic Tag (Optional)', 'Kipengele (Hiari)', 'Subtema (Opcional)')}
                 </label>
                 <input
                   type="text"
                   maxLength={120}
-                  value={activeLocaleDraft.subtopic_tag}
+                  value={editor.primary.subtopic_tag}
                   onChange={(e) =>
-                    updateLocaleField(editorLang, 'subtopic_tag', e.target.value)
+                    updatePrimaryField('subtopic_tag', e.target.value)
                   }
-                  placeholder="e.g. Commission Notice, Cadastre Guide"
+                  placeholder={ui(
+                    'e.g. Commission Notice, Cadastre Guide',
+                    'mf. Tangazo la Tume, Mwongozo wa Leseni',
+                    'ej. Aviso Oficial, Guía de Catastro',
+                  )}
                   className="min-h-[40px] w-full rounded-xl border border-[#DDD4C4] bg-white px-3 py-2 text-sm text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                  Source / Authority (Optional)
+                  {ui('Source / Authority (Optional)', 'Chanzo / Mamlaka (Hiari)', 'Fuente / Autoridad (Opcional)')}
                 </label>
                 <input
                   type="text"
                   maxLength={200}
-                  value={activeLocaleDraft.source_authority}
+                  value={editor.primary.source_authority}
                   onChange={(e) =>
-                    updateLocaleField(
-                      editorLang,
-                      'source_authority',
-                      e.target.value,
-                    )
+                    updatePrimaryField('source_authority', e.target.value)
                   }
                   placeholder="e.g. Tume ya Madini · Ministry of Minerals"
                   className="min-h-[40px] w-full rounded-xl border border-[#DDD4C4] bg-white px-3 py-2 text-sm text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
@@ -921,7 +1350,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
               <div>
                 <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                  Read Time (min, auto if blank)
+                  {ui('Read Time (min, auto if blank)', 'Muda wa Kusoma (dakika)', 'Tiempo de Lectura (min)')}
                 </label>
                 <input
                   type="number"
@@ -942,16 +1371,18 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
             <div>
               <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                Short Summary / Card Lede ({editorLang.toUpperCase()}, Optional)
+                {ui('Short Summary / Card Lede (Optional)', 'Muhtasari Mfupi wa Kadi (Hiari)', 'Resumen Breve (Opcional)')}
               </label>
               <textarea
                 rows={2}
                 maxLength={1000}
-                value={activeLocaleDraft.summary}
-                onChange={(e) =>
-                  updateLocaleField(editorLang, 'summary', e.target.value)
-                }
-                placeholder="Optional 1–2 sentence preview displayed on Knowledge Desk cards..."
+                value={editor.primary.summary}
+                onChange={(e) => updatePrimaryField('summary', e.target.value)}
+                placeholder={ui(
+                  'Optional 1–2 sentence preview displayed on Knowledge Desk cards...',
+                  'Muhtasari mfupi wa sentensi 1–2 utakaoonekana kwenye kadi za Dawati la Maarifa...',
+                  'Vista previa opcional de 1–2 frases mostrada en las tarjetas...',
+                )}
                 className="w-full rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-2 text-sm text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
               />
             </div>
@@ -1101,28 +1532,32 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               <textarea
                 ref={bodyTextareaRef}
                 rows={12}
-                value={activeLocaleDraft.body_content}
+                value={editor.primary.body_content}
                 onChange={(e) =>
-                  updateLocaleField(editorLang, 'body_content', e.target.value)
+                  updatePrimaryField('body_content', e.target.value)
                 }
-                placeholder={
-                  editorLang === 'sw'
-                    ? 'Andika maudhui kamili kwa Kiswahili ukitumia ## Vichwa, orodha, majedwali, nukuu au picha...'
-                    : 'Write freely using paragraphs, ## Headings, **bold**, bullet or numbered lists, tables, > blockquotes, links, or click "Insert Image" above...'
-                }
+                placeholder={ui(
+                  'Write once in any language using paragraphs, ## Headings, **bold**, bullet or numbered lists, tables, > blockquotes, links, or click "Insert Image" above...',
+                  'Andika mara moja kwa lugha yoyote ukitumia aya, ## Vichwa, **herufi nzito**, orodha, majedwali, nukuu au bonyeza "Weka Picha" hapo juu...',
+                  'Redacte una vez en cualquier idioma usando párrafos, ## Encabezados, **negrita**, listas, tablas, > citas o "Insertar Imagen"...',
+                )}
                 className="w-full resize-y border-0 bg-white px-4 py-3.5 font-sans text-sm leading-relaxed text-[#1C1917] focus:outline-none"
               />
             ) : (
               <div className="min-h-[260px] bg-[#FAF8F5] p-5">
-                {activeLocaleDraft.body_content.trim() ? (
+                {editor.primary.body_content.trim() ? (
                   <KnowledgeRichBody
-                    bodyContent={activeLocaleDraft.body_content}
-                    articleTitle={activeLocaleDraft.title}
-                    lang={editorLang}
+                    bodyContent={editor.primary.body_content}
+                    articleTitle={editor.primary.title}
+                    lang={detectedSourceLang}
                   />
                 ) : (
                   <p className="text-sm italic text-[#57534E]">
-                    Nothing written yet for {editorLang.toUpperCase()}. Switch to Write mode to compose content.
+                    {ui(
+                      'Nothing written yet. Switch to Write mode to compose content.',
+                      'Hakuna kilichoandikwa bado. Rudi kwenye Andika ili kuandika maudhui.',
+                      'Aún no hay contenido. Cambie a Escribir para redactar.',
+                    )}
                   </p>
                 )}
               </div>
@@ -1135,7 +1570,11 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             <div className="rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#1C1917]">
-                  Featured Header Image (Optional · Max 5 MB)
+                  {ui(
+                    'Featured Header Image (Optional · Max 5 MB)',
+                    'Picha ya Jalada (Hiari · Upeo 5 MB)',
+                    'Imagen de Portada (Opcional · Máx. 5 MB)',
+                  )}
                 </span>
                 <input
                   ref={coverInputRef}
@@ -1157,7 +1596,9 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                       <Upload size={13} />
                     )}
                     <span>
-                      {editor.cover_image_url ? 'Replace Image' : 'Upload Header Image'}
+                      {editor.cover_image_url
+                        ? ui('Replace Image', 'Badilisha Picha', 'Cambiar Imagen')
+                        : ui('Upload Header Image', 'Pakia Picha ya Jalada', 'Subir Portada')}
                     </span>
                   </button>
                   {editor.cover_image_url && (
@@ -1179,7 +1620,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                       className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#E5B4B4] bg-[#FEE2E2] px-2.5 py-1 text-xs font-semibold text-[#7F1D1D]"
                     >
                       <Trash2 size={12} />
-                      <span>Remove</span>
+                      <span>{ui('Remove', 'Ondoa', 'Quitar')}</span>
                     </button>
                   )}
                 </div>
@@ -1189,15 +1630,17 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                 <div className="mt-3 aspect-[16/9] overflow-hidden rounded-lg border border-[#DDD4C4] bg-[#F3EFE6]">
                   <img
                     src={editor.cover_image_url}
-                    alt={activeLocaleDraft.title || 'Featured header visual'}
+                    alt={editor.primary.title || 'Featured header visual'}
                     className="h-full w-full object-cover"
                   />
                 </div>
               ) : (
                 <p className="mt-2 text-xs text-[#57534E]">
-                  JPEG, PNG, or WebP—EXIF/device metadata are automatically stripped and stored
-                  under anonymous UUID paths. If left empty, the first inline or attached image
-                  is promoted to the 16:9 front header automatically.
+                  {ui(
+                    'JPEG, PNG, or WebP—EXIF/device metadata are automatically stripped and stored under anonymous UUID paths. If left empty, the first inline or attached image is promoted to the 16:9 front header automatically.',
+                    'JPEG, PNG au WebP—taarifa za kifaa (EXIF) huondolewa kiotomatiki na kuhifadhiwa kwa UUID salama. Ikiachwa wazi, picha ya kwanza ya ndani itatumika kama jalada la 16:9.',
+                    'JPEG, PNG o WebP: los metadatos EXIF se eliminan automáticamente y se almacenan con UUID anónimos. Si se omite, se promueve la primera imagen adjunta o en línea.',
+                  )}
                 </p>
               )}
             </div>
@@ -1208,7 +1651,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                 <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#1C1917]">
                   <Paperclip size={12} className="text-[#B85D19]" />
                   <span>
-                    Supporting Documents ({editor.attachments.length} · Max 15 MB each)
+                    {ui('Supporting Documents', 'Nyaraka za Ziada', 'Documentos de Apoyo')} (
+                    {editor.attachments.length} · Max 15 MB)
                   </span>
                 </span>
                 <input
@@ -1231,24 +1675,26 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                     <Upload size={13} />
                   )}
                   <span>
-                    {uploadingAttachment ? 'Uploading...' : 'Attach PDF / DOCX / XLSX'}
+                    {uploadingAttachment
+                      ? ui('Uploading...', 'Inapakia...', 'Subiendo...')
+                      : ui('Attach PDF / DOCX / XLSX', 'Ambatanisha PDF / DOCX / XLSX', 'Adjuntar PDF / DOCX / XLSX')}
                   </span>
                 </button>
               </div>
 
               {editor.attachments.length === 0 ? (
                 <p className="mt-2 text-xs text-[#57534E]">
-                  Upload official forms, fee schedules, templates, or visuals (PDF, DOCX, XLSX,
-                  JPG, PNG, WebP). Local filenames are never stored or shown—set clean editorial
-                  titles per language tab.
+                  {ui(
+                    'Upload official forms, fee schedules, templates, or visuals (PDF, DOCX, XLSX, JPG, PNG, WebP). Raw filenames are never exposed—enter one clean editorial label and it will auto-translate across EN · SW · ES.',
+                    'Pakia fomu rasmi, ratiba za ada au picha (PDF, DOCX, XLSX, JPG, PNG, WebP). Majina ghafi ya faili hayaonyeshwi—andika jina safi mara moja na litatafsiriwa kwa EN · SW · ES.',
+                    'Suba formularios oficiales o gráficos (PDF, DOCX, XLSX, JPG, PNG, WebP). Nunca se exponen nombres de archivo; escriba una etiqueta limpia y se traducirá a EN · SW · ES.',
+                  )}
                 </p>
               ) : (
                 <ul className="mt-3 space-y-2">
                   {editor.attachments.map((att) => {
                     const currentLabel =
-                      editorLang === 'en'
-                        ? att.label
-                        : (att.labels?.[editorLang] ?? '')
+                      editor.primaryAttachmentLabels[att.id] ?? att.label
                     const formatMeta = getKnowledgeFormatMeta(
                       att.mime_type,
                       att.file_url,
@@ -1269,13 +1715,16 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                             type="text"
                             value={currentLabel}
                             onChange={(e) =>
-                              handleAttachmentLabelChange(att.id, e.target.value)
+                              handlePrimaryAttachmentLabelChange(
+                                att.id,
+                                e.target.value,
+                              )
                             }
-                            placeholder={
-                              editorLang === 'en'
-                                ? 'Clean editorial document title...'
-                                : `Translated title (${editorLang.toUpperCase()}, fallback: ${att.label || formatMeta.formatLabel})`
-                            }
+                            placeholder={ui(
+                              'Clean editorial document label (auto-translated)...',
+                              'Jina safi la nyaraka (litatafsiriwa kiotomatiki)...',
+                              'Título editorial limpio (traducción automática)...',
+                            )}
                             className="w-full rounded border border-[#E6DFD3] px-2 py-1 text-xs font-medium text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
                           />
                           <p className="mt-0.5 truncate font-mono text-[10px] text-[#57534E]">
@@ -1286,7 +1735,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                         <button
                           type="button"
                           onClick={() => void handleRemoveAttachment(att)}
-                          aria-label={`Remove ${att.label || formatMeta.formatLabel}`}
+                          aria-label={`Remove ${currentLabel || formatMeta.formatLabel}`}
                           className="shrink-0 rounded p-1.5 text-[#7F1D1D] hover:bg-[#FEE2E2]"
                         >
                           <Trash2 size={13} />
@@ -1302,17 +1751,324 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
           {/* Optional Key Checklist */}
           <div>
             <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-              Key Checklist &amp; Requirements ({editorLang.toUpperCase()}, Optional — 1 item per line)
+              {ui(
+                'Key Checklist & Requirements (Optional — 1 item per line)',
+                'Orodha ya Mahitaji Muhimu (Hiari — kipengele 1 kwa mstari)',
+                'Lista de Verificación y Requisitos (Opcional — 1 por línea)',
+              )}
             </label>
             <textarea
               rows={3}
-              value={activeLocaleDraft.checklistText}
+              value={editor.primary.checklistText}
               onChange={(e) =>
-                updateLocaleField(editorLang, 'checklistText', e.target.value)
+                updatePrimaryField('checklistText', e.target.value)
               }
-              placeholder="Leave empty for short circulars/notices, or list one requirement per line..."
+              placeholder={ui(
+                'Leave empty for short circulars/notices, or list one requirement per line...',
+                'Acha wazi kwa matangazo mafupi, au orodhesha hitaji moja kwa mstari...',
+                'Deje vacío para avisos breves o enumere un requisito por línea...',
+              )}
               className="w-full rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-2.5 text-sm text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
             />
+          </div>
+
+          {/* Optional Collapsed "Edit Auto-Translations" Fine-Tuning Drawer */}
+          <div className="overflow-hidden rounded-xl border border-[#DDD4C4] bg-[#FAF8F5]">
+            <button
+              type="button"
+              onClick={() => setShowManualTranslations((prev) => !prev)}
+              aria-expanded={showManualTranslations}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[#F3EFE6]/70"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <Languages size={15} className="text-[#B85D19]" />
+                <span className="text-xs font-semibold text-[#1C1917]">
+                  {ui(
+                    'Edit Auto-Translations (Optional)',
+                    'Hariri Tafsiri za Kiotomatiki (Hiari)',
+                    'Editar Traducciones Automáticas (Opcional)',
+                  )}
+                </span>
+                <span className="rounded-full border border-[#DDD4C4] bg-white px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#57534E]">
+                  EN · SW · ES
+                </span>
+                {customOverrideCount > 0 && (
+                  <span className="rounded-full border border-[#B7D7C4] bg-[#E7F3EC] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#14532D]">
+                    {customOverrideCount}{' '}
+                    {ui('customized', 'imehaririwa', 'personalizado')}
+                  </span>
+                )}
+              </div>
+              {showManualTranslations ? (
+                <ChevronUp size={15} className="shrink-0 text-[#57534E]" />
+              ) : (
+                <ChevronDown size={15} className="shrink-0 text-[#57534E]" />
+              )}
+            </button>
+
+            {showManualTranslations && activeOverrideDraft && (
+              <div className="space-y-4 border-t border-[#E6DFD3] bg-[#FAF8F5] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {LANGUAGES.map((l) => {
+                      const active = overrideLang === l.code
+                      const isSource = detectedSourceLang === l.code
+                      const isCustom = Boolean(editor.manualOverrides[l.code])
+                      const populated =
+                        isSource || hasLocaleContent(editor.locales[l.code])
+                      return (
+                        <button
+                          key={l.code}
+                          type="button"
+                          onClick={() => setOverrideLang(l.code)}
+                          className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold transition ${
+                            active
+                              ? 'border-[#B85D19] bg-[#B85D19] text-[#FAF8F5]'
+                              : 'border-[#DDD4C4] bg-white text-[#1C1917] hover:border-[#B85D19]'
+                          }`}
+                        >
+                          <span>{l.label}</span>
+                          {isSource && (
+                            <span
+                              className={`rounded px-1 py-0.2 font-mono text-[9px] uppercase ${
+                                active
+                                  ? 'bg-white/20 text-[#FAF8F5]'
+                                  : 'bg-[#FDF6EE] text-[#9A470E]'
+                              }`}
+                            >
+                              {ui('Source', 'Chanzo', 'Origen')}
+                            </span>
+                          )}
+                          {isCustom && !isSource && (
+                            <span
+                              className={`h-2 w-2 rounded-full ${
+                                active ? 'bg-[#FAF8F5]' : 'bg-[#14532D]'
+                              }`}
+                              title={ui('Manually customized', 'Imehaririwa', 'Personalizado')}
+                            />
+                          )}
+                          {!isCustom && !isSource && populated && (
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                active ? 'bg-[#FAF8F5]/80' : 'bg-[#B85D19]'
+                              }`}
+                              title={ui('Translation ready', 'Tafsiri tayari', 'Traducción lista')}
+                            />
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {editor.manualOverrides[overrideLang] &&
+                      overrideLang !== detectedSourceLang && (
+                        <button
+                          type="button"
+                          onClick={() => handleResetLocaleOverride(overrideLang)}
+                          className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#DDD4C4] bg-white px-2.5 py-1 text-xs font-semibold text-[#57534E] hover:border-[#B85D19] hover:text-[#1C1917]"
+                        >
+                          <RotateCcw size={12} />
+                          <span>
+                            {ui('Reset to Auto', 'Rejesha Otomatiki', 'Restablecer Auto')}
+                          </span>
+                        </button>
+                      )}
+                    <button
+                      type="button"
+                      disabled={translatingPreview}
+                      onClick={() => void handleGenerateTranslationsPreview()}
+                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#B85D19]/40 bg-[#FDF6EE] px-3 py-1 text-xs font-semibold text-[#9A470E] transition hover:bg-[#B85D19] hover:text-[#FAF8F5] disabled:opacity-50"
+                    >
+                      {translatingPreview ? (
+                        <Loader2 size={13} className="animate-spin" />
+                      ) : (
+                        <Sparkles size={13} />
+                      )}
+                      <span>
+                        {translatingPreview
+                          ? ui('Translating...', 'Inatafsiri...', 'Traduciendo...')
+                          : ui(
+                              'Generate / Refresh Auto-Translations',
+                              'Tengeneza / Sasisha Tafsiri',
+                              'Generar / Actualizar Traducciones',
+                            )}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {translationNotice && (
+                  <p className="rounded-lg border border-[#DDD4C4] bg-white px-3 py-2 text-xs text-[#57534E]">
+                    {translationNotice}
+                  </p>
+                )}
+
+                {overrideLang === detectedSourceLang ? (
+                  <p className="rounded-lg border border-dashed border-[#DDD4C4] bg-white/80 px-3.5 py-3 text-xs text-[#57534E]">
+                    {ui(
+                      `${getLangDisplayName(overrideLang)} is your active written source language. Edit it directly in the primary composer above, or choose another language tab here to inspect or fine-tune its translation.`,
+                      `${getLangDisplayName(overrideLang)} ndiyo lugha uliyoandikia hapo juu. Hariri moja kwa moja kwenye fomu kuu, au chagua lugha nyingine hapa kuhakiki tafsiri yake.`,
+                      `${getLangDisplayName(overrideLang)} es el idioma original que está redactando arriba. Seleccione otro idioma aquí para revisar o ajustar su traducción.`,
+                    )}
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="sm:col-span-2">
+                        <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                          {ui('Headline', 'Kichwa', 'Título')} ({overrideLang.toUpperCase()})
+                        </label>
+                        <input
+                          type="text"
+                          value={activeOverrideDraft.title}
+                          onChange={(e) =>
+                            updateOverrideLocaleField(
+                              overrideLang,
+                              'title',
+                              e.target.value,
+                            )
+                          }
+                          placeholder={ui(
+                            'Auto-generated on save if left blank...',
+                            'Itatengenezwa kiotomatiki unapohifadhi ikiachwa wazi...',
+                            'Se generará automáticamente al guardar si se deja vacío...',
+                          )}
+                          className="min-h-[38px] w-full rounded-lg border border-[#DDD4C4] bg-white px-3 py-1.5 text-xs font-medium text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                          {ui('Subtopic Tag', 'Kipengele', 'Subtema')} ({overrideLang.toUpperCase()})
+                        </label>
+                        <input
+                          type="text"
+                          value={activeOverrideDraft.subtopic_tag}
+                          onChange={(e) =>
+                            updateOverrideLocaleField(
+                              overrideLang,
+                              'subtopic_tag',
+                              e.target.value,
+                            )
+                          }
+                          className="min-h-[36px] w-full rounded-lg border border-[#DDD4C4] bg-white px-3 py-1.5 text-xs text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                          {ui('Source / Authority', 'Mamlaka', 'Autoridad')} ({overrideLang.toUpperCase()})
+                        </label>
+                        <input
+                          type="text"
+                          value={activeOverrideDraft.source_authority}
+                          onChange={(e) =>
+                            updateOverrideLocaleField(
+                              overrideLang,
+                              'source_authority',
+                              e.target.value,
+                            )
+                          }
+                          className="min-h-[36px] w-full rounded-lg border border-[#DDD4C4] bg-white px-3 py-1.5 text-xs text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                        {ui('Summary', 'Muhtasari', 'Resumen')} ({overrideLang.toUpperCase()})
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={activeOverrideDraft.summary}
+                        onChange={(e) =>
+                          updateOverrideLocaleField(
+                            overrideLang,
+                            'summary',
+                            e.target.value,
+                          )
+                        }
+                        className="w-full rounded-lg border border-[#DDD4C4] bg-white px-3 py-1.5 text-xs text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                        {ui('Body (Markdown)', 'Maudhui (Markdown)', 'Contenido (Markdown)')} ({overrideLang.toUpperCase()})
+                      </label>
+                      <textarea
+                        rows={6}
+                        value={activeOverrideDraft.body_content}
+                        onChange={(e) =>
+                          updateOverrideLocaleField(
+                            overrideLang,
+                            'body_content',
+                            e.target.value,
+                          )
+                        }
+                        placeholder={ui(
+                          'Click "Generate / Refresh Auto-Translations" above to preview, or leave blank to auto-translate on save.',
+                          'Bonyeza "Tengeneza / Sasisha Tafsiri" hapo juu ili kuhakiki, au acha wazi itafsiriwe unapohifadhi.',
+                          'Haga clic en "Generar / Actualizar Traducciones" arriba o deje vacío para traducir al guardar.',
+                        )}
+                        className="w-full resize-y rounded-lg border border-[#DDD4C4] bg-white px-3 py-2 text-xs leading-relaxed text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                        {ui('Checklist (1 per line)', 'Orodha ya Mahitaji', 'Lista de Verificación')} ({overrideLang.toUpperCase()})
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={activeOverrideDraft.checklistText}
+                        onChange={(e) =>
+                          updateOverrideLocaleField(
+                            overrideLang,
+                            'checklistText',
+                            e.target.value,
+                          )
+                        }
+                        className="w-full rounded-lg border border-[#DDD4C4] bg-white px-3 py-1.5 text-xs text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
+                      />
+                    </div>
+
+                    {editor.attachments.length > 0 && (
+                      <div className="space-y-1.5">
+                        <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                          {ui('Document Labels', 'Majina ya Nyaraka', 'Etiquetas de Documentos')} ({overrideLang.toUpperCase()})
+                        </span>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {editor.attachments.map((att) => {
+                            const val =
+                              overrideLang === 'en'
+                                ? att.labels?.en ?? att.label
+                                : att.labels?.[overrideLang] ?? ''
+                            return (
+                              <input
+                                key={`${att.id}-${overrideLang}`}
+                                type="text"
+                                value={val}
+                                onChange={(e) =>
+                                  handleOverrideAttachmentLabelChange(
+                                    att.id,
+                                    overrideLang,
+                                    e.target.value,
+                                  )
+                                }
+                                placeholder={`${att.label} (${overrideLang.toUpperCase()})`}
+                                className="min-h-[34px] w-full rounded-lg border border-[#DDD4C4] bg-white px-2.5 py-1 text-xs text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
+                              />
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#DDD4C4] pt-4">
@@ -1321,6 +2077,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               onClick={() => {
                 setEditor(null)
                 setEditorError(null)
+                setTranslationNotice(null)
               }}
               className="min-h-[42px] rounded-xl border border-[#DDD4C4] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] hover:border-[#1C1917]"
             >
@@ -1338,11 +2095,25 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               )}
               <span>
                 {saving
-                  ? ui('Saving...', 'Inahifadhi...', 'Guardando...')
+                  ? savingPhase === 'translating'
+                    ? ui(
+                        'Auto-Translating (EN · SW · ES)...',
+                        'Inatafsiri (EN · SW · ES)...',
+                        'Traduciendo (EN · SW · ES)...',
+                      )
+                    : ui('Publishing...', 'Inahifadhi...', 'Guardando...')
                   : editor.id
-                    ? ui('Save Changes', 'Hifadhi Mabadiliko', 'Guardar Cambios')
+                    ? ui(
+                        'Save & Sync Translations',
+                        'Hifadhi na Tafsiri Kiotomatiki',
+                        'Guardar y Traducir',
+                      )
                     : editor.status === 'published'
-                      ? ui('Publish to Knowledge Desk', 'Chapisha kwenye Maarifa', 'Publicar en Conocimiento')
+                      ? ui(
+                          'Publish to Knowledge Desk',
+                          'Chapisha kwenye Maarifa',
+                          'Publicar en Conocimiento',
+                        )
                       : ui('Save as Draft', 'Hifadhi kama Rasimu', 'Guardar Borrador')}
               </span>
             </button>
@@ -1444,7 +2215,17 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             const meta = getLocalizedPillarMeta(article.pillar, uiLang)
             const resolved = resolveLocalizedArticle(article, uiLang)
             const isPublished = article.status === 'published'
-            const hasSw = Boolean(article.translations?.sw?.title || article.translations?.sw?.body_content)
+            const populatedLocales = [
+              'EN',
+              ...(article.translations?.sw?.title ||
+              article.translations?.sw?.body_content
+                ? ['SW']
+                : []),
+              ...(article.translations?.es?.title ||
+              article.translations?.es?.body_content
+                ? ['ES']
+                : []),
+            ]
             const dateLabel = formatKnowledgeDate(
               meta.isDatedNews
                 ? article.published_at || article.updated_at
@@ -1477,7 +2258,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full border border-[#DDD4C4] bg-[#FAF8F5] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#57534E]">
                       <Globe size={10} className="text-[#B85D19]" />
-                      <span>EN{hasSw ? ' + SW' : ''}</span>
+                      <span>{populatedLocales.join(' · ')}</span>
                     </span>
                     <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[#57534E] tabular-nums">
                       {meta.isDatedNews ? (
@@ -1500,9 +2281,11 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                   <p className="font-mono text-[10.5px] text-[#57534E]">
                     /knowledge/{article.slug}
                     {resolved.source_authority ? ` · ${resolved.source_authority}` : ''}
-                    {resolved.featured_image_url ? ' · Header Image' : ''}
+                    {resolved.featured_image_url
+                      ? ` · ${ui('Header Image', 'Picha ya Jalada', 'Imagen de Portada')}`
+                      : ''}
                     {resolved.document_attachments.length > 0
-                      ? ` · ${resolved.document_attachments.length} document(s)`
+                      ? ` · ${resolved.document_attachments.length} ${ui('document(s)', 'nyaraka', 'documento(s)')}`
                       : ''}
                   </p>
                 </div>
