@@ -230,6 +230,164 @@ export function formatKnowledgeFileSize(bytes?: number | null): string {
   return `${(n / (1024 * 1024)).toFixed(2)} MB`
 }
 
+export interface KnowledgeFormatMeta {
+  ext: string
+  badge: string
+  formatLabel: string
+  neutralFileName: string
+  isImage: boolean
+}
+
+const RAW_FILENAME_EXT_RE =
+  /\.(jpe?g|png|webp|gif|bmp|tiff?|heic|avif|pdf|docx?|xlsx?|csv|pptx?|txt|rtf|zip)$/i
+const CAMERA_OR_SYSTEM_PREFIX_RE =
+  /^(img|dsc|pxl|mvimg|vid|scan|doc|file|screenshot|screen[\s_-]?shot|whatsapp[\s_-]?image|photo|picture|image|untitled|document[\s_-]?final|copy[\s_-]?of)[\s_-]*\d*$/i
+const UUID_OR_TIMESTAMP_PREFIX_RE =
+  /(?:^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|^\d{10,14}[-_])/i
+const STORAGE_OR_FS_PATH_RE =
+  /(?:^https?:\/\/|[\\/]|^[a-z]:|storage\/v1\/object|knowledge-media\/|^(?:covers|media|docs|attachments|inline|cover)\/)/i
+
+/**
+ * Detects raw filenames, camera identifiers, local directory paths, storage keys, or URLs
+ * so they are never exposed in public editorial labels, captions, or alt attributes.
+ */
+export function looksLikeRawFilenameOrPath(raw?: string | null): boolean {
+  const text = (raw || '').trim()
+  if (!text) return true
+  if (RAW_FILENAME_EXT_RE.test(text)) return true
+  if (STORAGE_OR_FS_PATH_RE.test(text)) return true
+  if (UUID_OR_TIMESTAMP_PREFIX_RE.test(text)) return true
+  if (CAMERA_OR_SYSTEM_PREFIX_RE.test(text)) return true
+  // Detect camera/device patterns with numeric suffixes like "IMG 20261203 101522" or "DSC_0492"
+  if (/^(?:img|dsc|pxl|mvimg|whatsapp\s+image|screenshot)[\s_-]+\d/i.test(text)) {
+    return true
+  }
+  return false
+}
+
+function inferCleanExtension(
+  mimeType?: string | null,
+  fileUrl?: string | null,
+  fileName?: string | null,
+): string {
+  const mime = (mimeType || '').toLowerCase().trim()
+  if (mime === 'application/pdf') return 'pdf'
+  if (mime === 'application/msword') return 'doc'
+  if (
+    mime ===
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  ) {
+    return 'docx'
+  }
+  if (mime === 'application/vnd.ms-excel') return 'xls'
+  if (
+    mime === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  ) {
+    return 'xlsx'
+  }
+  if (mime === 'image/webp') return 'webp'
+  if (mime === 'image/png') return 'png'
+  if (mime === 'image/jpeg' || mime === 'image/jpg') return 'jpg'
+
+  const probe = `${fileUrl || ''} ${fileName || ''}`.split('?')[0].toLowerCase()
+  const extMatch = /\.(pdf|docx|doc|xlsx|xls|webp|png|jpe?g)\b/.exec(probe)
+  if (extMatch) {
+    return extMatch[1] === 'jpeg' ? 'jpg' : extMatch[1]
+  }
+  return 'file'
+}
+
+/**
+ * Returns a localized, neutral format label and badge with zero raw filename leakage.
+ */
+export function getKnowledgeFormatMeta(
+  mimeType?: string | null,
+  fileUrl?: string | null,
+  fileName?: string | null,
+  lang: LanguageCode = 'en',
+): KnowledgeFormatMeta {
+  const ext = inferCleanExtension(mimeType, fileUrl, fileName)
+
+  if (ext === 'pdf') {
+    return {
+      ext,
+      badge: 'PDF',
+      formatLabel:
+        lang === 'sw'
+          ? 'Nyaraka ya PDF'
+          : lang === 'es'
+            ? 'Documento PDF'
+            : 'PDF Document',
+      neutralFileName: 'document.pdf',
+      isImage: false,
+    }
+  }
+  if (ext === 'docx' || ext === 'doc') {
+    return {
+      ext,
+      badge: ext.toUpperCase(),
+      formatLabel:
+        lang === 'sw'
+          ? 'Nyaraka ya Maandishi'
+          : lang === 'es'
+            ? 'Documento de Texto'
+            : 'Word Document',
+      neutralFileName: `document.${ext}`,
+      isImage: false,
+    }
+  }
+  if (ext === 'xlsx' || ext === 'xls') {
+    return {
+      ext,
+      badge: ext.toUpperCase(),
+      formatLabel:
+        lang === 'sw'
+          ? 'Jedwali la Rejea'
+          : lang === 'es'
+            ? 'Hoja de Referencia'
+            : 'Reference Sheet',
+      neutralFileName: `reference-sheet.${ext}`,
+      isImage: false,
+    }
+  }
+  if (ext === 'webp' || ext === 'jpg' || ext === 'png') {
+    return {
+      ext,
+      badge: 'IMAGE',
+      formatLabel:
+        lang === 'sw'
+          ? 'Picha ya Rejea'
+          : lang === 'es'
+            ? 'Imagen de Referencia'
+            : 'Reference Visual',
+      neutralFileName: `visual.${ext}`,
+      isImage: true,
+    }
+  }
+  return {
+    ext: 'file',
+    badge: 'DOC',
+    formatLabel:
+      lang === 'sw'
+        ? 'Nyaraka ya Ziada'
+        : lang === 'es'
+          ? 'Documento de Apoyo'
+          : 'Supporting Document',
+    neutralFileName: 'document',
+    isImage: false,
+  }
+}
+
+export function extractFirstInlineImageUrl(
+  markdown?: string | null,
+): string | null {
+  if (!markdown) return null
+  const match = /!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)/.exec(markdown)
+  if (!match?.[1]) return null
+  const url = match[1].trim()
+  return /^https?:\/\//i.test(url) && url.length <= 1500 ? url : null
+}
+
 export function isValidKnowledgePillar(raw: unknown): raw is KnowledgePillar {
   return (
     raw === 'madini_licensing' ||
@@ -297,27 +455,36 @@ function normalizeAttachments(raw: unknown): KnowledgeAttachmentRecord[] {
     if (!item || typeof item !== 'object') continue
     const rec = item as Record<string, unknown>
     const fileUrl = typeof rec.file_url === 'string' ? rec.file_url.trim() : ''
-    const fileName = typeof rec.file_name === 'string' ? rec.file_name.trim() : ''
     if (!fileUrl || !/^https?:\/\//i.test(fileUrl)) continue
+    const rawMime =
+      typeof rec.mime_type === 'string' ? rec.mime_type : 'application/octet-stream'
+    const rawFileName =
+      typeof rec.file_name === 'string' ? rec.file_name.trim() : ''
+    const formatMeta = getKnowledgeFormatMeta(rawMime, fileUrl, rawFileName, 'en')
+
     const labelsObj: Partial<Record<string, string>> = {}
     if (rec.labels && typeof rec.labels === 'object' && !Array.isArray(rec.labels)) {
       for (const [k, v] of Object.entries(rec.labels as Record<string, unknown>)) {
-        if (typeof v === 'string' && v.trim()) {
+        if (typeof v === 'string' && v.trim() && !looksLikeRawFilenameOrPath(v)) {
           labelsObj[k] = v.trim()
         }
       }
     }
+
+    const rawLabel = typeof rec.label === 'string' ? rec.label.trim() : ''
+    const cleanLabel =
+      rawLabel && !looksLikeRawFilenameOrPath(rawLabel)
+        ? rawLabel
+        : formatMeta.formatLabel
+
     out.push({
       id: typeof rec.id === 'string' && rec.id.trim() ? rec.id.trim() : `att-${i}`,
-      label:
-        typeof rec.label === 'string' && rec.label.trim()
-          ? rec.label.trim()
-          : fileName || 'Supporting Document',
+      label: cleanLabel,
       ...(Object.keys(labelsObj).length > 0 ? { labels: labelsObj } : {}),
-      file_name: fileName || 'document',
+      // Never retain local filenames or personal paths
+      file_name: formatMeta.neutralFileName,
       file_url: fileUrl,
-      mime_type:
-        typeof rec.mime_type === 'string' ? rec.mime_type : 'application/octet-stream',
+      mime_type: rawMime,
       file_size_bytes: Number(rec.file_size_bytes ?? 0) || 0,
       storage_path:
         typeof rec.storage_path === 'string' && rec.storage_path.trim()
@@ -431,6 +598,17 @@ function normalizeArticleRow(
   }
 }
 
+export interface ResolvedKnowledgeAttachment {
+  id: string
+  localizedLabel: string
+  hasCustomLabel: boolean
+  formatBadge: string
+  formatLabel: string
+  file_url: string
+  file_size_bytes: number
+  isImage: boolean
+}
+
 export interface ResolvedKnowledgeArticle {
   id: string
   slug: string
@@ -443,7 +621,11 @@ export interface ResolvedKnowledgeArticle {
   checklist: string[]
   source_authority: string
   cover_image_url: string | null
-  attachments: Array<KnowledgeAttachmentRecord & { localizedLabel: string }>
+  featured_image_url: string | null
+  featured_image_source: 'cover' | 'inline' | 'attachment' | null
+  attachments: ResolvedKnowledgeAttachment[]
+  document_attachments: ResolvedKnowledgeAttachment[]
+  gallery_attachments: ResolvedKnowledgeAttachment[]
   read_time_minutes: number
   status: KnowledgeArticleStatus
   published_at: string | null
@@ -452,7 +634,9 @@ export interface ResolvedKnowledgeArticle {
 }
 
 /**
- * Resolves localized article fields for `lang` with automatic clean fallback to English.
+ * Resolves localized article fields for `lang` with automatic clean fallback to English,
+ * resolves the prominent front-header image (`cover_image_url` -> first inline image ->
+ * first image attachment), and strips all raw filenames / storage paths from public attachments.
  */
 export function resolveLocalizedArticle(
   article: KnowledgeArticleRecord,
@@ -467,13 +651,77 @@ export function resolveLocalizedArticle(
     article.body_content.trim() ||
     sectionsToMarkdown(article.content_sections)
 
-  const attachments = (article.attachments ?? []).map((att) => ({
-    ...att,
-    localizedLabel:
-      (lang !== 'en' ? att.labels?.[lang]?.trim() : undefined) ||
-      att.label ||
-      att.file_name,
-  }))
+  const attachments: ResolvedKnowledgeAttachment[] = (article.attachments ?? []).map(
+    (att) => {
+      const formatMeta = getKnowledgeFormatMeta(
+        att.mime_type,
+        att.file_url,
+        att.file_name,
+        lang,
+      )
+      const enFormatMeta = getKnowledgeFormatMeta(
+        att.mime_type,
+        att.file_url,
+        att.file_name,
+        'en',
+      )
+      const langCandidate = lang !== 'en' ? att.labels?.[lang]?.trim() : undefined
+      const baseCandidate = att.label?.trim()
+      const cleanLang =
+        langCandidate && !looksLikeRawFilenameOrPath(langCandidate)
+          ? langCandidate
+          : ''
+      const cleanBase =
+        baseCandidate &&
+        !looksLikeRawFilenameOrPath(baseCandidate) &&
+        baseCandidate.toLowerCase() !== enFormatMeta.formatLabel.toLowerCase()
+          ? baseCandidate
+          : ''
+      const localizedLabel = cleanLang || cleanBase || formatMeta.formatLabel
+      const hasCustomLabel = Boolean(cleanLang || cleanBase)
+
+      return {
+        id: att.id,
+        localizedLabel,
+        hasCustomLabel,
+        formatBadge: formatMeta.badge,
+        formatLabel: formatMeta.formatLabel,
+        file_url: att.file_url,
+        file_size_bytes: att.file_size_bytes,
+        isImage: formatMeta.isImage,
+      }
+    },
+  )
+
+  // Resolve prominent front-header image: cover -> first inline image -> first image attachment
+  let featured_image_url: string | null = article.cover_image_url || null
+  let featured_image_source: 'cover' | 'inline' | 'attachment' | null =
+    featured_image_url ? 'cover' : null
+
+  if (!featured_image_url) {
+    const inlineImg =
+      extractFirstInlineImageUrl(body) ||
+      extractFirstInlineImageUrl(article.body_content)
+    if (inlineImg) {
+      featured_image_url = inlineImg
+      featured_image_source = 'inline'
+    }
+  }
+
+  let promotedAttachmentId: string | null = null
+  if (!featured_image_url) {
+    const firstImageAtt = attachments.find((a) => a.isImage)
+    if (firstImageAtt) {
+      featured_image_url = firstImageAtt.file_url
+      featured_image_source = 'attachment'
+      promotedAttachmentId = firstImageAtt.id
+    }
+  }
+
+  const document_attachments = attachments.filter((a) => !a.isImage)
+  const gallery_attachments = attachments.filter(
+    (a) => a.isImage && a.id !== promotedAttachmentId,
+  )
 
   return {
     id: article.id,
@@ -493,7 +741,11 @@ export function resolveLocalizedArticle(
         : article.checklist,
     source_authority: tr?.source_authority?.trim() || article.source_authority,
     cover_image_url: article.cover_image_url,
+    featured_image_url,
+    featured_image_source,
     attachments,
+    document_attachments,
+    gallery_attachments,
     read_time_minutes: article.read_time_minutes,
     status: article.status,
     published_at: article.published_at,
@@ -1209,6 +1461,12 @@ function hydrateSeedDefaultsIfEmpty(
   }
 }
 
+const PUBLIC_KNOWLEDGE_COLUMNS =
+  'id, slug, title, pillar, subtopic_tag, summary, body_content, cover_image_url, attachments, content_sections, checklist, translations, source_authority, read_time_minutes, status, published_at, updated_at'
+
+const LEGACY_PUBLIC_KNOWLEDGE_COLUMNS =
+  'id, slug, title, pillar, subtopic_tag, summary, content_sections, checklist, source_authority, read_time_minutes, status, published_at, updated_at'
+
 export async function fetchPublishedKnowledgeArticles(): Promise<{
   articles: KnowledgeArticleRecord[]
   source: 'database' | 'seed'
@@ -1227,12 +1485,23 @@ export async function fetchPublishedKnowledgeArticles(): Promise<{
     }
   }
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('knowledge_articles')
-    .select('*')
+    .select(PUBLIC_KNOWLEDGE_COLUMNS)
     .eq('status', 'published')
     .order('published_at', { ascending: false, nullsFirst: false })
     .order('updated_at', { ascending: false })
+
+  if (error && /body_content|cover_image_url|attachments|translations|42703/i.test(`${error.code ?? ''} ${error.message ?? ''}`)) {
+    const retry = await supabase
+      .from('knowledge_articles')
+      .select(LEGACY_PUBLIC_KNOWLEDGE_COLUMNS)
+      .eq('status', 'published')
+      .order('published_at', { ascending: false, nullsFirst: false })
+      .order('updated_at', { ascending: false })
+    data = retry.data as typeof data
+    error = retry.error
+  }
 
   if (error) {
     return {
@@ -1268,12 +1537,23 @@ export async function fetchPublishedKnowledgeArticleBySlug(
   if (isSupabaseConfigured()) {
     const supabase = getSupabaseClient()
     if (supabase) {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('knowledge_articles')
-        .select('*')
+        .select(PUBLIC_KNOWLEDGE_COLUMNS)
         .eq('slug', cleanSlug)
         .eq('status', 'published')
         .maybeSingle()
+
+      if (error && /body_content|cover_image_url|attachments|translations|42703/i.test(`${error.code ?? ''} ${error.message ?? ''}`)) {
+        const retry = await supabase
+          .from('knowledge_articles')
+          .select(LEGACY_PUBLIC_KNOWLEDGE_COLUMNS)
+          .eq('slug', cleanSlug)
+          .eq('status', 'published')
+          .maybeSingle()
+        data = retry.data as typeof data
+        error = retry.error
+      }
 
       if (!error && data) {
         const normalized = normalizeArticleRow(
@@ -1363,18 +1643,143 @@ async function hasValidRasterMagicBytes(file: File): Promise<boolean> {
   }
 }
 
-function sanitizeStorageFileName(rawName: string): string {
-  const clean = rawName
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-  return clean.slice(0, 80) || 'file'
+function generateAnonymousUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().toLowerCase()
+  }
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16)
+    crypto.getRandomValues(bytes)
+    bytes[6] = (bytes[6] & 0x0f) | 0x40
+    bytes[8] = (bytes[8] & 0x3f) | 0x80
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+  }
+  return `mc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+}
+
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  mimeType: string,
+  quality: number,
+): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    try {
+      canvas.toBlob((blob) => resolve(blob), mimeType, quality)
+    } catch {
+      resolve(null)
+    }
+  })
+}
+
+async function decodeRasterImage(
+  file: File,
+): Promise<{ width: number; height: number; draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void; cleanup: () => void }> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file)
+      return {
+        width: bitmap.width,
+        height: bitmap.height,
+        draw: (ctx, w, h) => ctx.drawImage(bitmap, 0, 0, w, h),
+        cleanup: () => {
+          try {
+            bitmap.close()
+          } catch {
+            // ignore
+          }
+        },
+      }
+    } catch {
+      // Fallback to HTMLImageElement below
+    }
+  }
+
+  const objectUrl = URL.createObjectURL(file)
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image()
+      el.onload = () => resolve(el)
+      el.onerror = () => reject(new Error('Image decode failed'))
+      el.src = objectUrl
+    })
+    return {
+      width: img.naturalWidth || img.width,
+      height: img.naturalHeight || img.height,
+      draw: (ctx, w, h) => ctx.drawImage(img, 0, 0, w, h),
+      cleanup: () => URL.revokeObjectURL(objectUrl),
+    }
+  } catch (err) {
+    URL.revokeObjectURL(objectUrl)
+    throw err
+  }
 }
 
 /**
- * Admin-only: uploads a cover or inline image (`JPEG/PNG/WebP`, max 5 MB, magic-byte checked)
- * into the dedicated public `knowledge-media` Supabase storage bucket.
+ * Re-encodes any validated raster image via HTML5 Canvas into a fresh WebP (fallback JPEG)
+ * blob so all EXIF, GPS, camera model, software, IPTC, and XMP metadata are 100% stripped.
+ */
+async function reencodeImageWithoutMetadata(
+  file: File,
+  maxDimension = 1920,
+): Promise<{ blob: Blob; ext: 'webp' | 'jpg'; mimeType: 'image/webp' | 'image/jpeg' }> {
+  if (typeof document === 'undefined') {
+    throw new Error('Browser canvas is required to sanitize image uploads.')
+  }
+
+  const decoded = await decodeRasterImage(file)
+  try {
+    const srcW = decoded.width
+    const srcH = decoded.height
+    if (!srcW || !srcH) {
+      throw new Error('Unable to read image dimensions.')
+    }
+
+    const scale = Math.min(1, maxDimension / Math.max(srcW, srcH))
+    const targetW = Math.max(1, Math.round(srcW * scale))
+    const targetH = Math.max(1, Math.round(srcH * scale))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = targetW
+    canvas.height = targetH
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      throw new Error('Unable to initialize image sanitization canvas.')
+    }
+
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    decoded.draw(ctx, targetW, targetH)
+
+    // Prefer crisp WebP; fall back to JPEG if the browser canvas cannot encode WebP
+    let blob = await canvasToBlob(canvas, 'image/webp', 0.88)
+    let ext: 'webp' | 'jpg' = 'webp'
+    let mimeType: 'image/webp' | 'image/jpeg' = 'image/webp'
+
+    if (!blob || blob.type !== 'image/webp') {
+      blob = await canvasToBlob(canvas, 'image/jpeg', 0.9)
+      ext = 'jpg'
+      mimeType = 'image/jpeg'
+    }
+
+    if (blob && blob.size > KNOWLEDGE_IMAGE_MAX_BYTES) {
+      blob = await canvasToBlob(canvas, mimeType, 0.78)
+    }
+
+    if (!blob || blob.size <= 0) {
+      throw new Error('Failed to sanitize image via canvas.')
+    }
+
+    return { blob, ext, mimeType }
+  } finally {
+    decoded.cleanup()
+  }
+}
+
+/**
+ * Admin-only: validates a raster image (`JPEG/PNG/WebP`, max 5 MB, magic-byte checked),
+ * strips all EXIF/device metadata via HTML5 Canvas, and uploads it to a non-identifying
+ * UUID path (`covers/{uuid}.webp` or `media/{uuid}.webp`) in `knowledge-media`.
  */
 export async function uploadKnowledgeImage(
   file: File,
@@ -1415,13 +1820,30 @@ export async function uploadKnowledgeImage(
     return { url: null, error: 'Storage client unavailable.' }
   }
 
-  const safeName = sanitizeStorageFileName(file.name)
-  const storagePath = `${kind}/${Date.now()}-${safeName}`
+  let sanitized: { blob: Blob; ext: 'webp' | 'jpg'; mimeType: 'image/webp' | 'image/jpeg' }
+  try {
+    sanitized = await reencodeImageWithoutMetadata(file)
+  } catch (err) {
+    return {
+      url: null,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Unable to process and strip metadata from image.',
+    }
+  }
+
+  if (sanitized.blob.size > KNOWLEDGE_IMAGE_MAX_BYTES) {
+    return { url: null, error: 'Processed image exceeds the 5 MB limit.' }
+  }
+
+  const folder = kind === 'cover' ? 'covers' : 'media'
+  const storagePath = `${folder}/${generateAnonymousUuid()}.${sanitized.ext}`
 
   const { error: uploadErr } = await supabase.storage
     .from(KNOWLEDGE_MEDIA_BUCKET)
-    .upload(storagePath, file, {
-      contentType: file.type,
+    .upload(storagePath, sanitized.blob, {
+      contentType: sanitized.mimeType,
       cacheControl: '3600',
       upsert: false,
     })
@@ -1445,9 +1867,18 @@ export async function uploadKnowledgeImage(
   return { url: data.publicUrl, storagePath }
 }
 
+const DOC_EXTENSION_TO_MIME: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+}
+
 /**
- * Admin-only: uploads a downloadable supporting document (`PDF`, `DOCX`, `XLSX`, `JPG`, `PNG`, max 15 MB)
- * into `knowledge-media/attachments/`.
+ * Admin-only: uploads a downloadable supporting document (`PDF`, `DOCX`, `XLSX`, `JPG`, `PNG`, `WebP`, max 15 MB)
+ * to a non-identifying UUID path (`docs/{uuid}.{ext}` or `media/{uuid}.webp` with EXIF stripped).
+ * Never stores or exposes the Admin's local filename or personal directory path.
  */
 export async function uploadKnowledgeAttachment(
   file: File,
@@ -1466,7 +1897,7 @@ export async function uploadKnowledgeAttachment(
   }
   if (!ALLOWED_ATTACHMENT_EXT_RE.test(file.name)) {
     return {
-      error: 'Allowed document formats: PDF, DOC, DOCX, XLS, XLSX, JPG, PNG, or WebP.',
+      error: 'Allowed formats: PDF, DOC, DOCX, XLS, XLSX, JPG, PNG, or WebP.',
     }
   }
 
@@ -1479,20 +1910,61 @@ export async function uploadKnowledgeAttachment(
     return { error: 'Storage client unavailable.' }
   }
 
-  const safeName = sanitizeStorageFileName(file.name)
-  const storagePath = `attachments/${Date.now()}-${safeName}`
+  const isRasterUpload =
+    ALLOWED_IMAGE_MIME.has(file.type) || ALLOWED_IMAGE_EXT_RE.test(file.name)
+
+  let uploadBody: Blob | File = file
+  let contentType = file.type || 'application/octet-stream'
+  let storagePath = ''
+  let finalByteSize = file.size
+
+  if (isRasterUpload) {
+    if (file.size > KNOWLEDGE_IMAGE_MAX_BYTES) {
+      return { error: 'Attached images must be 5 MB or smaller.' }
+    }
+    const magicOk = await hasValidRasterMagicBytes(file)
+    if (!magicOk) {
+      return {
+        error: 'Image signature does not match a genuine JPEG, PNG, or WebP file.',
+      }
+    }
+    try {
+      const sanitized = await reencodeImageWithoutMetadata(file)
+      uploadBody = sanitized.blob
+      contentType = sanitized.mimeType
+      finalByteSize = sanitized.blob.size
+      storagePath = `media/${generateAnonymousUuid()}.${sanitized.ext}`
+    } catch (err) {
+      return {
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to strip metadata from attached image.',
+      }
+    }
+  } else {
+    const extMatch = /\.(pdf|docx|doc|xlsx|xls)$/i.exec(file.name)
+    const canonicalExt = extMatch ? extMatch[1].toLowerCase() : ''
+    if (!canonicalExt || !(canonicalExt in DOC_EXTENSION_TO_MIME)) {
+      return {
+        error: 'Unsupported document format. Use PDF, DOC, DOCX, XLS, or XLSX.',
+      }
+    }
+    contentType = DOC_EXTENSION_TO_MIME[canonicalExt]
+    storagePath = `docs/${generateAnonymousUuid()}.${canonicalExt}`
+  }
 
   const { error: uploadErr } = await supabase.storage
     .from(KNOWLEDGE_MEDIA_BUCKET)
-    .upload(storagePath, file, {
-      contentType: file.type || 'application/octet-stream',
+    .upload(storagePath, uploadBody, {
+      contentType,
       cacheControl: '3600',
       upsert: false,
     })
 
   if (uploadErr) {
     return {
-      error: uploadErr.message || 'Unable to upload document to knowledge-media.',
+      error: uploadErr.message || 'Unable to upload file to knowledge-media.',
     }
   }
 
@@ -1505,20 +1977,23 @@ export async function uploadKnowledgeAttachment(
     return { error: 'Could not generate public download URL.' }
   }
 
+  const formatMeta = getKnowledgeFormatMeta(contentType, data.publicUrl, null, 'en')
+  const cleanCustom = customLabel?.trim() || ''
   const defaultLabel =
-    customLabel?.trim() ||
-    file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() ||
-    file.name
+    cleanCustom && !looksLikeRawFilenameOrPath(cleanCustom)
+      ? cleanCustom
+      : formatMeta.formatLabel
 
   return {
     attachment: {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      id: generateAnonymousUuid(),
       label: defaultLabel,
       labels: { en: defaultLabel },
-      file_name: file.name,
+      // Strict privacy: never store local filename
+      file_name: formatMeta.neutralFileName,
       file_url: data.publicUrl,
-      mime_type: file.type || 'application/octet-stream',
-      file_size_bytes: file.size,
+      mime_type: contentType,
+      file_size_bytes: finalByteSize,
       storage_path: storagePath,
     },
   }

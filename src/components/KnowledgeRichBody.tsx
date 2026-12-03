@@ -1,12 +1,50 @@
 'use client'
 
-import { Fragment, memo } from 'react'
+import { Fragment, memo, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
+import type { LanguageCode } from '../i18n'
+import { looksLikeRawFilenameOrPath } from '../lib/knowledgeDesk'
 import type { KnowledgeContentSection } from '../types/database'
 
 function isSafeHttpUrl(url: string): boolean {
   const clean = url.trim()
   return /^https?:\/\//i.test(clean) && clean.length <= 1500
+}
+
+function getNeutralVisualLabel(lang: LanguageCode = 'en'): string {
+  if (lang === 'sw') return 'Picha ya maelezo'
+  if (lang === 'es') return 'Imagen ilustrativa'
+  return 'Editorial visual'
+}
+
+function EditorialInlineFigure({
+  src,
+  alt,
+  caption,
+}: {
+  src: string
+  alt: string
+  caption?: string
+}) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return null
+
+  return (
+    <figure className="my-5 w-full max-w-full overflow-hidden rounded-xl border border-[#DDD4C4] bg-[#FAF8F5]">
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="max-h-[480px] w-full bg-[#F3EFE6] object-contain"
+      />
+      {caption && (
+        <figcaption className="border-t border-[#E6DFD3] bg-[#FAF8F5] px-4 py-2 font-sans text-xs text-[#57534E]">
+          {caption}
+        </figcaption>
+      )}
+    </figure>
+  )
 }
 
 /**
@@ -95,18 +133,26 @@ function isTableSeparator(line: string): boolean {
 interface KnowledgeRichBodyProps {
   bodyContent?: string | null
   fallbackSections?: KnowledgeContentSection[]
+  articleTitle?: string
+  excludeImageUrl?: string | null
+  lang?: LanguageCode
 }
 
 /**
  * Classic warm-parchment freeform Markdown renderer for Knowledge Desk articles.
  * Supports H2, H3, bold, italic, inline code, links, bullet & numbered lists,
  * blockquotes, tables, inline images ![caption](url), and clean legacy section fallback.
+ * Automatically suppresses raw filenames/paths from image captions and alt attributes.
  */
 const KnowledgeRichBody = memo(function KnowledgeRichBody({
   bodyContent,
   fallbackSections = [],
+  articleTitle,
+  excludeImageUrl = null,
+  lang = 'en',
 }: KnowledgeRichBodyProps) {
   const cleanBody = (bodyContent || '').replace(/\r\n/g, '\n').trim()
+  const neutralVisual = getNeutralVisualLabel(lang)
 
   if (!cleanBody && fallbackSections.length > 0) {
     return (
@@ -158,6 +204,7 @@ const KnowledgeRichBody = memo(function KnowledgeRichBody({
   const blocks: React.ReactNode[] = []
   let i = 0
   let blockKey = 0
+  let skippedPromotedImage = false
 
   while (i < lines.length) {
     const rawLine = lines[i]
@@ -178,24 +225,26 @@ const KnowledgeRichBody = memo(function KnowledgeRichBody({
     // Standalone inline image: ![caption](https://...)
     const imgMatch = /^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)$/.exec(trimmed)
     if (imgMatch && isSafeHttpUrl(imgMatch[2])) {
-      const altText = imgMatch[1].trim()
+      const imgUrl = imgMatch[2].trim()
+      if (excludeImageUrl && !skippedPromotedImage && imgUrl === excludeImageUrl) {
+        skippedPromotedImage = true
+        i += 1
+        continue
+      }
+      const rawAlt = imgMatch[1].trim()
+      const cleanCaption =
+        rawAlt && !looksLikeRawFilenameOrPath(rawAlt) ? rawAlt : undefined
+      const safeAlt =
+        cleanCaption ||
+        (articleTitle ? `${articleTitle} — ${neutralVisual}` : neutralVisual)
+
       blocks.push(
-        <figure
+        <EditorialInlineFigure
           key={`img-${blockKey++}`}
-          className="my-5 w-full max-w-full overflow-hidden rounded-xl border border-[#DDD4C4] bg-[#F3EFE6]"
-        >
-          <img
-            src={imgMatch[2]}
-            alt={altText || 'Knowledge brief visual'}
-            loading="lazy"
-            className="max-h-[480px] w-full object-contain bg-[#FAF8F5]"
-          />
-          {altText && (
-            <figcaption className="border-t border-[#E6DFD3] px-4 py-2 font-sans text-xs text-[#57534E]">
-              {altText}
-            </figcaption>
-          )}
-        </figure>,
+          src={imgUrl}
+          alt={safeAlt}
+          caption={cleanCaption}
+        />,
       )
       i += 1
       continue

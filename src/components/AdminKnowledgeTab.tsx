@@ -13,7 +13,6 @@ import {
   Eye,
   EyeOff,
   FileCheck2,
-  FileText,
   Globe,
   Heading2,
   Heading3,
@@ -44,6 +43,7 @@ import {
   fetchAdminKnowledgeArticles,
   formatKnowledgeDate,
   formatKnowledgeFileSize,
+  getKnowledgeFormatMeta,
   getLocalizedPillarMeta,
   KNOWLEDGE_PILLAR_ORDER,
   KNOWLEDGE_PILLARS,
@@ -377,8 +377,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
         setEditorError(res.error || 'Could not upload inline image.')
         return
       }
-      const caption = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ')
-      insertAtCursor(`\n![${caption}](${res.url})\n`)
+      // Strict privacy: never inject local filename into Markdown alt text or captions
+      insertAtCursor(`\n![](${res.url})\n`)
     } finally {
       setUploadingInline(false)
     }
@@ -398,7 +398,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
         const res = await uploadKnowledgeAttachment(file)
         if (res.error || !res.attachment) {
           setEditorError(
-            res.error || `Could not upload supporting document "${file.name}".`,
+            res.error || 'Could not upload supporting document.',
           )
           break
         }
@@ -1111,7 +1111,11 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             ) : (
               <div className="min-h-[260px] bg-[#FAF8F5] p-5">
                 {activeLocaleDraft.body_content.trim() ? (
-                  <KnowledgeRichBody bodyContent={activeLocaleDraft.body_content} />
+                  <KnowledgeRichBody
+                    bodyContent={activeLocaleDraft.body_content}
+                    articleTitle={activeLocaleDraft.title}
+                    lang={editorLang}
+                  />
                 ) : (
                   <p className="text-sm italic text-[#57534E]">
                     Nothing written yet for {editorLang.toUpperCase()}. Switch to Write mode to compose content.
@@ -1127,7 +1131,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             <div className="rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#1C1917]">
-                  Featured Cover Image (Optional · Max 5 MB)
+                  Featured Header Image (Optional · Max 5 MB)
                 </span>
                 <input
                   ref={coverInputRef}
@@ -1149,7 +1153,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                       <Upload size={13} />
                     )}
                     <span>
-                      {editor.cover_image_url ? 'Replace Cover' : 'Upload Cover'}
+                      {editor.cover_image_url ? 'Replace Image' : 'Upload Header Image'}
                     </span>
                   </button>
                   {editor.cover_image_url && (
@@ -1178,17 +1182,18 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               </div>
 
               {editor.cover_image_url ? (
-                <div className="mt-3 overflow-hidden rounded-lg border border-[#DDD4C4] bg-white">
+                <div className="mt-3 aspect-[16/9] overflow-hidden rounded-lg border border-[#DDD4C4] bg-[#F3EFE6]">
                   <img
                     src={editor.cover_image_url}
-                    alt="Cover preview"
-                    className="h-36 w-full object-cover"
+                    alt={activeLocaleDraft.title || 'Featured header visual'}
+                    className="h-full w-full object-cover"
                   />
                 </div>
               ) : (
                 <p className="mt-2 text-xs text-[#57534E]">
-                  JPEG, PNG, or WebP stored in the dedicated <code>knowledge-media</code>{' '}
-                  bucket. Optional—entries without a cover image display a clean editorial layout.
+                  JPEG, PNG, or WebP—EXIF/device metadata are automatically stripped and stored
+                  under anonymous UUID paths. If left empty, the first inline or attached image
+                  is promoted to the 16:9 front header automatically.
                 </p>
               )}
             </div>
@@ -1229,8 +1234,9 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
               {editor.attachments.length === 0 ? (
                 <p className="mt-2 text-xs text-[#57534E]">
-                  Upload official forms, fee schedules, sample templates, or brochures (`PDF`,
-                  `DOCX`, `XLSX`, `JPG`, `PNG`). Labels can be localized per language tab.
+                  Upload official forms, fee schedules, templates, or visuals (PDF, DOCX, XLSX,
+                  JPG, PNG, WebP). Local filenames are never stored or shown—set clean editorial
+                  titles per language tab.
                 </p>
               ) : (
                 <ul className="mt-3 space-y-2">
@@ -1239,12 +1245,21 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                       editorLang === 'en'
                         ? att.label
                         : (att.labels?.[editorLang] ?? '')
+                    const formatMeta = getKnowledgeFormatMeta(
+                      att.mime_type,
+                      att.file_url,
+                      att.file_name,
+                      uiLang,
+                    )
+                    const sizeText = formatKnowledgeFileSize(att.file_size_bytes)
                     return (
                       <li
                         key={att.id}
                         className="flex items-center gap-2 rounded-lg border border-[#E6DFD3] bg-white p-2"
                       >
-                        <FileText size={14} className="shrink-0 text-[#B85D19]" />
+                        <span className="inline-flex shrink-0 rounded border border-[#B85D19]/30 bg-[#FDF6EE] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#9A470E]">
+                          {formatMeta.badge}
+                        </span>
                         <div className="min-w-0 flex-1">
                           <input
                             type="text"
@@ -1254,19 +1269,20 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                             }
                             placeholder={
                               editorLang === 'en'
-                                ? 'Document download label...'
-                                : `Translated label (${editorLang.toUpperCase()}, fallback: ${att.label})`
+                                ? 'Clean editorial document title...'
+                                : `Translated title (${editorLang.toUpperCase()}, fallback: ${att.label || formatMeta.formatLabel})`
                             }
                             className="w-full rounded border border-[#E6DFD3] px-2 py-1 text-xs font-medium text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
                           />
                           <p className="mt-0.5 truncate font-mono text-[10px] text-[#57534E]">
-                            {att.file_name} · {formatKnowledgeFileSize(att.file_size_bytes)}
+                            {formatMeta.formatLabel}
+                            {sizeText ? ` · ${sizeText}` : ''}
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => void handleRemoveAttachment(att)}
-                          aria-label={`Remove ${att.file_name}`}
+                          aria-label={`Remove ${att.label || formatMeta.formatLabel}`}
                           className="shrink-0 rounded p-1.5 text-[#7F1D1D] hover:bg-[#FEE2E2]"
                         >
                           <Trash2 size={13} />
@@ -1480,9 +1496,9 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                   <p className="font-mono text-[10.5px] text-[#57534E]">
                     /knowledge/{article.slug}
                     {resolved.source_authority ? ` · ${resolved.source_authority}` : ''}
-                    {article.cover_image_url ? ' · Cover Image' : ''}
-                    {article.attachments.length > 0
-                      ? ` · ${article.attachments.length} attachment(s)`
+                    {resolved.featured_image_url ? ' · Header Image' : ''}
+                    {resolved.document_attachments.length > 0
+                      ? ` · ${resolved.document_attachments.length} document(s)`
                       : ''}
                   </p>
                 </div>

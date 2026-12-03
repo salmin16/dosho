@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Clock,
   Compass,
-  Download,
   ExternalLink,
   FileCheck2,
   FileText,
@@ -48,8 +47,9 @@ function getReaderCopy(lang: LanguageCode) {
       authorityLabel: 'Mamlaka ya Rejea / Chanzo:',
       minRead: 'dakika za kusoma',
       checklistTitle: 'Orodha Kuu ya Mahitaji na Hatua',
-      downloadsTitle: 'Nyaraka za Ziada na Fomu za Kupakua',
-      downloadBtn: 'Pakua',
+      downloadsTitle: 'Nyaraka za Ziada na Viambatisho',
+      openAttachmentBtn: 'Fungua Kiambatisho',
+      additionalVisualsLabel: 'Picha za Ziada za Rejea',
       portalTitle: 'Uthibitisho Rasmi wa Mfumo:',
       portalBody:
         'Ada za kisheria, viwango vya mrabaha, muda wa uhuishaji na miongozo ya kisheria vinaongozwa na Matangazo rasmi ya Serikali. Hakiki masharti ya sasa moja kwa moja kupitia',
@@ -74,8 +74,9 @@ function getReaderCopy(lang: LanguageCode) {
       authorityLabel: 'Autoridad de Referencia:',
       minRead: 'min de lectura',
       checklistTitle: 'Lista de Requisitos Clave',
-      downloadsTitle: 'Documentos de Apoyo y Descargas',
-      downloadBtn: 'Descargar',
+      downloadsTitle: 'Documentos de Apoyo y Adjuntos',
+      openAttachmentBtn: 'Abrir Adjunto',
+      additionalVisualsLabel: 'Imágenes de Referencia Adicionales',
       portalTitle: 'Confirmación Oficial del Portal:',
       portalBody:
         'Las tarifas legales, regalías, plazos de renovación y directivas se rigen por Avisos Oficiales del Gobierno. Confirme las condiciones vigentes directamente en',
@@ -99,8 +100,9 @@ function getReaderCopy(lang: LanguageCode) {
     authorityLabel: 'Issuing / Reference Authority:',
     minRead: 'min read',
     checklistTitle: 'Key Checklist & Requirements',
-    downloadsTitle: 'Supporting Documents & Downloads',
-    downloadBtn: 'Download',
+    downloadsTitle: 'Supporting Documents & Attachments',
+    openAttachmentBtn: 'Open Attachment',
+    additionalVisualsLabel: 'Additional Reference Visuals',
     portalTitle: 'Official Portal Confirmation:',
     portalBody:
       'Statutory fees, royalty schedules, renewal deadlines, and regulatory directives are subject to official Government Notices. Always confirm live terms directly on',
@@ -112,6 +114,87 @@ function getReaderCopy(lang: LanguageCode) {
     allPillars: 'All Pillars',
     readBrief: 'Read brief',
   }
+}
+
+function ArticleHeaderVisual({
+  src,
+  alt,
+}: {
+  src: string
+  alt: string
+}) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    setFailed(false)
+  }, [src])
+
+  if (failed) return null
+
+  return (
+    <figure className="mt-5 w-full overflow-hidden rounded-xl border border-[#DDD4C4] bg-[#F3EFE6]">
+      <div className="aspect-[16/9] w-full overflow-hidden">
+        <img
+          src={src}
+          alt={alt}
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      </div>
+    </figure>
+  )
+}
+
+function ArticleGalleryFigure({
+  src,
+  alt,
+  caption,
+}: {
+  src: string
+  alt: string
+  caption?: string
+}) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return null
+
+  return (
+    <figure className="w-full max-w-full overflow-hidden rounded-xl border border-[#DDD4C4] bg-[#FAF8F5]">
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="max-h-[460px] w-full bg-[#F3EFE6] object-contain"
+      />
+      {caption && (
+        <figcaption className="border-t border-[#E6DFD3] px-4 py-2 font-sans text-xs text-[#57534E]">
+          {caption}
+        </figcaption>
+      )}
+    </figure>
+  )
+}
+
+function RelatedCardBanner({
+  src,
+  alt,
+}: {
+  src: string
+  alt: string
+}) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return null
+
+  return (
+    <div className="aspect-[16/9] w-full overflow-hidden border-b border-[#DDD4C4] bg-[#F3EFE6]">
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+      />
+    </div>
+  )
 }
 
 /**
@@ -255,19 +338,8 @@ function KnowledgeArticleReaderPage() {
 
         {/* Main Editorial Reader Card */}
         <article className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] shadow-2xs">
-          {/* Featured Cover Image (optional) */}
-          {article.cover_image_url && (
-            <div className="w-full border-b border-[#DDD4C4] bg-[#F3EFE6]">
-              <img
-                src={article.cover_image_url}
-                alt={article.title}
-                className="max-h-[420px] w-full object-cover"
-              />
-            </div>
-          )}
-
           <div className="p-5 sm:p-8 lg:p-10">
-            {/* Top Pillar & Date Strip */}
+            {/* Article Front Header: Pillar Badge, Headline, Date & Prominent Featured Visual */}
             <header className="border-b border-[#E6DFD3] pb-6">
               <div className="flex flex-wrap items-center gap-2">
                 <span
@@ -307,6 +379,14 @@ function KnowledgeArticleReaderPage() {
                 </p>
               )}
 
+              {/* Prominent Front-Header Visual (cover image or first uploaded image) */}
+              {article.featured_image_url && (
+                <ArticleHeaderVisual
+                  src={article.featured_image_url}
+                  alt={article.title}
+                />
+              )}
+
               {/* Issuing Authority Attribution & Read Time */}
               {(article.source_authority || article.read_time_minutes > 0) && (
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E6DFD3] bg-[#F3EFE6]/80 px-4 py-3 text-xs">
@@ -334,13 +414,43 @@ function KnowledgeArticleReaderPage() {
               )}
             </header>
 
-            {/* Freeform Rich Body Content (+ Inline Images, Tables, Lists, Quotes) */}
+            {/* Freeform Rich Body Content (+ Additional Inline Images, Tables, Lists, Quotes) */}
             <div className="mt-7">
               <KnowledgeRichBody
                 bodyContent={article.body_content}
                 fallbackSections={article.content_sections}
+                articleTitle={article.title}
+                excludeImageUrl={
+                  article.featured_image_source === 'inline'
+                    ? article.featured_image_url
+                    : null
+                }
+                lang={lang}
               />
             </div>
+
+            {/* Additional Uploaded Reference Visuals (if attached separately from inline body) */}
+            {article.gallery_attachments.length > 0 && (
+              <section
+                aria-label={copy.additionalVisualsLabel}
+                className="mt-8 space-y-4"
+              >
+                {article.gallery_attachments.map((imgAtt) => (
+                  <ArticleGalleryFigure
+                    key={imgAtt.id}
+                    src={imgAtt.file_url}
+                    alt={
+                      imgAtt.hasCustomLabel
+                        ? imgAtt.localizedLabel
+                        : article.title
+                    }
+                    caption={
+                      imgAtt.hasCustomLabel ? imgAtt.localizedLabel : undefined
+                    }
+                  />
+                ))}
+              </section>
+            )}
 
             {/* Optional Key Checklist & Requirements Card */}
             {article.checklist.length > 0 && (
@@ -371,8 +481,8 @@ function KnowledgeArticleReaderPage() {
               </section>
             )}
 
-            {/* Supporting Documents & Downloads Card */}
-            {article.attachments.length > 0 && (
+            {/* Supporting Documents (PDF, DOCX, XLSX) — Clean Parchment Cards, Zero Raw Filenames */}
+            {article.document_attachments.length > 0 && (
               <section className="mt-8 rounded-2xl border border-[#DDD4C4] bg-[#F3EFE6]/70 p-5 sm:p-6">
                 <div className="flex items-center gap-2 border-b border-[#DDD4C4] pb-3">
                   <FileText size={17} className="shrink-0 text-[#B85D19]" />
@@ -381,9 +491,7 @@ function KnowledgeArticleReaderPage() {
                   </h2>
                 </div>
                 <ul className="mt-4 space-y-2.5">
-                  {article.attachments.map((att) => {
-                    const ext =
-                      att.file_name.split('.').pop()?.toUpperCase() || 'FILE'
+                  {article.document_attachments.map((att) => {
                     const sizeLabel = formatKnowledgeFileSize(att.file_size_bytes)
                     return (
                       <li
@@ -392,14 +500,14 @@ function KnowledgeArticleReaderPage() {
                       >
                         <div className="flex min-w-0 flex-1 items-start gap-3">
                           <span className="mt-0.5 inline-flex shrink-0 rounded-md border border-[#B85D19]/30 bg-[#FDF6EE] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#9A470E]">
-                            {ext}
+                            {att.formatBadge}
                           </span>
                           <div className="min-w-0 flex-1">
                             <p className="break-words font-sans text-sm font-semibold text-[#1C1917]">
                               {att.localizedLabel}
                             </p>
                             <p className="truncate font-mono text-[11px] text-[#57534E]">
-                              {att.file_name}
+                              {att.formatLabel}
                               {sizeLabel ? ` · ${sizeLabel}` : ''}
                             </p>
                           </div>
@@ -408,11 +516,10 @@ function KnowledgeArticleReaderPage() {
                           href={att.file_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          download={att.file_name}
                           className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#B85D19] px-3.5 py-1.5 font-sans text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
                         >
-                          <Download size={13} />
-                          <span>{copy.downloadBtn}</span>
+                          <ExternalLink size={13} />
+                          <span>{copy.openAttachmentBtn}</span>
                         </a>
                       </li>
                     )
@@ -494,19 +601,27 @@ function KnowledgeArticleReaderPage() {
                   key={item.id}
                   to="/knowledge/$slug"
                   params={{ slug: item.slug }}
-                  className="group flex min-w-0 flex-col justify-between rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-5 transition hover:border-[#B85D19]"
+                  className="group flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] transition hover:border-[#B85D19]"
                 >
                   <div>
-                    {item.subtopic_tag && (
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
-                        {item.subtopic_tag}
-                      </span>
+                    {item.featured_image_url && (
+                      <RelatedCardBanner
+                        src={item.featured_image_url}
+                        alt={item.title}
+                      />
                     )}
-                    <h3 className="mt-1.5 font-display break-words text-lg font-medium leading-snug text-[#1C1917] group-hover:text-[#B85D19]">
-                      {item.title}
-                    </h3>
+                    <div className="p-5 pb-0">
+                      {item.subtopic_tag && (
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
+                          {item.subtopic_tag}
+                        </span>
+                      )}
+                      <h3 className="mt-1.5 font-display break-words text-lg font-medium leading-snug text-[#1C1917] group-hover:text-[#B85D19]">
+                        {item.title}
+                      </h3>
+                    </div>
                   </div>
-                  <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#1C1917] group-hover:text-[#B85D19]">
+                  <span className="mt-3 inline-flex items-center gap-1 px-5 pb-5 text-xs font-semibold text-[#1C1917] group-hover:text-[#B85D19]">
                     <span>{copy.readBrief}</span>
                     <ArrowRight size={12} />
                   </span>

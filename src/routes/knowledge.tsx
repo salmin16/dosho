@@ -204,11 +204,44 @@ function matchesSearch(
     raw.summary,
     pillarLabel,
     ...resolved.checklist,
-    ...resolved.attachments.map((a) => `${a.localizedLabel} ${a.file_name}`),
+    ...resolved.document_attachments.map((a) => `${a.localizedLabel} ${a.formatLabel}`),
   ]
     .join(' ')
     .toLowerCase()
   return haystack.includes(q)
+}
+
+function KnowledgeCardHeaderBanner({
+  slug,
+  imageUrl,
+  title,
+}: {
+  slug: string
+  imageUrl: string
+  title: string
+}) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    setFailed(false)
+  }, [imageUrl])
+
+  if (failed) return null
+
+  return (
+    <Link
+      to="/knowledge/$slug"
+      params={{ slug }}
+      className="block aspect-[16/9] w-full overflow-hidden rounded-t-2xl border-b border-[#DDD4C4] bg-[#F3EFE6]"
+    >
+      <img
+        src={imageUrl}
+        alt={title}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+      />
+    </Link>
+  )
 }
 
 function KnowledgeArticleCard({
@@ -238,19 +271,12 @@ function KnowledgeArticleCard({
       }`}
     >
       <div className="min-w-0">
-        {article.cover_image_url && (
-          <Link
-            to="/knowledge/$slug"
-            params={{ slug: article.slug }}
-            className="block aspect-[16/9] w-full overflow-hidden border-b border-[#E6DFD3] bg-[#F3EFE6]"
-          >
-            <img
-              src={article.cover_image_url}
-              alt={article.title}
-              loading="lazy"
-              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-            />
-          </Link>
+        {article.featured_image_url && (
+          <KnowledgeCardHeaderBanner
+            slug={article.slug}
+            imageUrl={article.featured_image_url}
+            title={article.title}
+          />
         )}
 
         <div className="p-5 sm:p-6">
@@ -296,7 +322,7 @@ function KnowledgeArticleCard({
             </p>
           )}
 
-          {(article.checklist.length > 0 || article.attachments.length > 0) && (
+          {(article.checklist.length > 0 || article.document_attachments.length > 0) && (
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {article.checklist.length > 0 && (
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#CFE5D8] bg-[#F4F9F6] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#14532D]">
@@ -304,10 +330,10 @@ function KnowledgeArticleCard({
                   <span>{copy.checklistPoints(article.checklist.length)}</span>
                 </span>
               )}
-              {article.attachments.length > 0 && (
+              {article.document_attachments.length > 0 && (
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C4] bg-white px-2.5 py-1 font-mono text-[10px] font-semibold text-[#57534E]">
                   <Paperclip size={11} className="shrink-0 text-[#B85D19]" />
-                  <span>{copy.attachmentsCount(article.attachments.length)}</span>
+                  <span>{copy.attachmentsCount(article.document_attachments.length)}</span>
                 </span>
               )}
             </div>
