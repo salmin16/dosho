@@ -685,6 +685,27 @@ export interface KnowledgeContentSection {
   callout?: string;
 }
 
+export interface KnowledgeAttachmentRecord {
+  id: string;
+  label: string;
+  labels?: Partial<Record<string, string>>;
+  file_name: string;
+  file_url: string;
+  mime_type: string;
+  file_size_bytes: number;
+  storage_path?: string | null;
+}
+
+export interface KnowledgeLocaleTranslation {
+  title?: string;
+  subtopic_tag?: string;
+  summary?: string;
+  body_content?: string;
+  content_sections?: KnowledgeContentSection[];
+  checklist?: string[];
+  source_authority?: string;
+}
+
 export interface KnowledgeArticleRecord {
   id: string;
   slug: string;
@@ -692,8 +713,12 @@ export interface KnowledgeArticleRecord {
   pillar: KnowledgePillar;
   subtopic_tag: string;
   summary: string;
+  body_content: string;
+  cover_image_url: string | null;
+  attachments: KnowledgeAttachmentRecord[];
   content_sections: KnowledgeContentSection[];
   checklist: string[];
+  translations: Partial<Record<string, KnowledgeLocaleTranslation>>;
   source_authority: string;
   read_time_minutes: number;
   status: KnowledgeArticleStatus;
@@ -1613,11 +1638,15 @@ export type Database = {
           slug: string;
           title: string;
           pillar: KnowledgePillar;
-          subtopic_tag: string;
-          summary: string;
+          subtopic_tag: string | null;
+          summary: string | null;
+          body_content: string;
+          cover_image_url: string | null;
+          attachments: Json;
           content_sections: Json;
           checklist: string[];
-          source_authority: string;
+          translations: Json;
+          source_authority: string | null;
           read_time_minutes: number;
           status: KnowledgeArticleStatus;
           published_at: string | null;
@@ -1629,11 +1658,15 @@ export type Database = {
           slug: string;
           title: string;
           pillar: KnowledgePillar;
-          subtopic_tag: string;
-          summary: string;
+          subtopic_tag?: string | null;
+          summary?: string | null;
+          body_content?: string;
+          cover_image_url?: string | null;
+          attachments?: Json;
           content_sections?: Json;
           checklist?: string[];
-          source_authority: string;
+          translations?: Json;
+          source_authority?: string | null;
           read_time_minutes?: number;
           status?: KnowledgeArticleStatus;
           published_at?: string | null;
@@ -1644,11 +1677,15 @@ export type Database = {
           slug?: string;
           title?: string;
           pillar?: KnowledgePillar;
-          subtopic_tag?: string;
-          summary?: string;
+          subtopic_tag?: string | null;
+          summary?: string | null;
+          body_content?: string;
+          cover_image_url?: string | null;
+          attachments?: Json;
           content_sections?: Json;
           checklist?: string[];
-          source_authority?: string;
+          translations?: Json;
+          source_authority?: string | null;
           read_time_minutes?: number;
           status?: KnowledgeArticleStatus;
           published_at?: string | null;

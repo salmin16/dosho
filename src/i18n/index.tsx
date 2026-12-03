@@ -228,3 +228,51 @@ export function useI18n() {
   }
   return ctx
 }
+
+/**
+ * Lightweight reactive language hook strictly isolated from Currency / live FX ticks.
+ * Re-renders ONLY when the user switches language (never on background price/FX updates).
+ */
+export function useActiveLanguage(): LanguageCode {
+  const [lang, setLang] = useState<LanguageCode>(() => {
+    if (typeof document !== 'undefined' && isValidLang(document.documentElement.lang)) {
+      return document.documentElement.lang
+    }
+    return readInitialLang()
+  })
+
+  useEffect(() => {
+    const syncFromDomOrStorage = () => {
+      if (typeof document !== 'undefined' && isValidLang(document.documentElement.lang)) {
+        setLang(document.documentElement.lang)
+        return
+      }
+      setLang(readInitialLang())
+    }
+
+    const handleLangEvent = (e: Event) => {
+      const custom = e as CustomEvent<
+        LanguageCode | { currency?: string; language?: LanguageCode }
+      >
+      const next =
+        typeof custom.detail === 'string' ? custom.detail : custom.detail?.language
+      if (next && isValidLang(next)) {
+        setLang(next)
+      } else {
+        syncFromDomOrStorage()
+      }
+    }
+
+    syncFromDomOrStorage()
+    window.addEventListener(LANGUAGE_CHANGE_EVENT, handleLangEvent)
+    window.addEventListener('app-localization-update', handleLangEvent)
+    window.addEventListener('storage', syncFromDomOrStorage)
+    return () => {
+      window.removeEventListener(LANGUAGE_CHANGE_EVENT, handleLangEvent)
+      window.removeEventListener('app-localization-update', handleLangEvent)
+      window.removeEventListener('storage', syncFromDomOrStorage)
+    }
+  }, [])
+
+  return lang
+}

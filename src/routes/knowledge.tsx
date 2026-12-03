@@ -12,19 +12,22 @@ import {
   GraduationCap,
   Landmark,
   Newspaper,
+  Paperclip,
   Scale,
   Search,
   ShieldCheck,
   Wrench,
   X,
 } from 'lucide-react'
-import { useI18n } from '../i18n'
+import { useActiveLanguage, type LanguageCode } from '../i18n'
 import {
   fetchPublishedKnowledgeArticles,
   formatKnowledgeDate,
-  KNOWLEDGE_PILLAR_LIST,
-  KNOWLEDGE_PILLARS,
+  getLocalizedPillarMeta,
+  KNOWLEDGE_PILLAR_ORDER,
   KNOWLEDGE_UPDATED_EVENT,
+  resolveLocalizedArticle,
+  type ResolvedKnowledgeArticle,
 } from '../lib/knowledgeDesk'
 import type { KnowledgeArticleRecord, KnowledgePillar } from '../types/database'
 
@@ -52,21 +55,156 @@ const PILLAR_ICONS: Record<KnowledgePillar, typeof BookOpen> = {
   sector_news: Newspaper,
 }
 
-function matchesSearch(article: KnowledgeArticleRecord, q: string): boolean {
+function getKnowledgeUiCopy(lang: LanguageCode) {
+  if (lang === 'sw') {
+    return {
+      eyebrow: 'Dawati la Maarifa na Habari za Sekta · MineConnect',
+      heroLead: 'Leseni, uzingatiaji, elimu na ',
+      heroAccent: 'matangazo ya sekta',
+      heroSubtitle:
+        'Nguzo nne zilizopangwa kwa wachimbaji wa Tanzania, wamiliki wa leseni, wakandarasi wa huduma, wanafunzi na wawekezaji—zikitofautisha miongozo ya kudumu ya kisheria na taarifa zenye tarehe za Tume ya Madini.',
+      accountVerification: 'Uthibitishaji wa Akaunti',
+      advisoryTitle: 'Rejea ya Ushauri:',
+      advisoryBodyPrefix:
+        'Ada za kisheria, viwango vya mrabaha, masharti ya utengaji wa dhahabu na fomu za leseni zinaongozwa na Sheria ya Madini (Sura ya 123) na Matangazo rasmi ya Serikali. Hakiki viwango halisi moja kwa moja kwenye',
+      advisoryBodySuffix: 'kabla ya kuwasilisha maombi au kufanya malipo.',
+      allPillars: 'Nguzo Zote',
+      searchPlaceholder: 'Tafuta PML, GePG, mrabaha, UDSM, TMIC...',
+      searchAria: 'Tafuta miongozo na habari za sekta ya madini',
+      clearSearch: 'Futa utafutaji',
+      published: 'Imechapishwa',
+      lastVerified: 'Ilithibitishwa',
+      minRead: 'dakika za kusoma',
+      readBrief: 'Soma Taarifa',
+      readGuide: 'Soma Mwongozo',
+      checklistPoints: (n: number) => `Inajumuisha Orodha ya Hatua ${n}`,
+      attachmentsCount: (n: number) =>
+        n === 1 ? 'Nyaraka 1 ya kupakua' : `Nyaraka ${n} za kupakua`,
+      pillarLabel: (num: string) => `Nguzo ${num}`,
+      viewAllIn: (label: string) => `Tazama yote katika ${label}`,
+      backAllPillars: '← Nguzo Zote Nne',
+      briefsCount: (n: number) => (n === 1 ? 'taarifa 1' : `taarifa ${n}`),
+      emptyTitle: 'Hakuna taarifa zinazolingana na utafutaji wako',
+      emptyBody:
+        'Jaribu neno lingine au rudi kwenye Nguzo Zote ili kuona miongozo yote ya leseni, uzingatiaji, elimu na habari za sekta.',
+      resetFilters: 'Ondoa Vichujio',
+      emptyPillar: (label: string) =>
+        `Hakuna taarifa zilizochapishwa kwa sasa katika ${label}.`,
+      ctaEyebrow: 'Kutoka Uelewa wa Kisheria Hadi Miamala Halisi',
+      ctaHeading:
+        'Uko tayari kuunganishwa na washirika waliothibitishwa wa madini Tanzania?',
+      ctaBody:
+        'Gundua fursa zilizothibitishwa za madini, tafuta watoa huduma wa kiufundi au kamilisha uthibitishaji wa akaunti yako mara moja.',
+      opportunities: 'Fursa za Madini',
+      services: 'Huduma za Kiufundi',
+      verification: 'Uthibitishaji',
+    }
+  }
+  if (lang === 'es') {
+    return {
+      eyebrow: 'Mesa de Conocimiento y Noticias Mineras · MineConnect',
+      heroLead: 'Licencias, cumplimiento, educación y ',
+      heroAccent: 'avisos del sector',
+      heroSubtitle:
+        'Cuatro pilares estructurados para mineros, titulares de licencias, contratistas técnicos, estudiantes e inversores en Tanzania—separando guías legales permanentes de comunicados fechados.',
+      accountVerification: 'Verificación de Cuenta',
+      advisoryTitle: 'Aviso de Referencia:',
+      advisoryBodyPrefix:
+        'Las tarifas legales, regalías, cuotas de reserva de oro y formularios de licencia se rigen por la Ley Minera (Cap. 123) y los Avisos Oficiales del Gobierno. Confirme las tarifas vigentes directamente en',
+      advisoryBodySuffix: 'antes de presentar solicitudes o remitir pagos.',
+      allPillars: 'Todos los Pilares',
+      searchPlaceholder: 'Buscar PML, GePG, regalías, UDSM, TMIC...',
+      searchAria: 'Buscar guías y noticias mineras',
+      clearSearch: 'Limpiar búsqueda',
+      published: 'Publicado',
+      lastVerified: 'Verificado',
+      minRead: 'min de lectura',
+      readBrief: 'Leer Aviso',
+      readGuide: 'Leer Guía',
+      checklistPoints: (n: number) => `Incluye lista de ${n} puntos`,
+      attachmentsCount: (n: number) =>
+        n === 1 ? '1 documento descargable' : `${n} documentos descargables`,
+      pillarLabel: (num: string) => `Pilar ${num}`,
+      viewAllIn: (label: string) => `Ver todo en ${label}`,
+      backAllPillars: '← Todos los Pilares',
+      briefsCount: (n: number) => (n === 1 ? '1 informe' : `${n} informes`),
+      emptyTitle: 'No se encontraron resultados',
+      emptyBody:
+        'Pruebe con otro término de búsqueda o vuelva a Todos los Pilares para explorar todas las guías y noticias.',
+      resetFilters: 'Restablecer Filtros',
+      emptyPillar: (label: string) =>
+        `Actualmente no hay publicaciones en ${label}.`,
+      ctaEyebrow: 'De la Preparación Regulatoria a Operaciones Reales',
+      ctaHeading:
+        '¿Listo para conectar con contrapartes mineras verificadas en Tanzania?',
+      ctaBody:
+        'Explore oportunidades verificadas, contrate servicios técnicos acreditados o complete su verificación única de cuenta.',
+      opportunities: 'Oportunidades',
+      services: 'Servicios Técnicos',
+      verification: 'Verificación',
+    }
+  }
+  return {
+    eyebrow: 'MineConnect Knowledge & Sector Desk',
+    heroLead: 'Licensing, compliance, education & ',
+    heroAccent: 'sector notices',
+    heroSubtitle:
+      'Four structured reference pillars built for Tanzanian miners, mineral right holders, service contractors, students, and institutional investors—separating evergreen statutory guides from dated Mining Commission notices.',
+    accountVerification: 'Account Verification',
+    advisoryTitle: 'Advisory Reference:',
+    advisoryBodyPrefix:
+      'Statutory fees, royalty benchmarks, gold set-aside directives, and licensing forms are governed by the Mining Act (Cap. 123) and official Government Notices. Confirm live schedules directly on',
+    advisoryBodySuffix: 'before lodging applications or settling funds.',
+    allPillars: 'All Pillars',
+    searchPlaceholder: 'Search PML, GePG, royalties, UDSM, TMIC...',
+    searchAria: 'Search mining knowledge guides and notices',
+    clearSearch: 'Clear search',
+    published: 'Published',
+    lastVerified: 'Last Verified',
+    minRead: 'min read',
+    readBrief: 'Read Brief',
+    readGuide: 'Read Guide',
+    checklistPoints: (n: number) => `Includes ${n}-Point Action Checklist`,
+    attachmentsCount: (n: number) =>
+      n === 1 ? '1 downloadable document' : `${n} downloadable documents`,
+    pillarLabel: (num: string) => `Pillar ${num}`,
+    viewAllIn: (label: string) => `View all in ${label}`,
+    backAllPillars: '← All Four Pillars',
+    briefsCount: (n: number) => (n === 1 ? '1 brief' : `${n} briefs`),
+    emptyTitle: 'No matching briefs found',
+    emptyBody:
+      'Try broadening your search keyword or switching back to All Pillars to browse all Tanzanian licensing, compliance, education, and sector news entries.',
+    resetFilters: 'Reset Filters',
+    emptyPillar: (label: string) => `No published briefs currently in ${label}.`,
+    ctaEyebrow: 'From Statutory Readiness to Live Transactions',
+    ctaHeading:
+      'Ready to connect with verified Tanzanian mining counterparties?',
+    ctaBody:
+      'Explore verified mineral opportunities, engage compliant Tanzanian technical service contractors, or complete your one-time credibility verification.',
+    opportunities: 'Opportunities',
+    services: 'Technical Services',
+    verification: 'Verification',
+  }
+}
+
+function matchesSearch(
+  resolved: ResolvedKnowledgeArticle,
+  raw: KnowledgeArticleRecord,
+  pillarLabel: string,
+  q: string,
+): boolean {
   if (!q) return true
   const haystack = [
-    article.title,
-    article.summary,
-    article.subtopic_tag,
-    article.source_authority,
-    KNOWLEDGE_PILLARS[article.pillar].label,
-    ...article.checklist,
-    ...article.content_sections.flatMap((s) => [
-      s.heading,
-      s.body,
-      ...(s.steps ?? []),
-      s.callout ?? '',
-    ]),
+    resolved.title,
+    resolved.summary,
+    resolved.subtopic_tag,
+    resolved.source_authority,
+    resolved.body_content,
+    raw.title,
+    raw.summary,
+    pillarLabel,
+    ...resolved.checklist,
+    ...resolved.attachments.map((a) => `${a.localizedLabel} ${a.file_name}`),
   ]
     .join(' ')
     .toLowerCase()
@@ -75,80 +213,122 @@ function matchesSearch(article: KnowledgeArticleRecord, q: string): boolean {
 
 function KnowledgeArticleCard({
   article,
+  lang,
+  copy,
 }: {
-  article: KnowledgeArticleRecord
+  article: ResolvedKnowledgeArticle
+  lang: LanguageCode
+  copy: ReturnType<typeof getKnowledgeUiCopy>
 }) {
-  const meta = KNOWLEDGE_PILLARS[article.pillar]
+  const meta = getLocalizedPillarMeta(article.pillar, lang)
   const isNews = meta.isDatedNews
   const displayDate = formatKnowledgeDate(
-    isNews ? article.published_at || article.updated_at : article.updated_at || article.published_at,
+    isNews
+      ? article.published_at || article.updated_at
+      : article.updated_at || article.published_at,
+    lang,
   )
 
   return (
     <article
-      className={`group flex w-full max-w-full min-w-0 flex-col justify-between rounded-2xl border p-5 transition hover:border-[#B85D19]/70 hover:shadow-sm sm:p-6 ${
+      className={`group flex w-full max-w-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl border transition hover:border-[#B85D19]/70 hover:shadow-sm ${
         isNews
           ? 'border-[#DFC9A4] bg-[#FBF7F0]'
           : 'border-[#DDD4C4] bg-[#FAF8F5]'
       }`}
     >
       <div className="min-w-0">
-        {/* Top Metadata Row: Distinct treatment for Dated News vs Evergreen Guides */}
-        <div className="flex flex-wrap items-center gap-2">
-          {isNews ? (
-            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#B85D19]/40 bg-[#B85D19] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#FAF8F5] tabular-nums">
-              <Calendar size={11} className="shrink-0" />
-              <span>Published {displayDate}</span>
-            </span>
-          ) : (
-            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E] tabular-nums">
-              <FileCheck2 size={11} className="shrink-0 text-[#B85D19]" />
-              <span>Last Verified {displayDate}</span>
-            </span>
-          )}
-          <span
-            className={`inline-flex max-w-full items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${meta.badgeClasses}`}
-          >
-            <span className="truncate">{article.subtopic_tag}</span>
-          </span>
-        </div>
-
-        <h3 className="mt-3.5 font-display break-words text-xl font-medium leading-snug text-[#1C1917] transition group-hover:text-[#B85D19] sm:text-2xl">
+        {article.cover_image_url && (
           <Link
             to="/knowledge/$slug"
             params={{ slug: article.slug }}
-            className="focus-visible:outline-none"
+            className="block aspect-[16/9] w-full overflow-hidden border-b border-[#E6DFD3] bg-[#F3EFE6]"
           >
-            {article.title}
+            <img
+              src={article.cover_image_url}
+              alt={article.title}
+              loading="lazy"
+              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+            />
           </Link>
-        </h3>
-
-        <p className="mt-2.5 break-words font-sans text-[14.5px] leading-relaxed text-[#44403C]">
-          {article.summary}
-        </p>
-
-        {article.checklist.length > 0 && (
-          <div className="mt-4 rounded-xl border border-[#E6DFD3] bg-white/80 px-3.5 py-2.5">
-            <p className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#14532D]">
-              <CheckCircle2 size={12} className="shrink-0 text-[#14532D]" />
-              <span>
-                Includes {article.checklist.length}-Point Action Checklist
-              </span>
-            </p>
-          </div>
         )}
+
+        <div className="p-5 sm:p-6">
+          {/* Top Metadata Row: Distinct treatment for Dated News vs Evergreen Guides */}
+          <div className="flex flex-wrap items-center gap-2">
+            {isNews ? (
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#B85D19]/40 bg-[#B85D19] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#FAF8F5] tabular-nums">
+                <Calendar size={11} className="shrink-0" />
+                <span>
+                  {copy.published} {displayDate}
+                </span>
+              </span>
+            ) : (
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E] tabular-nums">
+                <FileCheck2 size={11} className="shrink-0 text-[#B85D19]" />
+                <span>
+                  {copy.lastVerified} {displayDate}
+                </span>
+              </span>
+            )}
+            {article.subtopic_tag && (
+              <span
+                className={`inline-flex max-w-full items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${meta.badgeClasses}`}
+              >
+                <span className="truncate">{article.subtopic_tag}</span>
+              </span>
+            )}
+          </div>
+
+          <h3 className="mt-3.5 font-display break-words text-xl font-medium leading-snug text-[#1C1917] transition group-hover:text-[#B85D19] sm:text-2xl">
+            <Link
+              to="/knowledge/$slug"
+              params={{ slug: article.slug }}
+              className="focus-visible:outline-none"
+            >
+              {article.title}
+            </Link>
+          </h3>
+
+          {article.summary && (
+            <p className="mt-2.5 break-words font-sans text-[14.5px] leading-relaxed text-[#44403C]">
+              {article.summary}
+            </p>
+          )}
+
+          {(article.checklist.length > 0 || article.attachments.length > 0) && (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {article.checklist.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#CFE5D8] bg-[#F4F9F6] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#14532D]">
+                  <CheckCircle2 size={11} className="shrink-0" />
+                  <span>{copy.checklistPoints(article.checklist.length)}</span>
+                </span>
+              )}
+              {article.attachments.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C4] bg-white px-2.5 py-1 font-mono text-[10px] font-semibold text-[#57534E]">
+                  <Paperclip size={11} className="shrink-0 text-[#B85D19]" />
+                  <span>{copy.attachmentsCount(article.attachments.length)}</span>
+                </span>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Footer Attribution & Read Link */}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E6DFD3] pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E6DFD3] px-5 py-4 sm:px-6">
         <div className="min-w-0 flex-1">
-          <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-[#E6DFD3] bg-[#F3EFE6]/80 px-2 py-0.5 font-mono text-[10px] font-medium text-[#57534E]">
-            <ShieldCheck size={11} className="shrink-0 text-[#B85D19]" />
-            <span className="truncate">{article.source_authority}</span>
-          </span>
+          {article.source_authority && (
+            <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-[#E6DFD3] bg-[#F3EFE6]/80 px-2 py-0.5 font-mono text-[10px] font-medium text-[#57534E]">
+              <ShieldCheck size={11} className="shrink-0 text-[#B85D19]" />
+              <span className="truncate">{article.source_authority}</span>
+            </span>
+          )}
           <div className="mt-1.5 flex items-center gap-1 font-mono text-[10.5px] text-[#57534E] tabular-nums">
             <Clock size={11} className="shrink-0" />
-            <span>{article.read_time_minutes} min read</span>
+            <span>
+              {article.read_time_minutes} {copy.minRead}
+            </span>
           </div>
         </div>
 
@@ -157,7 +337,7 @@ function KnowledgeArticleCard({
           params={{ slug: article.slug }}
           className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[#1C1917] bg-[#FAF8F5] px-3.5 py-1.5 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:bg-[#B85D19] hover:text-[#FAF8F5]"
         >
-          <span>{isNews ? 'Read Brief' : 'Read Guide'}</span>
+          <span>{isNews ? copy.readBrief : copy.readGuide}</span>
           <ArrowRight size={13} />
         </Link>
       </div>
@@ -167,10 +347,13 @@ function KnowledgeArticleCard({
 
 /**
  * Four-Pillar Mining Knowledge, Licensing, Education & Sector News Desk.
- * Strictly isolated from background live market/FX price ticks (`useI18n()` only).
+ * Reactive to Language Selector via `useActiveLanguage()` and strictly isolated
+ * from background live market/FX price ticks.
  */
 function KnowledgeDeskPage() {
-  const { lang } = useI18n()
+  const lang = useActiveLanguage()
+  const copy = useMemo(() => getKnowledgeUiCopy(lang), [lang])
+
   const [articles, setArticles] = useState<KnowledgeArticleRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedPillar, setSelectedPillar] = useState<'all' | KnowledgePillar>('all')
@@ -198,11 +381,33 @@ function KnowledgeDeskPage() {
     return () => window.removeEventListener(KNOWLEDGE_UPDATED_EVENT, onUpdated)
   }, [loadArticles])
 
+  const localizedPillars = useMemo(
+    () => KNOWLEDGE_PILLAR_ORDER.map((id) => getLocalizedPillarMeta(id, lang)),
+    [lang],
+  )
+
+  const resolvedEntries = useMemo(
+    () =>
+      articles.map((raw) => ({
+        raw,
+        resolved: resolveLocalizedArticle(raw, lang),
+      })),
+    [articles, lang],
+  )
+
   const normalizedQuery = query.trim().toLowerCase()
 
   const searchFiltered = useMemo(
-    () => articles.filter((a) => matchesSearch(a, normalizedQuery)),
-    [articles, normalizedQuery],
+    () =>
+      resolvedEntries.filter(({ raw, resolved }) =>
+        matchesSearch(
+          resolved,
+          raw,
+          getLocalizedPillarMeta(raw.pillar, lang).label,
+          normalizedQuery,
+        ),
+      ),
+    [resolvedEntries, lang, normalizedQuery],
   )
 
   const countsByPillar = useMemo(() => {
@@ -212,23 +417,22 @@ function KnowledgeDeskPage() {
       mining_education: 0,
       sector_news: 0,
     }
-    for (const a of searchFiltered) {
-      counts[a.pillar] += 1
+    for (const { resolved } of searchFiltered) {
+      counts[resolved.pillar] += 1
     }
     return counts
   }, [searchFiltered])
 
   const articlesByPillar = useMemo(() => {
-    const grouped: Record<KnowledgePillar, KnowledgeArticleRecord[]> = {
+    const grouped: Record<KnowledgePillar, ResolvedKnowledgeArticle[]> = {
       madini_licensing: [],
       compliance_trade: [],
       mining_education: [],
       sector_news: [],
     }
-    for (const a of searchFiltered) {
-      grouped[a.pillar].push(a)
+    for (const { resolved } of searchFiltered) {
+      grouped[resolved.pillar].push(resolved)
     }
-    // Sort Sector News strictly newest-first by published_at
     grouped.sector_news.sort((a, b) => {
       const tA = Date.parse(a.published_at || a.updated_at) || 0
       const tB = Date.parse(b.published_at || b.updated_at) || 0
@@ -238,7 +442,9 @@ function KnowledgeDeskPage() {
   }, [searchFiltered])
 
   const activeSinglePillarMeta =
-    selectedPillar !== 'all' ? KNOWLEDGE_PILLARS[selectedPillar] : null
+    selectedPillar !== 'all'
+      ? getLocalizedPillarMeta(selectedPillar, lang)
+      : null
   const activeSinglePillarItems =
     selectedPillar !== 'all' ? articlesByPillar[selectedPillar] : []
 
@@ -256,16 +462,14 @@ function KnowledgeDeskPage() {
             <div className="min-w-0 max-w-3xl">
               <p className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B85D19]">
                 <BookOpen size={13} className="shrink-0" />
-                <span>MineConnect Knowledge &amp; Sector Desk</span>
+                <span>{copy.eyebrow}</span>
               </p>
               <h1 className="mt-3 font-display break-words text-3xl font-light leading-[1.06] tracking-tight text-[#1C1917] sm:text-5xl">
-                Licensing, compliance, education &amp;{' '}
-                <em className="italic text-[#B85D19]">sector notices</em>
+                {copy.heroLead}
+                <em className="italic text-[#B85D19]">{copy.heroAccent}</em>
               </h1>
               <p className="mt-4 break-words font-sans text-[15px] leading-relaxed text-[#44403C] sm:text-base">
-                Four structured reference pillars built for Tanzanian miners, mineral right
-                holders, service contractors, students, and institutional investors—separating
-                evergreen statutory guides from dated Mining Commission notices.
+                {copy.heroSubtitle}
               </p>
             </div>
 
@@ -284,7 +488,7 @@ function KnowledgeDeskPage() {
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#B85D19] px-4 py-2 font-sans text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12]"
               >
                 <ShieldCheck size={14} />
-                <span>Account Verification</span>
+                <span>{copy.accountVerification}</span>
               </Link>
             </div>
           </div>
@@ -293,10 +497,10 @@ function KnowledgeDeskPage() {
           <div className="mt-6 flex w-full max-w-full min-w-0 items-start gap-2.5 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-4 py-3 text-xs leading-relaxed text-[#57534E]">
             <ShieldCheck size={15} className="mt-0.5 shrink-0 text-[#B85D19]" />
             <p className="min-w-0 flex-1 break-words">
-              <strong className="font-semibold text-[#1C1917]">Advisory Reference:</strong>{' '}
-              Statutory fees, royalty benchmarks, gold set-aside directives, and licensing forms
-              are governed by the Mining Act (Cap. 123) and official Government Notices. Confirm
-              live schedules directly on{' '}
+              <strong className="font-semibold text-[#1C1917]">
+                {copy.advisoryTitle}
+              </strong>{' '}
+              {copy.advisoryBodyPrefix}{' '}
               <a
                 href="https://portal.madini.go.tz"
                 target="_blank"
@@ -305,7 +509,7 @@ function KnowledgeDeskPage() {
               >
                 portal.madini.go.tz
               </a>{' '}
-              before lodging applications or settling funds.
+              {copy.advisoryBodySuffix}
             </p>
           </div>
         </div>
@@ -317,7 +521,7 @@ function KnowledgeDeskPage() {
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div
               role="tablist"
-              aria-label="Filter knowledge desk by pillar"
+              aria-label={copy.allPillars}
               className="flex flex-wrap items-center gap-2"
             >
               <button
@@ -331,7 +535,7 @@ function KnowledgeDeskPage() {
                     : 'border-[#DDD4C4] bg-[#FAF8F5] text-[#1C1917] hover:border-[#B85D19] hover:text-[#B85D19]'
                 }`}
               >
-                <span>All Pillars</span>
+                <span>{copy.allPillars}</span>
                 <span
                   className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
                     selectedPillar === 'all'
@@ -343,7 +547,7 @@ function KnowledgeDeskPage() {
                 </span>
               </button>
 
-              {KNOWLEDGE_PILLAR_LIST.map((pillar) => {
+              {localizedPillars.map((pillar) => {
                 const Icon = PILLAR_ICONS[pillar.id]
                 const active = selectedPillar === pillar.id
                 const count = countsByPillar[pillar.id]
@@ -386,15 +590,15 @@ function KnowledgeDeskPage() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search PML, GePG, royalties, UDSM, TMIC..."
-                aria-label="Search mining knowledge guides and notices"
+                placeholder={copy.searchPlaceholder}
+                aria-label={copy.searchAria}
                 className="min-h-[42px] w-full rounded-xl border border-[#DDD4C4] bg-white py-2 pl-10 pr-9 font-sans text-sm text-[#1C1917] placeholder-[#8C857B] focus:border-[#B85D19] focus:outline-none focus:ring-2 focus:ring-[#B85D19]/20"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
-                  aria-label="Clear search"
+                  aria-label={copy.clearSearch}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#57534E] hover:text-[#1C1917]"
                 >
                   <X size={14} />
@@ -420,11 +624,10 @@ function KnowledgeDeskPage() {
           <div className="rounded-2xl border border-dashed border-[#D6CEC0] bg-[#FAF8F5] px-6 py-16 text-center">
             <BookOpen size={30} className="mx-auto text-[#B85D19]" />
             <h2 className="mt-3 font-display text-2xl font-medium text-[#1C1917]">
-              No matching briefs found
+              {copy.emptyTitle}
             </h2>
             <p className="mx-auto mt-1.5 max-w-md text-sm text-[#57534E]">
-              Try broadening your search keyword or switching back to All Pillars to browse all
-              Tanzanian licensing, compliance, education, and sector news entries.
+              {copy.emptyBody}
             </p>
             <button
               type="button"
@@ -434,13 +637,13 @@ function KnowledgeDeskPage() {
               }}
               className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#B85D19] px-5 py-2 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
             >
-              Reset Filters
+              {copy.resetFilters}
             </button>
           </div>
         ) : selectedPillar === 'all' ? (
           /* ALL PILLARS MODE: 4 Distinct Editorial Sections (One Per Pillar) */
           <div className="space-y-12">
-            {KNOWLEDGE_PILLAR_LIST.map((pillar, idx) => {
+            {localizedPillars.map((pillar, idx) => {
               const items = articlesByPillar[pillar.id]
               if (normalizedQuery && items.length === 0) return null
               const Icon = PILLAR_ICONS[pillar.id]
@@ -456,7 +659,7 @@ function KnowledgeDeskPage() {
                     <div className="min-w-0 max-w-3xl">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
-                          Pillar {pillarNumber}
+                          {copy.pillarLabel(pillarNumber)}
                         </span>
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${pillar.badgeClasses}`}
@@ -478,14 +681,14 @@ function KnowledgeDeskPage() {
                       onClick={() => setSelectedPillar(pillar.id)}
                       className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 self-start rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-4 py-2 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] md:self-end"
                     >
-                      <span>View all in {pillar.label}</span>
+                      <span>{copy.viewAllIn(pillar.label)}</span>
                       <ArrowRight size={13} />
                     </button>
                   </div>
 
                   {items.length === 0 ? (
                     <div className="mt-5 rounded-xl border border-dashed border-[#DDD4C4] bg-[#FAF8F5]/70 p-6 text-sm text-[#57534E]">
-                      No published briefs currently in {pillar.label}.
+                      {copy.emptyPillar(pillar.label)}
                     </div>
                   ) : (
                     <div
@@ -498,7 +701,12 @@ function KnowledgeDeskPage() {
                       }`}
                     >
                       {items.map((article) => (
-                        <KnowledgeArticleCard key={article.id} article={article} />
+                        <KnowledgeArticleCard
+                          key={article.id}
+                          article={article}
+                          lang={lang}
+                          copy={copy}
+                        />
                       ))}
                     </div>
                   )}
@@ -519,8 +727,7 @@ function KnowledgeDeskPage() {
                       <span>{activeSinglePillarMeta.accentLabel}</span>
                     </span>
                     <span className="font-mono text-xs text-[#57534E] tabular-nums">
-                      {activeSinglePillarItems.length}{' '}
-                      {activeSinglePillarItems.length === 1 ? 'brief' : 'briefs'}
+                      {copy.briefsCount(activeSinglePillarItems.length)}
                     </span>
                   </div>
                   <h2 className="mt-2 font-display break-words text-3xl font-medium text-[#1C1917] sm:text-4xl">
@@ -536,18 +743,23 @@ function KnowledgeDeskPage() {
                   onClick={() => setSelectedPillar('all')}
                   className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 self-start rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-4 py-2 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] md:self-end"
                 >
-                  <span>← All Four Pillars</span>
+                  <span>{copy.backAllPillars}</span>
                 </button>
               </div>
 
               {activeSinglePillarItems.length === 0 ? (
                 <div className="mt-6 rounded-2xl border border-dashed border-[#D6CEC0] bg-[#FAF8F5] p-10 text-center text-sm text-[#57534E]">
-                  No briefs match your current filter in {activeSinglePillarMeta.label}.
+                  {copy.emptyPillar(activeSinglePillarMeta.label)}
                 </div>
               ) : (
                 <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                   {activeSinglePillarItems.map((article) => (
-                    <KnowledgeArticleCard key={article.id} article={article} />
+                    <KnowledgeArticleCard
+                      key={article.id}
+                      article={article}
+                      lang={lang}
+                      copy={copy}
+                    />
                   ))}
                 </div>
               )}
@@ -560,14 +772,13 @@ function KnowledgeDeskPage() {
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
             <div className="min-w-0 max-w-2xl">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
-                From Statutory Readiness to Live Transactions
+                {copy.ctaEyebrow}
               </p>
               <h2 className="mt-2 font-display text-2xl font-medium text-[#1C1917] sm:text-3xl">
-                Ready to connect with verified Tanzanian mining counterparties?
+                {copy.ctaHeading}
               </h2>
               <p className="mt-1.5 font-sans text-sm leading-relaxed text-[#44403C]">
-                Explore verified mineral opportunities, engage compliant Tanzanian technical
-                service contractors, or complete your one-time credibility verification.
+                {copy.ctaBody}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2.5">
@@ -576,21 +787,21 @@ function KnowledgeDeskPage() {
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#B85D19] px-4 py-2.5 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12] sm:text-sm"
               >
                 <Compass size={15} />
-                <span>Opportunities</span>
+                <span>{copy.opportunities}</span>
               </Link>
               <Link
                 to="/services"
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#1C1917] bg-white px-4 py-2.5 text-xs font-semibold text-[#1C1917] transition hover:bg-[#1C1917] hover:text-[#FAF8F5] sm:text-sm"
               >
                 <Wrench size={15} />
-                <span>Technical Services</span>
+                <span>{copy.services}</span>
               </Link>
               <Link
                 to="/verification"
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] px-4 py-2.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] sm:text-sm"
               >
                 <ShieldCheck size={15} />
-                <span>Verification</span>
+                <span>{copy.verification}</span>
               </Link>
             </div>
           </div>

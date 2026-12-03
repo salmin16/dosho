@@ -1057,7 +1057,12 @@ export function MasterAdminDashboard({
       badge: billingPayments.filter((p) => p.status === 'pending_verification').length,
     },
     { id: 'quotes_audit' as const, label: 'Quotes & Audit Trail', icon: Activity, badge: kpis.pendingQuotes },
-    { id: 'knowledge' as const, label: 'Knowledge & News Desk', icon: BookOpen, badge: 0 },
+    {
+      id: 'knowledge' as const,
+      label: ui('Knowledge & News Desk', 'Dawati la Maarifa na Habari', 'Conocimiento y Noticias'),
+      icon: BookOpen,
+      badge: 0,
+    },
     { id: 'minerals' as const, label: 'Mineral Prices', icon: Coins, badge: 0 },
   ]
 
