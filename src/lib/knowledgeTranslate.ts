@@ -1,6 +1,16 @@
-import type { LanguageCode } from '../i18n'
+import type {
+  KnowledgeArticleRecord,
+  KnowledgeLocaleTranslation,
+} from '../types/database'
 import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient'
 import { waitForAuthReady } from './supabaseAuth'
+
+export type KnowledgeLang = 'en' | 'sw'
+
+export const KNOWLEDGE_LANGUAGES = [
+  { code: 'en', label: 'English' },
+  { code: 'sw', label: 'Kiswahili' },
+] as const
 
 export interface LocalizedKnowledgeFields {
   title: string
@@ -19,21 +29,29 @@ export interface AutoTranslateKnowledgeInput {
   source_authority?: string
   checklist?: string[]
   attachments?: Array<{ id: string; label: string }>
-  source_lang?: LanguageCode
-  target_langs?: LanguageCode[]
+  source_lang?: KnowledgeLang
+  target_langs?: KnowledgeLang[]
 }
 
 export interface AutoTranslateKnowledgeResult {
   ok: boolean
-  sourceLang: LanguageCode
+  sourceLang: KnowledgeLang
   provider: string
-  translations: Record<LanguageCode, LocalizedKnowledgeFields>
-  attachmentLabels: Record<string, Partial<Record<LanguageCode, string>>>
+  translations: Record<KnowledgeLang, LocalizedKnowledgeFields>
+  attachmentLabels: Record<string, Partial<Record<KnowledgeLang, string>>>
   error?: string
 }
 
-const VALID_LANGS: readonly LanguageCode[] = ['en', 'sw', 'es']
+export interface PublishedLocalizationResult {
+  ok: boolean
+  targetLang: KnowledgeLang
+  translation?: KnowledgeLocaleTranslation
+  attachmentLabels?: Record<string, string>
+}
+
+const VALID_LANGS: readonly KnowledgeLang[] = ['en', 'sw']
 const CLIENT_TRANSLATE_TIMEOUT_MS = 20000
+const PUBLISHED_CACHE_PREFIX = 'mc:knowledge-tr:v1:'
 
 const SW_WORDS = new Set([
   'na',
@@ -95,56 +113,6 @@ const SW_WORDS = new Set([
   'vito',
 ])
 
-const ES_WORDS = new Set([
-  'el',
-  'la',
-  'los',
-  'las',
-  'de',
-  'del',
-  'para',
-  'con',
-  'por',
-  'una',
-  'uno',
-  'que',
-  'como',
-  'sobre',
-  'entre',
-  'desde',
-  'hasta',
-  'minería',
-  'mineria',
-  'minero',
-  'mineros',
-  'licencia',
-  'licencias',
-  'cumplimiento',
-  'regalías',
-  'regalias',
-  'guía',
-  'guia',
-  'noticias',
-  'aviso',
-  'avisos',
-  'solicitud',
-  'verificación',
-  'verificacion',
-  'documentos',
-  'derechos',
-  'oro',
-  'comercio',
-  'educación',
-  'educacion',
-  'empresa',
-  'empresas',
-  'ley',
-  'mercado',
-  'pagos',
-  'renovación',
-  'renovacion',
-])
-
 const EN_WORDS = new Set([
   'the',
   'and',
@@ -188,35 +156,31 @@ const EN_WORDS = new Set([
   'education',
 ])
 
-function isLanguageCode(v: unknown): v is LanguageCode {
-  return v === 'en' || v === 'sw' || v === 'es'
+export function isKnowledgeLang(v: unknown): v is KnowledgeLang {
+  return v === 'en' || v === 'sw'
+}
+
+export function toKnowledgeLang(lang?: string | null): KnowledgeLang {
+  return lang === 'sw' ? 'sw' : 'en'
 }
 
 /**
- * Lightweight heuristic language detector tuned for Tanzanian mining English,
- * Kiswahili, and Español so the Admin composer can detect the written language live.
+ * Heuristic language detector tuned for Tanzanian mining English vs Kiswahili.
  */
-export function detectKnowledgeLanguage(sample: string): LanguageCode {
+export function detectKnowledgeLanguage(sample: string): KnowledgeLang {
   const clean = sample.toLowerCase()
   const words = clean.match(/\b[\p{L}]+\b/gu) ?? []
   if (words.length === 0) return 'en'
 
   let swScore = 0
-  let esScore = 0
   let enScore = 0
 
   for (const w of words) {
     if (SW_WORDS.has(w)) swScore += 1
-    if (ES_WORDS.has(w)) esScore += 1
     if (EN_WORDS.has(w)) enScore += 1
   }
 
-  if (/[ñáéíóúü¿¡]/i.test(sample)) {
-    esScore += 3
-  }
-
-  if (swScore > enScore && swScore >= esScore && swScore >= 2) return 'sw'
-  if (esScore > enScore && esScore > swScore && esScore >= 2) return 'es'
+  if (swScore > enScore && swScore >= 2) return 'sw'
   return 'en'
 }
 
@@ -259,14 +223,14 @@ function normalizeServerEntry(
 function parseTranslateResponse(
   raw: unknown,
   base: LocalizedKnowledgeFields,
-  fallbackSource: LanguageCode,
+  fallbackSource: KnowledgeLang,
   attachments: Array<{ id: string; label: string }>,
 ): AutoTranslateKnowledgeResult | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const rec = raw as Record<string, unknown>
   if (rec.ok !== true) return null
 
-  const sourceLang: LanguageCode = isLanguageCode(rec.source_lang)
+  const sourceLang: KnowledgeLang = isKnowledgeLang(rec.source_lang)
     ? rec.source_lang
     : fallbackSource
   const provider =
@@ -279,14 +243,13 @@ function parseTranslateResponse(
       ? (rec.translations as Record<string, unknown>)
       : {}
 
-  const translations: Record<LanguageCode, LocalizedKnowledgeFields> = {
+  const translations: Record<KnowledgeLang, LocalizedKnowledgeFields> = {
     en: normalizeServerEntry(rawTranslations.en, base),
     sw: normalizeServerEntry(rawTranslations.sw, base),
-    es: normalizeServerEntry(rawTranslations.es, base),
   }
   translations[sourceLang] = { ...base }
 
-  const attachmentLabels: Record<string, Partial<Record<LanguageCode, string>>> = {}
+  const attachmentLabels: Record<string, Partial<Record<KnowledgeLang, string>>> = {}
   const rawAttLabels =
     rec.attachment_labels && typeof rec.attachment_labels === 'object'
       ? (rec.attachment_labels as Record<string, unknown>)
@@ -294,7 +257,7 @@ function parseTranslateResponse(
 
   for (const att of attachments) {
     const entry = rawAttLabels[att.id]
-    const mapped: Partial<Record<LanguageCode, string>> = {
+    const mapped: Partial<Record<KnowledgeLang, string>> = {
       [sourceLang]: att.label,
     }
     if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
@@ -319,10 +282,10 @@ function parseTranslateResponse(
 }
 
 /**
- * Calls the Admin-authenticated server endpoint (`/api/translate-knowledge`, with
+ * Calls the Admin-authenticated translation endpoint (`/api/translate-knowledge`, with
  * automatic fallback to Supabase Edge Function `translate-knowledge`) to convert a
- * single-language Knowledge Desk post into English, Kiswahili, and Español while
- * preserving Markdown structure and Tanzanian mining terminology.
+ * Knowledge Desk post between English (`en`) and Kiswahili (`sw`) while preserving
+ * Markdown formatting and Tanzanian mining terminology.
  */
 export async function autoTranslateKnowledgeEntry(
   input: AutoTranslateKnowledgeInput,
@@ -340,7 +303,7 @@ export async function autoTranslateKnowledgeEntry(
     .map((a) => ({ id: a.id.trim(), label: a.label.trim() }))
     .filter((a) => a.id && a.label)
 
-  const detectedSource: LanguageCode =
+  const detectedSource: KnowledgeLang =
     input.source_lang ??
     detectKnowledgeLanguage(
       `${base.title}\n${base.summary}\n${base.body_content}`,
@@ -348,18 +311,17 @@ export async function autoTranslateKnowledgeEntry(
 
   const targetLangs =
     input.target_langs && input.target_langs.length > 0
-      ? Array.from(new Set<LanguageCode>(input.target_langs))
+      ? Array.from(new Set<KnowledgeLang>(input.target_langs.filter(isKnowledgeLang)))
       : [...VALID_LANGS]
 
   const fallbackAttachmentLabels: Record<
     string,
-    Partial<Record<LanguageCode, string>>
+    Partial<Record<KnowledgeLang, string>>
   > = {}
   for (const att of attachments) {
     fallbackAttachmentLabels[att.id] = {
       en: att.label,
       sw: att.label,
-      es: att.label,
     }
   }
 
@@ -370,13 +332,11 @@ export async function autoTranslateKnowledgeEntry(
     translations: {
       en: { ...base },
       sw: { ...base },
-      es: { ...base },
     },
     attachmentLabels: fallbackAttachmentLabels,
     error,
   })
 
-  // If no non-source target language was requested, skip network call immediately.
   if (!targetLangs.some((t) => t !== detectedSource)) {
     return {
       ok: true,
@@ -385,7 +345,6 @@ export async function autoTranslateKnowledgeEntry(
       translations: {
         en: { ...base },
         sw: { ...base },
-        es: { ...base },
       },
       attachmentLabels: fallbackAttachmentLabels,
     }
@@ -405,6 +364,7 @@ export async function autoTranslateKnowledgeEntry(
   }
 
   const payload = {
+    mode: 'admin' as const,
     title: base.title,
     subtopic_tag: base.subtopic_tag,
     summary: base.summary,
@@ -418,7 +378,6 @@ export async function autoTranslateKnowledgeEntry(
 
   let primaryError = ''
 
-  // 1. Primary: same-origin Vercel serverless endpoint (`/api/translate-knowledge`)
   if (typeof window !== 'undefined' && typeof fetch === 'function') {
     const controller = new AbortController()
     const timer = window.setTimeout(
@@ -450,7 +409,6 @@ export async function autoTranslateKnowledgeEntry(
           error?: string
         } | null
         primaryError = errJson?.error || `HTTP ${res.status}`
-        // Do not retry on explicit auth/validation rejections
         if (res.status === 401 || res.status === 403 || res.status === 413) {
           return fallbackResult(primaryError)
         }
@@ -465,7 +423,6 @@ export async function autoTranslateKnowledgeEntry(
     }
   }
 
-  // 2. Fallback: Supabase Edge Function (`translate-knowledge`)
   if (isSupabaseConfigured()) {
     const supabase = getSupabaseClient()
     if (supabase) {
@@ -489,7 +446,7 @@ export async function autoTranslateKnowledgeEntry(
           if (parsed) return parsed
         }
       } catch {
-        // Fall through to safe fallback result
+        // Fall through to safe fallback
       }
     }
   }
@@ -497,4 +454,249 @@ export async function autoTranslateKnowledgeEntry(
   return fallbackResult(
     primaryError || 'Auto-translation service temporarily unavailable.',
   )
+}
+
+// ---------------------------------------------------------------------------
+// Cached On-Demand Localization for Legacy Published DB Articles (EN <-> SW)
+// ---------------------------------------------------------------------------
+const publishedMemoryCache = new Map<string, PublishedLocalizationResult>()
+const publishedInFlight = new Map<string, Promise<PublishedLocalizationResult>>()
+
+function buildPublishedCacheKey(
+  article: Pick<KnowledgeArticleRecord, 'slug' | 'updated_at'>,
+  targetLang: KnowledgeLang,
+): string {
+  return `${article.slug}::${article.updated_at || 'v1'}::${targetLang}`
+}
+
+function readCachedPublished(
+  cacheKey: string,
+): PublishedLocalizationResult | null {
+  const mem = publishedMemoryCache.get(cacheKey)
+  if (mem) return mem
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.sessionStorage.getItem(
+      `${PUBLISHED_CACHE_PREFIX}${cacheKey}`,
+    )
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as PublishedLocalizationResult
+    if (parsed?.ok && parsed.translation) {
+      publishedMemoryCache.set(cacheKey, parsed)
+      return parsed
+    }
+  } catch {
+    // ignore storage parse/quota errors
+  }
+  return null
+}
+
+function writeCachedPublished(
+  cacheKey: string,
+  val: PublishedLocalizationResult,
+): void {
+  publishedMemoryCache.set(cacheKey, val)
+  if (!val.ok || !val.translation || typeof window === 'undefined') return
+  try {
+    window.sessionStorage.setItem(
+      `${PUBLISHED_CACHE_PREFIX}${cacheKey}`,
+      JSON.stringify(val),
+    )
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function parsePublishedLocalizationResponse(
+  raw: unknown,
+  targetLang: KnowledgeLang,
+): PublishedLocalizationResult | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const rec = raw as Record<string, unknown>
+  if (rec.ok !== true) return null
+  const trRaw = rec.translation
+  if (!trRaw || typeof trRaw !== 'object' || Array.isArray(trRaw)) return null
+  const trRec = trRaw as Record<string, unknown>
+
+  const translation: KnowledgeLocaleTranslation = {}
+  if (typeof trRec.title === 'string' && trRec.title.trim()) {
+    translation.title = trRec.title.trim()
+  }
+  if (typeof trRec.subtopic_tag === 'string' && trRec.subtopic_tag.trim()) {
+    translation.subtopic_tag = trRec.subtopic_tag.trim()
+  }
+  if (typeof trRec.summary === 'string' && trRec.summary.trim()) {
+    translation.summary = trRec.summary.trim()
+  }
+  if (typeof trRec.body_content === 'string' && trRec.body_content.trim()) {
+    translation.body_content = trRec.body_content.trim()
+  }
+  if (
+    typeof trRec.source_authority === 'string' &&
+    trRec.source_authority.trim()
+  ) {
+    translation.source_authority = trRec.source_authority.trim()
+  }
+  if (Array.isArray(trRec.checklist)) {
+    const list = trRec.checklist
+      .map((c) => (typeof c === 'string' ? c.trim() : ''))
+      .filter(Boolean)
+    if (list.length > 0) translation.checklist = list
+  }
+
+  if (!translation.title && !translation.body_content) return null
+
+  const attachmentLabels: Record<string, string> = {}
+  if (
+    rec.attachment_labels &&
+    typeof rec.attachment_labels === 'object' &&
+    !Array.isArray(rec.attachment_labels)
+  ) {
+    for (const [id, val] of Object.entries(
+      rec.attachment_labels as Record<string, unknown>,
+    )) {
+      if (typeof val === 'string' && val.trim()) {
+        attachmentLabels[id] = val.trim()
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    targetLang,
+    translation,
+    attachmentLabels,
+  }
+}
+
+/**
+ * Merges a fetched localization payload into a `KnowledgeArticleRecord` cleanly
+ * without mutating the original object.
+ */
+export function mergeArticleLocalization(
+  article: KnowledgeArticleRecord,
+  result: PublishedLocalizationResult,
+): KnowledgeArticleRecord {
+  if (!result.ok || !result.translation) return article
+  const lang = result.targetLang
+  const attLabels = result.attachmentLabels ?? {}
+
+  return {
+    ...article,
+    translations: {
+      ...(article.translations ?? {}),
+      [lang]: {
+        ...(article.translations?.[lang] ?? {}),
+        ...result.translation,
+      },
+    },
+    attachments: (article.attachments ?? []).map((att) => {
+      const nextLabel = attLabels[att.id]?.trim()
+      if (!nextLabel) return att
+      return {
+        ...att,
+        labels: {
+          ...(att.labels ?? {}),
+          [lang]: nextLabel,
+        },
+      }
+    }),
+  }
+}
+
+/**
+ * Synchronously checks if a cached translation already exists in memory / sessionStorage
+ * for a published article so switching EN <-> SW is instantaneous on repeat toggles.
+ */
+export function getCachedArticleLocalization(
+  article: KnowledgeArticleRecord,
+  targetLang: KnowledgeLang,
+): KnowledgeArticleRecord {
+  const key = buildPublishedCacheKey(article, targetLang)
+  const cached = readCachedPublished(key)
+  return cached ? mergeArticleLocalization(article, cached) : article
+}
+
+/**
+ * Fetches an on-demand EN <-> SW localization for an already-published Knowledge article
+ * that does not yet have `translations[targetLang]` stored in Postgres.
+ * Safe & read-only: the server reads strictly `status = 'published'` rows by slug.
+ */
+export async function localizePublishedKnowledgeArticle(
+  article: KnowledgeArticleRecord,
+  targetLang: KnowledgeLang,
+): Promise<PublishedLocalizationResult> {
+  const cacheKey = buildPublishedCacheKey(article, targetLang)
+  const cached = readCachedPublished(cacheKey)
+  if (cached) return cached
+
+  const existingPromise = publishedInFlight.get(cacheKey)
+  if (existingPromise) return existingPromise
+
+  const work = (async (): Promise<PublishedLocalizationResult> => {
+    const payload = {
+      mode: 'published' as const,
+      slug: article.slug,
+      target_lang: targetLang,
+    }
+
+    if (typeof window !== 'undefined' && typeof fetch === 'function') {
+      const controller = new AbortController()
+      const timer = window.setTimeout(
+        () => controller.abort(),
+        CLIENT_TRANSLATE_TIMEOUT_MS,
+      )
+      try {
+        const res = await fetch('/api/translate-knowledge', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        })
+        const contentType = res.headers.get('content-type') || ''
+        if (res.ok && contentType.includes('application/json')) {
+          const json = (await res.json()) as unknown
+          const parsed = parsePublishedLocalizationResponse(json, targetLang)
+          if (parsed) {
+            writeCachedPublished(cacheKey, parsed)
+            return parsed
+          }
+        }
+      } catch {
+        // fall through to Edge Function fallback
+      } finally {
+        window.clearTimeout(timer)
+      }
+    }
+
+    if (isSupabaseConfigured()) {
+      const supabase = getSupabaseClient()
+      if (supabase) {
+        try {
+          const { data, error } = await supabase.functions.invoke(
+            'translate-knowledge',
+            { body: payload },
+          )
+          if (!error && data) {
+            const parsed = parsePublishedLocalizationResponse(data, targetLang)
+            if (parsed) {
+              writeCachedPublished(cacheKey, parsed)
+              return parsed
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    return { ok: false, targetLang }
+  })()
+
+  publishedInFlight.set(cacheKey, work)
+  try {
+    return await work
+  } finally {
+    publishedInFlight.delete(cacheKey)
+  }
 }

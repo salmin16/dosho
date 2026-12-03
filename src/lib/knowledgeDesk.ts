@@ -1,5 +1,11 @@
 import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient'
 import { waitForAuthReady } from './supabaseAuth'
+import {
+  detectKnowledgeLanguage,
+  getCachedArticleLocalization,
+  toKnowledgeLang,
+  type KnowledgeLang,
+} from './knowledgeTranslate'
 import type { LanguageCode } from '../i18n'
 import type {
   Json,
@@ -93,7 +99,7 @@ export const KNOWLEDGE_PILLARS: Record<KnowledgePillar, KnowledgePillarMeta> = {
 }
 
 const LOCALIZED_PILLAR_COPY: Record<
-  Exclude<LanguageCode, 'en'>,
+  'sw',
   Record<
     KnowledgePillar,
     { label: string; shortLabel: string; scope: string; accentLabel: string }
@@ -129,45 +135,16 @@ const LOCALIZED_PILLAR_COPY: Record<
       accentLabel: 'Taarifa ya Sekta Yenye Tarehe',
     },
   },
-  es: {
-    madini_licensing: {
-      label: 'Portal Madini y Licencias',
-      shortLabel: 'Madini y Licencias',
-      scope:
-        'Guías paso a paso para portal.madini.go.tz, pagos GePG y comparación de derechos mineros PML, PL, ML, SML, Procesamiento y Dealer/Broker bajo la Ley Minera (Cap. 123).',
-      accentLabel: 'Guía de Licencias',
-    },
-    compliance_trade: {
-      label: 'Cumplimiento y Comercio Mineral',
-      shortLabel: 'Cumplimiento y Comercio',
-      scope:
-        'Regalías de la Sección 87, Contenido Local, Compromiso de Integridad, NEMC EIA, planes RSC, valoración en Masoko ya Madini, reserva doméstica de oro, exportación y debida diligencia.',
-      accentLabel: 'Referencia Regulatoria',
-    },
-    mining_education: {
-      label: 'Educación Minera y Carreras',
-      shortLabel: 'Educación y Carreras',
-      scope:
-        'Programas acreditados en ingeniería minera, metalurgia y geociencias en Tanzania: UDSM SoMG, MRI Dodoma, formación técnica VETA y registro profesional ERB / TGS.',
-      accentLabel: 'Directorio Acreditado',
-    },
-    sector_news: {
-      label: 'Noticias y Avisos del Sector',
-      shortLabel: 'Noticias del Sector',
-      scope:
-        'Circulares fechadas, guías de Tume ya Madini, avisos de precios indicativos y resúmenes de la Conferencia Minera de Tanzania (TMIC), ordenados del más reciente al más antiguo.',
-      accentLabel: 'Aviso Fechado del Sector',
-    },
-  },
 }
 
 export function getLocalizedPillarMeta(
   pillar: KnowledgePillar,
-  lang: LanguageCode = 'en',
+  rawLang: LanguageCode | KnowledgeLang = 'en',
 ): KnowledgePillarMeta {
+  const lang = toKnowledgeLang(rawLang)
   const base = KNOWLEDGE_PILLARS[pillar]
   if (lang === 'en') return base
-  const override = LOCALIZED_PILLAR_COPY[lang]?.[pillar]
+  const override = LOCALIZED_PILLAR_COPY.sw[pillar]
   if (!override) return base
   return {
     ...base,
@@ -190,36 +167,63 @@ export function slugifyKnowledgeTitle(raw: string): string {
     .slice(0, 120)
 }
 
-const DATE_LOCALE_MAP: Record<LanguageCode, string> = {
-  en: 'en-GB',
-  sw: 'sw-TZ',
-  es: 'es-ES',
-}
+const SHORT_MONTHS_EN = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const
+
+const SHORT_MONTHS_SW = [
+  'Jan',
+  'Feb',
+  'Mac',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Ago',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+] as const
 
 export function formatKnowledgeDate(
   iso?: string | null,
-  lang: LanguageCode = 'en',
+  rawLang: LanguageCode | KnowledgeLang = 'en',
 ): string {
+  const lang = toKnowledgeLang(rawLang)
   if (!iso) {
-    return lang === 'sw'
-      ? 'Imethibitishwa Hivi Karibuni'
-      : lang === 'es'
-        ? 'Verificado Recientemente'
-        : 'Recently Verified'
+    return lang === 'sw' ? 'Imethibitishwa Hivi Karibuni' : 'Recently Verified'
   }
   const ts = Date.parse(iso)
   if (!Number.isFinite(ts)) {
-    return lang === 'sw'
-      ? 'Imethibitishwa Hivi Karibuni'
-      : lang === 'es'
-        ? 'Verificado Recientemente'
-        : 'Recently Verified'
+    return lang === 'sw' ? 'Imethibitishwa Hivi Karibuni' : 'Recently Verified'
   }
-  return new Date(ts).toLocaleDateString(DATE_LOCALE_MAP[lang] ?? 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
+  const d = new Date(ts)
+  const months = lang === 'sw' ? SHORT_MONTHS_SW : SHORT_MONTHS_EN
+  return `${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}`
+}
+
+export function formatKnowledgeReadTime(
+  minutes?: number | null,
+  rawLang: LanguageCode | KnowledgeLang = 'en',
+): string {
+  const lang = toKnowledgeLang(rawLang)
+  const mins =
+    Number.isFinite(Number(minutes)) && Number(minutes) >= 1
+      ? Math.round(Number(minutes))
+      : 5
+  return lang === 'sw' ? `Dakika ${mins} za kusoma` : `${mins} min read`
 }
 
 export function formatKnowledgeFileSize(bytes?: number | null): string {
@@ -298,26 +302,22 @@ function inferCleanExtension(
 }
 
 /**
- * Returns a localized, neutral format label and badge with zero raw filename leakage.
+ * Returns a localized (EN/SW), neutral format label and badge with zero raw filename leakage.
  */
 export function getKnowledgeFormatMeta(
   mimeType?: string | null,
   fileUrl?: string | null,
   fileName?: string | null,
-  lang: LanguageCode = 'en',
+  rawLang: LanguageCode | KnowledgeLang = 'en',
 ): KnowledgeFormatMeta {
+  const lang = toKnowledgeLang(rawLang)
   const ext = inferCleanExtension(mimeType, fileUrl, fileName)
 
   if (ext === 'pdf') {
     return {
       ext,
       badge: 'PDF',
-      formatLabel:
-        lang === 'sw'
-          ? 'Nyaraka ya PDF'
-          : lang === 'es'
-            ? 'Documento PDF'
-            : 'PDF Document',
+      formatLabel: lang === 'sw' ? 'Nyaraka ya PDF' : 'PDF Document',
       neutralFileName: 'document.pdf',
       isImage: false,
     }
@@ -326,12 +326,7 @@ export function getKnowledgeFormatMeta(
     return {
       ext,
       badge: ext.toUpperCase(),
-      formatLabel:
-        lang === 'sw'
-          ? 'Nyaraka ya Maandishi'
-          : lang === 'es'
-            ? 'Documento de Texto'
-            : 'Word Document',
+      formatLabel: lang === 'sw' ? 'Nyaraka ya Maandishi' : 'Word Document',
       neutralFileName: `document.${ext}`,
       isImage: false,
     }
@@ -340,12 +335,7 @@ export function getKnowledgeFormatMeta(
     return {
       ext,
       badge: ext.toUpperCase(),
-      formatLabel:
-        lang === 'sw'
-          ? 'Jedwali la Rejea'
-          : lang === 'es'
-            ? 'Hoja de Referencia'
-            : 'Reference Sheet',
+      formatLabel: lang === 'sw' ? 'Jedwali la Rejea' : 'Reference Sheet',
       neutralFileName: `reference-sheet.${ext}`,
       isImage: false,
     }
@@ -354,12 +344,7 @@ export function getKnowledgeFormatMeta(
     return {
       ext,
       badge: 'IMAGE',
-      formatLabel:
-        lang === 'sw'
-          ? 'Picha ya Rejea'
-          : lang === 'es'
-            ? 'Imagen de Referencia'
-            : 'Reference Visual',
+      formatLabel: lang === 'sw' ? 'Picha ya Rejea' : 'Reference Visual',
       neutralFileName: `visual.${ext}`,
       isImage: true,
     }
@@ -367,12 +352,7 @@ export function getKnowledgeFormatMeta(
   return {
     ext: 'file',
     badge: 'DOC',
-    formatLabel:
-      lang === 'sw'
-        ? 'Nyaraka ya Ziada'
-        : lang === 'es'
-          ? 'Documento de Apoyo'
-          : 'Supporting Document',
+    formatLabel: lang === 'sw' ? 'Nyaraka ya Ziada' : 'Supporting Document',
     neutralFileName: 'document',
     isImage: false,
   }
@@ -465,8 +445,10 @@ function normalizeAttachments(raw: unknown): KnowledgeAttachmentRecord[] {
     const labelsObj: Partial<Record<string, string>> = {}
     if (rec.labels && typeof rec.labels === 'object' && !Array.isArray(rec.labels)) {
       for (const [k, v] of Object.entries(rec.labels as Record<string, unknown>)) {
+        const cleanKey = k.toLowerCase()
+        if (cleanKey !== 'en' && cleanKey !== 'sw') continue
         if (typeof v === 'string' && v.trim() && !looksLikeRawFilenameOrPath(v)) {
-          labelsObj[k] = v.trim()
+          labelsObj[cleanKey] = v.trim()
         }
       }
     }
@@ -501,6 +483,8 @@ function normalizeTranslations(
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
   const out: Partial<Record<string, KnowledgeLocaleTranslation>> = {}
   for (const [locale, val] of Object.entries(raw as Record<string, unknown>)) {
+    const cleanLocale = locale.toLowerCase()
+    if (cleanLocale !== 'en' && cleanLocale !== 'sw') continue
     if (!val || typeof val !== 'object' || Array.isArray(val)) continue
     const rec = val as Record<string, unknown>
     const entry: KnowledgeLocaleTranslation = {}
@@ -631,25 +615,41 @@ export interface ResolvedKnowledgeArticle {
   published_at: string | null
   updated_at: string
   hasLocaleTranslation: boolean
+  needsAutoLocalization: boolean
 }
 
 /**
- * Resolves localized article fields for `lang` with automatic clean fallback to English,
- * resolves the prominent front-header image (`cover_image_url` -> first inline image ->
- * first image attachment), and strips all raw filenames / storage paths from public attachments.
+ * Resolves localized article fields for `en` or `sw` (reading `translations[lang]` first,
+ * then top-level columns, then alternate locale fallback), promotes the prominent 16:9
+ * front-header image (`cover_image_url` -> first inline image -> first image attachment),
+ * strips all raw filenames/paths, and signals whether a legacy DB row needs on-demand
+ * EN <-> SW localization.
  */
 export function resolveLocalizedArticle(
-  article: KnowledgeArticleRecord,
-  lang: LanguageCode,
+  rawArticle: KnowledgeArticleRecord,
+  rawLang: LanguageCode | KnowledgeLang,
 ): ResolvedKnowledgeArticle {
-  const tr = lang !== 'en' ? article.translations?.[lang] : undefined
-  const body =
+  const lang: KnowledgeLang = toKnowledgeLang(rawLang)
+  const otherLang: KnowledgeLang = lang === 'sw' ? 'en' : 'sw'
+
+  // Merge any cached on-demand translation before resolving
+  const article = getCachedArticleLocalization(rawArticle, lang)
+
+  const targetTr = article.translations?.[lang]
+  const otherTr = article.translations?.[otherLang]
+
+  const resolveTrBody = (tr?: KnowledgeLocaleTranslation): string =>
     tr?.body_content?.trim() ||
     (tr?.content_sections && tr.content_sections.length > 0
       ? sectionsToMarkdown(tr.content_sections)
-      : '') ||
-    article.body_content.trim() ||
-    sectionsToMarkdown(article.content_sections)
+      : '')
+
+  const baseBody =
+    article.body_content.trim() || sectionsToMarkdown(article.content_sections)
+  const targetBody = resolveTrBody(targetTr)
+  const otherBody = resolveTrBody(otherTr)
+
+  const body = targetBody || baseBody || otherBody
 
   const attachments: ResolvedKnowledgeAttachment[] = (article.attachments ?? []).map(
     (att) => {
@@ -665,20 +665,34 @@ export function resolveLocalizedArticle(
         att.file_name,
         'en',
       )
-      const langCandidate = lang !== 'en' ? att.labels?.[lang]?.trim() : undefined
-      const baseCandidate = att.label?.trim()
-      const cleanLang =
-        langCandidate && !looksLikeRawFilenameOrPath(langCandidate)
-          ? langCandidate
-          : ''
-      const cleanBase =
-        baseCandidate &&
-        !looksLikeRawFilenameOrPath(baseCandidate) &&
-        baseCandidate.toLowerCase() !== enFormatMeta.formatLabel.toLowerCase()
-          ? baseCandidate
-          : ''
-      const localizedLabel = cleanLang || cleanBase || formatMeta.formatLabel
-      const hasCustomLabel = Boolean(cleanLang || cleanBase)
+      const swFormatMeta = getKnowledgeFormatMeta(
+        att.mime_type,
+        att.file_url,
+        att.file_name,
+        'sw',
+      )
+
+      const isDefaultFormatLabel = (val: string) => {
+        const lower = val.toLowerCase()
+        return (
+          lower === enFormatMeta.formatLabel.toLowerCase() ||
+          lower === swFormatMeta.formatLabel.toLowerCase()
+        )
+      }
+
+      const pickClean = (candidate?: string | null): string => {
+        const trimmed = (candidate || '').trim()
+        if (!trimmed || looksLikeRawFilenameOrPath(trimmed)) return ''
+        if (isDefaultFormatLabel(trimmed)) return ''
+        return trimmed
+      }
+
+      const cleanTarget = pickClean(att.labels?.[lang])
+      const cleanBase = pickClean(att.label)
+      const cleanOther = pickClean(att.labels?.[otherLang])
+      const localizedLabel =
+        cleanTarget || cleanBase || cleanOther || formatMeta.formatLabel
+      const hasCustomLabel = Boolean(cleanTarget || cleanBase || cleanOther)
 
       return {
         id: att.id,
@@ -723,23 +737,60 @@ export function resolveLocalizedArticle(
     (a) => a.isImage && a.id !== promotedAttachmentId,
   )
 
+  const resolvedTitle =
+    targetTr?.title?.trim() || article.title.trim() || otherTr?.title?.trim() || ''
+  const resolvedSubtopic =
+    targetTr?.subtopic_tag?.trim() ||
+    article.subtopic_tag.trim() ||
+    otherTr?.subtopic_tag?.trim() ||
+    ''
+  const resolvedSummary =
+    targetTr?.summary?.trim() ||
+    article.summary.trim() ||
+    otherTr?.summary?.trim() ||
+    ''
+  const resolvedAuthority =
+    targetTr?.source_authority?.trim() ||
+    article.source_authority.trim() ||
+    otherTr?.source_authority?.trim() ||
+    ''
+  const resolvedChecklist =
+    targetTr?.checklist && targetTr.checklist.length > 0
+      ? targetTr.checklist
+      : article.checklist.length > 0
+        ? article.checklist
+        : otherTr?.checklist ?? []
+
+  const hasExplicitTargetTranslation = Boolean(
+    targetTr && (targetTr.title?.trim() || targetBody),
+  )
+
+  // Determine if this article's displayed prose is still in the opposite language
+  // (e.g. legacy DB entry saved before auto-translation existed).
+  const detectedDisplayedLang = detectKnowledgeLanguage(
+    `${resolvedTitle}\n${resolvedSummary}\n${body}`,
+  )
+  const needsAutoLocalization =
+    !hasExplicitTargetTranslation &&
+    detectedDisplayedLang !== lang &&
+    !article.id.startsWith('seed-')
+
   return {
     id: article.id,
     slug: article.slug,
     pillar: article.pillar,
-    title: tr?.title?.trim() || article.title,
-    subtopic_tag: tr?.subtopic_tag?.trim() || article.subtopic_tag,
-    summary: tr?.summary?.trim() || article.summary,
+    title: resolvedTitle,
+    subtopic_tag: resolvedSubtopic,
+    summary: resolvedSummary,
     body_content: body,
     content_sections:
-      tr?.content_sections && tr.content_sections.length > 0
-        ? tr.content_sections
-        : article.content_sections,
-    checklist:
-      tr?.checklist && tr.checklist.length > 0
-        ? tr.checklist
-        : article.checklist,
-    source_authority: tr?.source_authority?.trim() || article.source_authority,
+      targetTr?.content_sections && targetTr.content_sections.length > 0
+        ? targetTr.content_sections
+        : article.content_sections.length > 0
+          ? article.content_sections
+          : otherTr?.content_sections ?? [],
+    checklist: resolvedChecklist,
+    source_authority: resolvedAuthority,
     cover_image_url: article.cover_image_url,
     featured_image_url,
     featured_image_source,
@@ -750,7 +801,9 @@ export function resolveLocalizedArticle(
     status: article.status,
     published_at: article.published_at,
     updated_at: article.updated_at,
-    hasLocaleTranslation: Boolean(tr && (tr.title || tr.body_content || tr.summary)),
+    hasLocaleTranslation:
+      hasExplicitTargetTranslation || detectedDisplayedLang === lang,
+    needsAutoLocalization,
   }
 }
 
@@ -1444,20 +1497,34 @@ const SEED_BY_SLUG = new Map<string, KnowledgeArticleRecord>(
 )
 
 /**
- * Enriches DB rows with verified seed `translations` / `body_content` ONLY if
- * migration 20261203000002 has not yet backfilled those columns in Postgres.
+ * Enriches DB rows for seeded slugs with verified Kiswahili (`sw`) / `body_content`
+ * defaults whenever those fields are missing or blank in Postgres.
  */
 function hydrateSeedDefaultsIfEmpty(
   article: KnowledgeArticleRecord,
 ): KnowledgeArticleRecord {
   const seed = SEED_BY_SLUG.get(article.slug)
   if (!seed) return article
-  const hasTranslations =
-    article.translations && Object.keys(article.translations).length > 0
+  const existingSw = article.translations?.sw
+  const seedSw = seed.translations?.sw
+  const mergedSw =
+    existingSw && (existingSw.title?.trim() || existingSw.body_content?.trim())
+      ? {
+          ...seedSw,
+          ...existingSw,
+        }
+      : seedSw
+
+  const mergedTranslations: Partial<Record<string, KnowledgeLocaleTranslation>> = {
+    ...(article.translations ?? {}),
+    ...(mergedSw ? { sw: mergedSw } : {}),
+  }
+  delete mergedTranslations.es
+
   return {
     ...article,
     body_content: article.body_content.trim() || seed.body_content,
-    translations: hasTranslations ? article.translations : seed.translations,
+    translations: mergedTranslations,
   }
 }
 

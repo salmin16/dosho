@@ -13,17 +13,24 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import KnowledgeRichBody from '../components/KnowledgeRichBody'
-import { useActiveLanguage, type LanguageCode } from '../i18n'
+import { useActiveLanguage } from '../i18n'
 import {
   fetchPublishedKnowledgeArticleBySlug,
   fetchPublishedKnowledgeArticles,
   formatKnowledgeDate,
   formatKnowledgeFileSize,
+  formatKnowledgeReadTime,
   getLocalizedPillarMeta,
   isValidKnowledgePillar,
   KNOWLEDGE_UPDATED_EVENT,
   resolveLocalizedArticle,
 } from '../lib/knowledgeDesk'
+import {
+  localizePublishedKnowledgeArticle,
+  mergeArticleLocalization,
+  toKnowledgeLang,
+  type KnowledgeLang,
+} from '../lib/knowledgeTranslate'
 import type { KnowledgeArticleRecord, KnowledgePillar } from '../types/database'
 
 export interface KnowledgeBriefSearch {
@@ -55,7 +62,7 @@ export const Route = createFileRoute('/knowledge_/$slug')({
   component: KnowledgeArticleReaderPage,
 })
 
-function getReaderCopy(lang: LanguageCode) {
+function getReaderCopy(lang: KnowledgeLang) {
   if (lang === 'sw') {
     return {
       deskLabel: 'Dawati la Maarifa',
@@ -66,64 +73,16 @@ function getReaderCopy(lang: LanguageCode) {
       returnTo: (dest: string) => `Rudi kwenye ${dest}`,
       returnPrevious: 'Rudi ulipotoka',
       returnAdmin: 'Dashibodi ya Msimamizi',
-      returnBarEyebrow: 'Umemaliza Kusoma Taarifa Hii?',
-      returnBarSubtitle: (dest: string) =>
-        `Endelea pale ulipokuwa katika ${dest} bila kupoteza vichujio vyako.`,
-      returnBarSubtitlePrevious:
-        'Rudi moja kwa moja kwenye ukurasa uliokuwa ukitazama kabla ya kufungua taarifa hii.',
       published: 'Imechapishwa',
       lastVerified: 'Ilithibitishwa',
       authorityLabel: 'Mamlaka ya Rejea / Chanzo:',
-      minRead: 'dakika za kusoma',
       checklistTitle: 'Orodha Kuu ya Mahitaji na Hatua',
       downloadsTitle: 'Nyaraka za Ziada na Viambatisho',
       openAttachmentBtn: 'Fungua Kiambatisho',
       additionalVisualsLabel: 'Picha za Ziada za Rejea',
-      portalTitle: 'Uthibitisho Rasmi wa Mfumo:',
-      portalBody:
-        'Ada za kisheria, viwango vya mrabaha, muda wa uhuishaji na miongozo ya kisheria vinaongozwa na Matangazo rasmi ya Serikali. Hakiki masharti ya sasa moja kwa moja kupitia',
-      applyEyebrow: 'Tumia Mwongozo Huu Kwenye MineConnect',
-      opportunities: 'Gundua Fursa',
-      services: 'Tafuta Huduma za Kiufundi',
-      verification: 'Uthibitishaji Mara Moja',
       moreIn: (label: string) => `Zaidi katika ${label}`,
-      allPillars: 'Nguzo Zote',
-      readBrief: 'Soma taarifa',
-    }
-  }
-  if (lang === 'es') {
-    return {
-      deskLabel: 'Mesa de Conocimiento',
-      notFoundTitle: 'Artículo no encontrado',
-      notFoundBody:
-        'Esta guía o aviso del sector puede haber sido movido, renombrado o despublicado.',
-      returnDesk: 'Volver a Conocimiento',
-      returnTo: (dest: string) => `Volver a ${dest}`,
-      returnPrevious: 'Volver a donde estabas',
-      returnAdmin: 'Panel de Administración',
-      returnBarEyebrow: '¿Terminó de leer este informe?',
-      returnBarSubtitle: (dest: string) =>
-        `Regrese directamente a ${dest} conservando su vista y filtros activos.`,
-      returnBarSubtitlePrevious:
-        'Regrese directamente a la página donde se encontraba antes de abrir este informe.',
-      published: 'Publicado',
-      lastVerified: 'Verificado',
-      authorityLabel: 'Autoridad de Referencia:',
-      minRead: 'min de lectura',
-      checklistTitle: 'Lista de Requisitos Clave',
-      downloadsTitle: 'Documentos de Apoyo y Adjuntos',
-      openAttachmentBtn: 'Abrir Adjunto',
-      additionalVisualsLabel: 'Imágenes de Referencia Adicionales',
-      portalTitle: 'Confirmación Oficial del Portal:',
-      portalBody:
-        'Las tarifas legales, regalías, plazos de renovación y directivas se rigen por Avisos Oficiales del Gobierno. Confirme las condiciones vigentes directamente en',
-      applyEyebrow: 'Aplique Esta Guía en MineConnect',
-      opportunities: 'Explorar Oportunidades',
-      services: 'Servicios Técnicos',
-      verification: 'Verificación Única',
-      moreIn: (label: string) => `Más en ${label}`,
-      allPillars: 'Todos los Pilares',
-      readBrief: 'Leer informe',
+      readBrief: 'Soma Taarifa',
+      readGuide: 'Soma Mwongozo',
     }
   }
   return {
@@ -135,29 +94,16 @@ function getReaderCopy(lang: LanguageCode) {
     returnTo: (dest: string) => `Return to ${dest}`,
     returnPrevious: 'Return to where you were',
     returnAdmin: 'Admin Dashboard',
-    returnBarEyebrow: 'Finished Reading This Brief?',
-    returnBarSubtitle: (dest: string) =>
-      `Head straight back to ${dest} with your active browsing view preserved.`,
-    returnBarSubtitlePrevious:
-      'Head straight back to the page you were viewing before opening this brief.',
     published: 'Published',
     lastVerified: 'Last Verified',
     authorityLabel: 'Issuing / Reference Authority:',
-    minRead: 'min read',
     checklistTitle: 'Key Checklist & Requirements',
     downloadsTitle: 'Supporting Documents & Attachments',
     openAttachmentBtn: 'Open Attachment',
     additionalVisualsLabel: 'Additional Reference Visuals',
-    portalTitle: 'Official Portal Confirmation:',
-    portalBody:
-      'Statutory fees, royalty schedules, renewal deadlines, and regulatory directives are subject to official Government Notices. Always confirm live terms directly on',
-    applyEyebrow: 'Apply This Guidance on MineConnect',
-    opportunities: 'Browse Opportunities',
-    services: 'Find Technical Services',
-    verification: 'One-Time Verification',
     moreIn: (label: string) => `More in ${label}`,
-    allPillars: 'All Pillars',
-    readBrief: 'Read brief',
+    readBrief: 'Read Brief',
+    readGuide: 'Read Guide',
   }
 }
 
@@ -201,7 +147,7 @@ function resolveReturnTarget({
   sameOriginRef?: string
   currentSlug: string
   articlePillar?: KnowledgePillar
-  lang: LanguageCode
+  lang: KnowledgeLang
   copy: ReturnType<typeof getReaderCopy>
 }): ReturnTargetInfo {
   const safeFrom =
@@ -347,7 +293,7 @@ function KnowledgeArticleReaderPage() {
   const { slug } = Route.useParams()
   const search = Route.useSearch()
   const router = useRouter()
-  const lang = useActiveLanguage()
+  const lang = toKnowledgeLang(useActiveLanguage())
   const copy = useMemo(() => getReaderCopy(lang), [lang])
 
   const [rawArticle, setRawArticle] = useState<KnowledgeArticleRecord | null>(null)
@@ -412,6 +358,53 @@ function KnowledgeArticleReaderPage() {
     () => rawRelated.map((r) => resolveLocalizedArticle(r, lang)),
     [rawRelated, lang],
   )
+
+  // Automatically localize legacy published DB article if missing `translations[lang]` (EN <-> SW)
+  useEffect(() => {
+    if (!rawArticle || !article?.needsAutoLocalization) return
+    let active = true
+    void localizePublishedKnowledgeArticle(rawArticle, lang).then((res) => {
+      if (!active || !res.ok) return
+      setRawArticle((prev) =>
+        prev && prev.id === rawArticle.id
+          ? mergeArticleLocalization(prev, res)
+          : prev,
+      )
+    })
+    return () => {
+      active = false
+    }
+  }, [rawArticle, article?.needsAutoLocalization, lang])
+
+  // Automatically localize related cards if missing `translations[lang]`
+  useEffect(() => {
+    const missingRelated = rawRelated.filter(
+      (r) => resolveLocalizedArticle(r, lang).needsAutoLocalization,
+    )
+    if (missingRelated.length === 0) return
+    let active = true
+    void Promise.all(
+      missingRelated.map(async (item) => ({
+        id: item.id,
+        res: await localizePublishedKnowledgeArticle(item, lang),
+      })),
+    ).then((results) => {
+      if (!active) return
+      const byId = new Map(
+        results.filter((r) => r.res.ok).map((r) => [r.id, r.res]),
+      )
+      if (byId.size === 0) return
+      setRawRelated((prev) =>
+        prev.map((item) => {
+          const hit = byId.get(item.id)
+          return hit ? mergeArticleLocalization(item, hit) : item
+        }),
+      )
+    })
+    return () => {
+      active = false
+    }
+  }, [rawRelated, lang])
 
   const returnTarget = useMemo(
     () =>
@@ -605,7 +598,7 @@ function KnowledgeArticleReaderPage() {
                   )}
                   <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-medium text-[#57534E] tabular-nums">
                     <Clock size={12} />
-                    {article.read_time_minutes} {copy.minRead}
+                    {formatKnowledgeReadTime(article.read_time_minutes, lang)}
                   </span>
                 </div>
               )}
@@ -785,7 +778,7 @@ function KnowledgeArticleReaderPage() {
                     </div>
                   </div>
                   <span className="mt-3 inline-flex items-center gap-1 px-5 pb-5 text-xs font-semibold text-[#1C1917] group-hover:text-[#B85D19]">
-                    <span>{copy.readBrief}</span>
+                    <span>{isNews ? copy.readBrief : copy.readGuide}</span>
                     <ArrowRight size={12} />
                   </span>
                 </Link>

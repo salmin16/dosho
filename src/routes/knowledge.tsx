@@ -19,10 +19,11 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
-import { useActiveLanguage, type LanguageCode } from '../i18n'
+import { useActiveLanguage } from '../i18n'
 import {
   fetchPublishedKnowledgeArticles,
   formatKnowledgeDate,
+  formatKnowledgeReadTime,
   getLocalizedPillarMeta,
   isValidKnowledgePillar,
   KNOWLEDGE_PILLAR_ORDER,
@@ -30,6 +31,12 @@ import {
   resolveLocalizedArticle,
   type ResolvedKnowledgeArticle,
 } from '../lib/knowledgeDesk'
+import {
+  localizePublishedKnowledgeArticle,
+  mergeArticleLocalization,
+  toKnowledgeLang,
+  type KnowledgeLang,
+} from '../lib/knowledgeTranslate'
 import type { KnowledgeArticleRecord, KnowledgePillar } from '../types/database'
 
 export interface KnowledgeIndexSearch {
@@ -72,7 +79,7 @@ const PILLAR_ICONS: Record<KnowledgePillar, typeof BookOpen> = {
   sector_news: Newspaper,
 }
 
-function getKnowledgeUiCopy(lang: LanguageCode) {
+function getKnowledgeUiCopy(lang: KnowledgeLang) {
   if (lang === 'sw') {
     return {
       eyebrow: 'Dawati la Maarifa na Habari za Sekta · MineConnect',
@@ -93,7 +100,6 @@ function getKnowledgeUiCopy(lang: LanguageCode) {
       clearSearch: 'Futa utafutaji',
       published: 'Imechapishwa',
       lastVerified: 'Ilithibitishwa',
-      minRead: 'dakika za kusoma',
       readBrief: 'Soma Taarifa',
       readGuide: 'Soma Mwongozo',
       checklistPoints: (n: number) => `Inajumuisha Orodha ya Hatua ${n}`,
@@ -119,52 +125,6 @@ function getKnowledgeUiCopy(lang: LanguageCode) {
       verification: 'Uthibitishaji',
     }
   }
-  if (lang === 'es') {
-    return {
-      eyebrow: 'Mesa de Conocimiento y Noticias Mineras · MineConnect',
-      heroLead: 'Licencias, cumplimiento, educación y ',
-      heroAccent: 'avisos del sector',
-      heroSubtitle:
-        'Cuatro pilares estructurados para mineros, titulares de licencias, contratistas técnicos, estudiantes e inversores en Tanzania—separando guías legales permanentes de comunicados fechados.',
-      accountVerification: 'Verificación de Cuenta',
-      referenceEyebrow: 'Referencias Oficiales y Portal Minero',
-      referenceHeading: 'Alcance Regulatorio y Verificación de Cuenta',
-      advisoryTitle: 'Aviso de Referencia:',
-      advisoryBodyPrefix:
-        'Las tarifas legales, regalías, cuotas de reserva de oro y formularios de licencia se rigen por la Ley Minera (Cap. 123) y los Avisos Oficiales del Gobierno. Confirme las tarifas vigentes directamente en',
-      advisoryBodySuffix: 'antes de presentar solicitudes o remitir pagos.',
-      allPillars: 'Todos los Pilares',
-      searchPlaceholder: 'Buscar PML, GePG, regalías, UDSM, TMIC...',
-      searchAria: 'Buscar guías y noticias mineras',
-      clearSearch: 'Limpiar búsqueda',
-      published: 'Publicado',
-      lastVerified: 'Verificado',
-      minRead: 'min de lectura',
-      readBrief: 'Leer Aviso',
-      readGuide: 'Leer Guía',
-      checklistPoints: (n: number) => `Incluye lista de ${n} puntos`,
-      attachmentsCount: (n: number) =>
-        n === 1 ? '1 documento descargable' : `${n} documentos descargables`,
-      pillarLabel: (num: string) => `Pilar ${num}`,
-      viewAllIn: (label: string) => `Ver todo en ${label}`,
-      backAllPillars: '← Todos los Pilares',
-      briefsCount: (n: number) => (n === 1 ? '1 informe' : `${n} informes`),
-      emptyTitle: 'No se encontraron resultados',
-      emptyBody:
-        'Pruebe con otro término de búsqueda o vuelva a Todos los Pilares para explorar todas las guías y noticias.',
-      resetFilters: 'Restablecer Filtros',
-      emptyPillar: (label: string) =>
-        `Actualmente no hay publicaciones en ${label}.`,
-      ctaEyebrow: 'De la Preparación Regulatoria a Operaciones Reales',
-      ctaHeading:
-        '¿Listo para conectar con contrapartes mineras verificadas en Tanzania?',
-      ctaBody:
-        'Explore oportunidades verificadas, contrate servicios técnicos acreditados o complete su verificación única de cuenta.',
-      opportunities: 'Oportunidades',
-      services: 'Servicios Técnicos',
-      verification: 'Verificación',
-    }
-  }
   return {
     eyebrow: 'MineConnect Knowledge & Sector Desk',
     heroLead: 'Licensing, compliance, education & ',
@@ -184,7 +144,6 @@ function getKnowledgeUiCopy(lang: LanguageCode) {
     clearSearch: 'Clear search',
     published: 'Published',
     lastVerified: 'Last Verified',
-    minRead: 'min read',
     readBrief: 'Read Brief',
     readGuide: 'Read Guide',
     checklistPoints: (n: number) => `Includes ${n}-Point Action Checklist`,
@@ -271,16 +230,19 @@ function KnowledgeCardHeaderBanner({
 }
 
 function KnowledgeArticleCard({
-  article,
-  lang,
-  copy,
+  rawArticle,
   returnFrom,
 }: {
-  article: ResolvedKnowledgeArticle
-  lang: LanguageCode
-  copy: ReturnType<typeof getKnowledgeUiCopy>
+  rawArticle: KnowledgeArticleRecord
   returnFrom: string
 }) {
+  // Subscribe directly to the main dashboard's active language (en | sw)
+  const lang = toKnowledgeLang(useActiveLanguage())
+  const copy = useMemo(() => getKnowledgeUiCopy(lang), [lang])
+  const article = useMemo(
+    () => resolveLocalizedArticle(rawArticle, lang),
+    [rawArticle, lang],
+  )
   const meta = getLocalizedPillarMeta(article.pillar, lang)
   const isNews = meta.isDatedNews
   const displayDate = formatKnowledgeDate(
@@ -289,9 +251,11 @@ function KnowledgeArticleCard({
       : article.updated_at || article.published_at,
     lang,
   )
+  const readTimeLabel = formatKnowledgeReadTime(article.read_time_minutes, lang)
 
   return (
     <article
+      data-language={lang}
       className={`group flex w-full max-w-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl border transition hover:border-[#B85D19]/70 hover:shadow-sm ${
         isNews
           ? 'border-[#DFC9A4] bg-[#FBF7F0]'
@@ -382,9 +346,7 @@ function KnowledgeArticleCard({
           )}
           <div className="mt-1.5 flex items-center gap-1 font-mono text-[10.5px] text-[#57534E] tabular-nums">
             <Clock size={11} className="shrink-0" />
-            <span>
-              {article.read_time_minutes} {copy.minRead}
-            </span>
+            <span>{readTimeLabel}</span>
           </div>
         </div>
 
@@ -404,13 +366,13 @@ function KnowledgeArticleCard({
 
 /**
  * Four-Pillar Mining Knowledge, Licensing, Education & Sector News Desk.
- * Reactive to Language Selector via `useActiveLanguage()` and strictly isolated
- * from background live market/FX price ticks.
+ * Reactive to the main dashboard Language Selector (`en` / `sw`) via `useActiveLanguage()`
+ * and strictly isolated from background live market/FX price ticks.
  */
 function KnowledgeDeskPage() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const lang = useActiveLanguage()
+  const lang = toKnowledgeLang(useActiveLanguage())
   const copy = useMemo(() => getKnowledgeUiCopy(lang), [lang])
 
   const [articles, setArticles] = useState<KnowledgeArticleRecord[]>([])
@@ -501,6 +463,38 @@ function KnowledgeDeskPage() {
     [articles, lang],
   )
 
+  // Automatically localize any legacy published DB article missing `translations[lang]` (EN <-> SW)
+  useEffect(() => {
+    const missing = resolvedEntries
+      .filter(({ resolved }) => resolved.needsAutoLocalization)
+      .map(({ raw }) => raw)
+    if (missing.length === 0) return
+
+    let active = true
+    void Promise.all(
+      missing.map(async (item) => {
+        const res = await localizePublishedKnowledgeArticle(item, lang)
+        return { id: item.id, res }
+      }),
+    ).then((results) => {
+      if (!active) return
+      const byId = new Map(
+        results.filter((r) => r.res.ok).map((r) => [r.id, r.res]),
+      )
+      if (byId.size === 0) return
+      setArticles((prev) =>
+        prev.map((art) => {
+          const hit = byId.get(art.id)
+          return hit ? mergeArticleLocalization(art, hit) : art
+        }),
+      )
+    })
+
+    return () => {
+      active = false
+    }
+  }, [resolvedEntries, lang])
+
   const normalizedQuery = query.trim().toLowerCase()
 
   const searchFiltered = useMemo(
@@ -530,14 +524,14 @@ function KnowledgeDeskPage() {
   }, [searchFiltered])
 
   const articlesByPillar = useMemo(() => {
-    const grouped: Record<KnowledgePillar, ResolvedKnowledgeArticle[]> = {
+    const grouped: Record<KnowledgePillar, KnowledgeArticleRecord[]> = {
       madini_licensing: [],
       compliance_trade: [],
       mining_education: [],
       sector_news: [],
     }
-    for (const { resolved } of searchFiltered) {
-      grouped[resolved.pillar].push(resolved)
+    for (const { raw } of searchFiltered) {
+      grouped[raw.pillar].push(raw)
     }
     grouped.sector_news.sort((a, b) => {
       const tA = Date.parse(a.published_at || a.updated_at) || 0
@@ -755,12 +749,10 @@ function KnowledgeDeskPage() {
                             : 'md:grid-cols-2 xl:grid-cols-3'
                       }`}
                     >
-                      {items.map((article) => (
+                      {items.map((rawArticle) => (
                         <KnowledgeArticleCard
-                          key={article.id}
-                          article={article}
-                          lang={lang}
-                          copy={copy}
+                          key={rawArticle.id}
+                          rawArticle={rawArticle}
                           returnFrom={currentContextPath}
                         />
                       ))}
@@ -806,12 +798,10 @@ function KnowledgeDeskPage() {
                 </div>
               ) : (
                 <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-                  {activeSinglePillarItems.map((article) => (
+                  {activeSinglePillarItems.map((rawArticle) => (
                     <KnowledgeArticleCard
-                      key={article.id}
-                      article={article}
-                      lang={lang}
-                      copy={copy}
+                      key={rawArticle.id}
+                      rawArticle={rawArticle}
                       returnFrom={currentContextPath}
                     />
                   ))}

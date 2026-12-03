@@ -39,7 +39,7 @@ import {
   X,
 } from 'lucide-react'
 import KnowledgeRichBody from './KnowledgeRichBody'
-import { LANGUAGES, useActiveLanguage, type LanguageCode } from '../i18n'
+import { useActiveLanguage } from '../i18n'
 import {
   adminDeleteKnowledgeArticle,
   adminSaveKnowledgeArticle,
@@ -61,6 +61,9 @@ import {
 import {
   autoTranslateKnowledgeEntry,
   detectKnowledgeLanguage,
+  KNOWLEDGE_LANGUAGES,
+  toKnowledgeLang,
+  type KnowledgeLang,
 } from '../lib/knowledgeTranslate'
 import type {
   KnowledgeArticleRecord,
@@ -90,21 +93,21 @@ interface EditorDraft {
   cover_image_url: string | null
   cover_storage_path: string | null
   attachments: KnowledgeAttachmentRecord[]
-  /** Single-input primary content written once by the Admin in any language. */
+  /** Single-input primary content written once by the Admin in English or Kiswahili. */
   primary: LocaleFieldsDraft
   /** True once the Admin modifies any primary text field or attachment label. */
   primaryDirty: boolean
   /** Optional explicit override when Admin wants to force the written source language. */
-  sourceLangOverride: LanguageCode | null
-  /** Stored / previewed localized versions (EN / SW / ES) for the collapsed fine-tune drawer. */
-  locales: Record<LanguageCode, LocaleFieldsDraft>
+  sourceLangOverride: KnowledgeLang | null
+  /** Stored / previewed localized versions (EN / SW) for the collapsed fine-tune drawer. */
+  locales: Record<KnowledgeLang, LocaleFieldsDraft>
   /** Locales manually edited inside the collapsed "Edit Auto-Translations" drawer. */
-  manualOverrides: Partial<Record<LanguageCode, boolean>>
+  manualOverrides: Partial<Record<KnowledgeLang, boolean>>
   /** Per-attachment primary label written by the Admin in the primary language. */
   primaryAttachmentLabels: Record<string, string>
 }
 
-const ALL_LANGS: readonly LanguageCode[] = ['en', 'sw', 'es']
+const ALL_LANGS: readonly KnowledgeLang[] = ['en', 'sw']
 
 function todayDateInput(): string {
   return new Date().toISOString().slice(0, 10)
@@ -133,8 +136,8 @@ function parseChecklistLines(raw: string): string[] {
     .filter(Boolean)
 }
 
-function getLangDisplayName(code: LanguageCode): string {
-  return LANGUAGES.find((l) => l.code === code)?.label ?? code.toUpperCase()
+function getLangDisplayName(code: KnowledgeLang): string {
+  return KNOWLEDGE_LANGUAGES.find((l) => l.code === code)?.label ?? code.toUpperCase()
 }
 
 function createEmptyDraft(pillar: KnowledgePillar = 'madini_licensing'): EditorDraft {
@@ -162,7 +165,6 @@ function createEmptyDraft(pillar: KnowledgePillar = 'madini_licensing'): EditorD
     locales: {
       en: emptyLocaleFields(),
       sw: emptyLocaleFields(),
-      es: emptyLocaleFields(),
     },
     manualOverrides: {},
     primaryAttachmentLabels: {},
@@ -171,7 +173,7 @@ function createEmptyDraft(pillar: KnowledgePillar = 'madini_licensing'): EditorD
 
 function draftFromArticle(
   article: KnowledgeArticleRecord,
-  preferredLang: LanguageCode,
+  preferredLang: KnowledgeLang,
 ): EditorDraft {
   const dateSource = article.published_at || article.updated_at
   const parsedDate =
@@ -179,55 +181,56 @@ function draftFromArticle(
       ? new Date(dateSource).toISOString().slice(0, 10)
       : todayDateInput()
 
+  const enTr = article.translations?.en
   const enBody =
-    article.body_content.trim() || sectionsToMarkdown(article.content_sections)
+    enTr?.body_content?.trim() ||
+    article.body_content.trim() ||
+    sectionsToMarkdown(article.content_sections)
 
   const enFields: LocaleFieldsDraft = {
-    title: article.title,
-    subtopic_tag: article.subtopic_tag,
-    summary: article.summary,
+    title: enTr?.title?.trim() || article.title,
+    subtopic_tag: enTr?.subtopic_tag?.trim() || article.subtopic_tag,
+    summary: enTr?.summary?.trim() || article.summary,
     body_content: enBody,
-    source_authority: article.source_authority,
-    checklistText: article.checklist.join('\n'),
+    source_authority: enTr?.source_authority?.trim() || article.source_authority,
+    checklistText: (enTr?.checklist && enTr.checklist.length > 0
+      ? enTr.checklist
+      : article.checklist
+    ).join('\n'),
   }
 
-  const buildSecondaryLocale = (
-    code: Exclude<LanguageCode, 'en'>,
-  ): LocaleFieldsDraft => {
-    const tr = article.translations?.[code]
-    if (!tr) return emptyLocaleFields()
-    return {
-      title: tr.title ?? '',
-      subtopic_tag: tr.subtopic_tag ?? '',
-      summary: tr.summary ?? '',
-      body_content:
-        tr.body_content ??
-        (tr.content_sections ? sectionsToMarkdown(tr.content_sections) : ''),
-      source_authority: tr.source_authority ?? '',
-      checklistText: (tr.checklist ?? []).join('\n'),
-    }
-  }
+  const swTr = article.translations?.sw
+  const swFields: LocaleFieldsDraft = swTr
+    ? {
+        title: swTr.title ?? '',
+        subtopic_tag: swTr.subtopic_tag ?? '',
+        summary: swTr.summary ?? '',
+        body_content:
+          swTr.body_content ??
+          (swTr.content_sections ? sectionsToMarkdown(swTr.content_sections) : ''),
+        source_authority: swTr.source_authority ?? '',
+        checklistText: (swTr.checklist ?? []).join('\n'),
+      }
+    : emptyLocaleFields()
 
-  const locales: Record<LanguageCode, LocaleFieldsDraft> = {
+  const locales: Record<KnowledgeLang, LocaleFieldsDraft> = {
     en: enFields,
-    sw: buildSecondaryLocale('sw'),
-    es: buildSecondaryLocale('es'),
+    sw: swFields,
   }
 
-  // Open the single-input composer prefilled in the Admin's active dashboard language if available, else English.
-  const initialLang: LanguageCode =
-    preferredLang !== 'en' &&
-    locales[preferredLang].title.trim() &&
-    locales[preferredLang].body_content.trim()
-      ? preferredLang
+  const initialLang: KnowledgeLang =
+    preferredLang === 'sw' &&
+    locales.sw.title.trim() &&
+    locales.sw.body_content.trim()
+      ? 'sw'
       : 'en'
 
   const primaryAttachmentLabels: Record<string, string> = {}
   for (const att of article.attachments ?? []) {
     primaryAttachmentLabels[att.id] =
-      initialLang === 'en'
-        ? att.label
-        : att.labels?.[initialLang]?.trim() || att.label
+      initialLang === 'sw'
+        ? att.labels?.sw?.trim() || att.label
+        : att.labels?.en?.trim() || att.label
   }
 
   return {
@@ -255,20 +258,20 @@ export interface AdminKnowledgeTabProps {
 }
 
 /**
- * Single-Input Admin Publisher with Automatic Multi-Language Conversion (EN · SW · ES)
+ * Single-Input Admin Publisher with Automatic Bilingual Conversion (EN <-> SW)
  * for the Four-Pillar Knowledge & News Desk.
- * Admin writes once in any language; on save/publish, MineConnect detects the written language
- * and converts headline, summary, Markdown body, checklist, and attachment labels across all
- * active platform languages while keeping an optional collapsed manual override panel.
+ * Admin writes once in English or Kiswahili; on save/publish, MineConnect detects
+ * the written language and automatically translates headline, summary, Markdown body,
+ * checklist, and attachment labels into the other language, with an optional collapsed
+ * fine-tuning panel.
  * Strictly isolated from background live market/FX price ticks (`useActiveLanguage()` + `React.memo`).
  */
 const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
   onFeedback,
 }: AdminKnowledgeTabProps) {
-  const uiLang = useActiveLanguage()
+  const uiLang = toKnowledgeLang(useActiveLanguage())
   const ui = useCallback(
-    (en: string, sw: string, es: string) =>
-      uiLang === 'sw' ? sw : uiLang === 'es' ? es : en,
+    (en: string, sw: string) => (uiLang === 'sw' ? sw : en),
     [uiLang],
   )
 
@@ -287,7 +290,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
   const [editorError, setEditorError] = useState<string | null>(null)
   const [translationNotice, setTranslationNotice] = useState<string | null>(null)
   const [showManualTranslations, setShowManualTranslations] = useState(false)
-  const [overrideLang, setOverrideLang] = useState<LanguageCode>('sw')
+  const [overrideLang, setOverrideLang] = useState<KnowledgeLang>('sw')
   const [uploadingCover, setUploadingCover] = useState(false)
   const [uploadingInline, setUploadingInline] = useState(false)
   const [uploadingAttachment, setUploadingAttachment] = useState(false)
@@ -351,7 +354,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
     })
   }, [articles, pillarFilter, statusFilter, search, uiLang])
 
-  const detectedSourceLang = useMemo<LanguageCode>(() => {
+  const detectedSourceLang = useMemo<KnowledgeLang>(() => {
     if (!editor) return 'en'
     if (editor.sourceLangOverride) return editor.sourceLangOverride
     const sample = `${editor.primary.title}\n${editor.primary.summary}\n${editor.primary.body_content}`.trim()
@@ -395,7 +398,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
   }
 
   const updateOverrideLocaleField = (
-    locale: LanguageCode,
+    locale: KnowledgeLang,
     field: keyof LocaleFieldsDraft,
     value: string,
   ) => {
@@ -418,7 +421,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
     })
   }
 
-  const handleResetLocaleOverride = (locale: LanguageCode) => {
+  const handleResetLocaleOverride = (locale: KnowledgeLang) => {
     setEditor((prev) => {
       if (!prev) return prev
       const nextOverrides = { ...prev.manualOverrides }
@@ -517,9 +520,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
       for (const file of files) {
         const res = await uploadKnowledgeAttachment(file)
         if (res.error || !res.attachment) {
-          setEditorError(
-            res.error || 'Could not upload supporting document.',
-          )
+          setEditorError(res.error || 'Could not upload supporting document.')
           break
         }
         uploaded.push(res.attachment)
@@ -582,7 +583,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
   const handleOverrideAttachmentLabelChange = (
     attId: string,
-    locale: LanguageCode,
+    locale: KnowledgeLang,
     nextLabel: string,
   ) => {
     setEditor((prev) => {
@@ -609,8 +610,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
   }
 
   /**
-   * Generates or refreshes auto-translations inside the collapsed fine-tuning panel
-   * so the Admin can preview or polish EN / SW / ES before saving.
+   * Generates or refreshes auto-translations (EN <-> SW) inside the collapsed
+   * fine-tuning panel so the Admin can inspect or polish before saving.
    */
   const handleGenerateTranslationsPreview = async () => {
     if (!editor) return
@@ -622,7 +623,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
         ui(
           'Enter a headline (at least 5 characters) and body content before generating translations.',
           'Weka kichwa cha habari (angalau herufi 5) na maudhui kabla ya kutengeneza tafsiri.',
-          'Ingrese un título (mínimo 5 caracteres) y contenido antes de generar traducciones.',
         ),
       )
       return
@@ -652,7 +652,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
       setEditor((prev) => {
         if (!prev) return prev
-        const nextLocales: Record<LanguageCode, LocaleFieldsDraft> = {
+        const nextLocales: Record<KnowledgeLang, LocaleFieldsDraft> = {
           ...prev.locales,
         }
         for (const code of ALL_LANGS) {
@@ -673,13 +673,13 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
         const nextAttachments = prev.attachments.map((att) => {
           const translatedLabels = res.attachmentLabels[att.id] ?? {}
-          const mergedLabels: Partial<Record<string, string>> = {
-            ...(att.labels ?? {}),
-          }
+          const mergedLabels: Partial<Record<string, string>> = {}
           for (const code of ALL_LANGS) {
             if (code === sourceLang || !prev.manualOverrides[code]) {
               const candidate = translatedLabels[code]?.trim()
               if (candidate) mergedLabels[code] = candidate
+            } else if (att.labels?.[code]?.trim()) {
+              mergedLabels[code] = att.labels[code]
             }
           }
           return {
@@ -703,18 +703,16 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
       if (res.ok) {
         setTranslationNotice(
           ui(
-            `Auto-translations generated from ${getLangDisplayName(res.sourceLang)} into EN · SW · ES. Review or customize below.`,
-            `Tafsiri za kiotomatiki zimetengenezwa kutoka ${getLangDisplayName(res.sourceLang)} kwenda EN · SW · ES. Hakiki au hariri hapa chini.`,
-            `Traducciones generadas desde ${getLangDisplayName(res.sourceLang)} a EN · SW · ES. Revise o ajuste abajo.`,
+            `Auto-translation generated from ${getLangDisplayName(res.sourceLang)} into English & Kiswahili. Review or customize below.`,
+            `Tafsiri ya kiotomatiki imetengenezwa kutoka ${getLangDisplayName(res.sourceLang)} kwenda Kiingereza na Kiswahili. Hakiki au hariri hapa chini.`,
           ),
         )
       } else {
         setTranslationNotice(
           res.error ||
             ui(
-              'Auto-translation service is temporarily unreachable. You can edit languages manually below or save now.',
-              'Huduma ya tafsiri ya kiotomatiki haipatikani kwa sasa. Unaweza kuhariri lugha hapa chini au kuhifadhi sasa.',
-              'El servicio de traducción automática no está disponible temporalmente. Puede editar manualmente abajo o guardar ahora.',
+              'Auto-translation service is temporarily unreachable. You can edit the translation manually below or save now.',
+              'Huduma ya tafsiri ya kiotomatiki haipatikani kwa sasa. Unaweza kuhariri tafsiri hapa chini au kuhifadhi sasa.',
             ),
         )
       }
@@ -734,7 +732,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
         ui(
           'Headline / title is required (at least 5 characters).',
           'Kichwa cha habari kinahitajika (angalau herufi 5).',
-          'El título es obligatorio (mínimo 5 caracteres).',
         ),
       )
       return
@@ -744,7 +741,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
         ui(
           'Article body content is required before publishing.',
           'Maudhui ya makala yanahitajika kabla ya kuchapisha.',
-          'El contenido del artículo es obligatorio antes de publicar.',
         ),
       )
       return
@@ -753,9 +749,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
     const sourceLang = detectedSourceLang
     const primaryChecklist = parseChecklistLines(editor.primary.checklistText)
 
-    // Determine which languages need automatic translation on save:
-    // - Always translate any non-source language that has not been manually customized when primary content changed
-    //   OR when that locale is still blank.
     const localesToAutoTranslate = ALL_LANGS.filter((code) => {
       if (code === sourceLang) return false
       if (editor.manualOverrides[code]) return false
@@ -767,10 +760,9 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
     setSavingPhase(localesToAutoTranslate.length > 0 ? 'translating' : 'saving')
 
     try {
-      let resolvedLocales: Record<LanguageCode, LocaleFieldsDraft> = {
+      const resolvedLocales: Record<KnowledgeLang, LocaleFieldsDraft> = {
         en: { ...editor.locales.en },
         sw: { ...editor.locales.sw },
-        es: { ...editor.locales.es },
       }
       resolvedLocales[sourceLang] = { ...editor.primary }
 
@@ -779,16 +771,18 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
           const primaryLabel = (
             editor.primaryAttachmentLabels[att.id] ?? att.label
           ).trim()
+          const nextLabels: Partial<Record<string, string>> = {}
+          if (att.labels?.en?.trim()) nextLabels.en = att.labels.en.trim()
+          if (att.labels?.sw?.trim()) nextLabels.sw = att.labels.sw.trim()
+          if (primaryLabel) nextLabels[sourceLang] = primaryLabel
+
           return {
             ...att,
             label:
               sourceLang === 'en'
                 ? primaryLabel || att.label
-                : att.labels?.en?.trim() || att.label || primaryLabel,
-            labels: {
-              ...(att.labels ?? {}),
-              ...(primaryLabel ? { [sourceLang]: primaryLabel } : {}),
-            },
+                : nextLabels.en || att.label || primaryLabel,
+            labels: nextLabels,
           }
         })
 
@@ -831,7 +825,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
         resolvedAttachments = resolvedAttachments.map((att) => {
           const attLabels = trRes.attachmentLabels[att.id] ?? {}
           const mergedLabels: Partial<Record<string, string>> = {
-            ...(att.labels ?? {}),
+            ...(att.labels?.en ? { en: att.labels.en } : {}),
+            ...(att.labels?.sw ? { sw: att.labels.sw } : {}),
           }
           for (const code of localesToAutoTranslate) {
             const candidate = attLabels[code]?.trim()
@@ -847,13 +842,12 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
       setSavingPhase('saving')
 
-      // Primary English record stored in top-level columns (clean fallback if EN is still blank)
       const enLoc = hasLocaleContent(resolvedLocales.en)
         ? resolvedLocales.en
         : editor.primary
 
       const translations: Partial<Record<string, KnowledgeLocaleTranslation>> = {}
-      for (const code of ['sw', 'es'] as const) {
+      for (const code of ALL_LANGS) {
         const loc = resolvedLocales[code]
         const checklist = parseChecklistLines(loc.checklistText)
         const tr: KnowledgeLocaleTranslation = {}
@@ -907,26 +901,24 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
       const translationSuffix = didAutoTranslate
         ? autoTranslatedOk
           ? ui(
-              ' · Auto-translated to EN · SW · ES',
-              ' · Imetafsiriwa kiotomatiki kwa EN · SW · ES',
-              ' · Traducido automáticamente a EN · SW · ES',
+              ' · Auto-translated (EN · SW)',
+              ' · Imetafsiriwa kiotomatiki (EN · SW)',
             )
           : ui(
               ' · Saved (auto-translation will retry on next save)',
               ' · Imehifadhiwa (tafsiri ya kiotomatiki itajaribu tena utakapohifadhi)',
-              ' · Guardado (la traducción automática se reintentará al guardar)',
             )
         : ''
 
       onFeedback({
         type: 'success',
         message: editor.id
-          ? `${ui('Updated', 'Imesasishwa', 'Actualizado')} "${displaySavedTitle}" (${
+          ? `${ui('Updated', 'Imesasishwa')} "${displaySavedTitle}" (${
               res.article.status === 'published'
-                ? ui('Published', 'Imechapishwa', 'Publicado')
-                : ui('Draft', 'Rasimu', 'Borrador')
+                ? ui('Published', 'Imechapishwa')
+                : ui('Draft', 'Rasimu')
             })${translationSuffix}.`
-          : `${ui('Published', 'Imechapishwa', 'Publicado')} "${displaySavedTitle}" — ${
+          : `${ui('Published', 'Imechapishwa')} "${displaySavedTitle}" — ${
               getLocalizedPillarMeta(res.article.pillar, uiLang).label
             }${translationSuffix}.`,
       })
@@ -960,12 +952,10 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             ? ui(
                 'is now Published (Live on /knowledge).',
                 'sasa Imechapishwa (Moja kwa moja kwenye /knowledge).',
-                'ahora está Publicado (En vivo en /knowledge).',
               )
             : ui(
                 'is now Draft (Hidden from public).',
                 'sasa ni Rasimu (Imefichwa kwa umma).',
-                'ahora es Borrador (Oculto al público).',
               )
         }`,
       })
@@ -982,7 +972,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
         ui(
           `Permanently delete "${localizedTitle}" from the Knowledge & News Desk?`,
           `Futa kabisa "${localizedTitle}" kutoka Dawati la Maarifa na Habari?`,
-          `¿Eliminar permanentemente "${localizedTitle}" de la Mesa de Conocimiento y Noticias?`,
         ),
       )
     ) {
@@ -1000,7 +989,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
       }
       onFeedback({
         type: 'success',
-        message: `${ui('Deleted', 'Imefutwa', 'Eliminado')} "${localizedTitle}".`,
+        message: `${ui('Deleted', 'Imefutwa')} "${localizedTitle}".`,
       })
       if (editor?.id === article.id) {
         setEditor(null)
@@ -1025,25 +1014,18 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             <BookOpen size={13} />
             <span>
               {ui(
-                'Write-Once · Auto-Translated Publisher (EN · SW · ES)',
-                'Andika Mara Moja · Tafsiri Kiotomatiki (EN · SW · ES)',
-                'Redacte Una Vez · Traducción Automática (EN · SW · ES)',
+                'Write-Once · Auto-Translated Publisher (EN · SW)',
+                'Andika Mara Moja · Tafsiri Kiotomatiki (EN · SW)',
               )}
             </span>
           </p>
           <h2 className="mt-1 font-display text-2xl font-medium text-[#1C1917] sm:text-3xl">
-            {ui(
-              'Knowledge & News Desk',
-              'Dawati la Maarifa na Habari',
-              'Mesa de Conocimiento y Noticias',
-            )}{' '}
-            ({articles.length})
+            {ui('Knowledge & News Desk', 'Dawati la Maarifa na Habari')} ({articles.length})
           </h2>
           <p className="mt-1 text-xs text-[#57534E] sm:text-sm">
             {ui(
-              'Write once in any language with rich Markdown, header & inline images, and supporting documents. MineConnect automatically translates every post to EN, SW, and ES on save for',
-              'Andika mara moja kwa lugha yoyote ukiwa na picha za jalada, picha za ndani na nyaraka za rejea. MineConnect hutafsiri kiotomatiki kwa EN, SW na ES unapohifadhi kwenye',
-              'Redacte una sola vez en cualquier idioma con Markdown, imágenes y documentos. MineConnect traduce automáticamente cada publicación a EN, SW y ES al guardar en',
+              'Write once in English or Kiswahili with rich Markdown, header & inline images, and supporting documents. MineConnect automatically translates every post between EN and SW on save for',
+              'Andika mara moja kwa Kiingereza au Kiswahili ukiwa na picha za jalada, picha za ndani na nyaraka za rejea. MineConnect hutafsiri kiotomatiki kati ya EN na SW unapohifadhi kwenye',
             )}{' '}
             <Link to="/knowledge" className="font-semibold text-[#B85D19] underline">
               /knowledge
@@ -1059,7 +1041,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-            <span>{ui('Refresh', 'Onyesha Upya', 'Actualizar')}</span>
+            <span>{ui('Refresh', 'Onyesha Upya')}</span>
           </button>
           <button
             type="button"
@@ -1067,9 +1049,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#B85D19]/40 bg-[#FDF6EE] px-3.5 py-2 text-xs font-semibold text-[#9A470E] transition hover:bg-[#B85D19] hover:text-[#FAF8F5]"
           >
             <Newspaper size={14} />
-            <span>
-              {ui('New Sector Notice', 'Tangazo Jipya la Sekta', 'Nuevo Aviso')}
-            </span>
+            <span>{ui('New Sector Notice', 'Tangazo Jipya la Sekta')}</span>
           </button>
           <button
             type="button"
@@ -1081,9 +1061,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12]"
           >
             <Plus size={14} />
-            <span>
-              {ui('New Knowledge Brief', 'Mwongozo Mpya', 'Nueva Guía')}
-            </span>
+            <span>{ui('New Knowledge Brief', 'Mwongozo Mpya')}</span>
           </button>
         </div>
       </div>
@@ -1098,7 +1076,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
         </div>
       )}
 
-      {/* Single-Input Admin Composer with Automatic Multi-Language Conversion */}
+      {/* Single-Input Admin Composer with Automatic EN <-> SW Conversion */}
       {editor && (
         <form
           onSubmit={handleSaveEditor}
@@ -1108,8 +1086,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             <div>
               <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#B85D19]">
                 {editor.id
-                  ? ui('Edit Entry', 'Hariri Taarifa', 'Editar Artículo')
-                  : ui('Compose Once · Auto-Translate', 'Andika Mara Moja · Tafsiri Kiotomatiki', 'Redactar Una Vez · Traducción Automática')}
+                  ? ui('Edit Entry', 'Hariri Taarifa')
+                  : ui('Compose Once · Auto-Translate', 'Andika Mara Moja · Tafsiri Kiotomatiki')}
               </span>
               <h3 className="mt-0.5 font-display text-xl font-medium text-[#1C1917]">
                 {getLocalizedPillarMeta(editor.pillar, uiLang).label}
@@ -1125,7 +1103,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#DDD4C4] bg-white px-3 py-1.5 text-xs font-semibold text-[#57534E] hover:text-[#1C1917]"
             >
               <X size={14} />
-              <span>{ui('Close Editor', 'Funga', 'Cerrar')}</span>
+              <span>{ui('Close Editor', 'Funga')}</span>
             </button>
           </div>
 
@@ -1143,7 +1121,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
             <div className="lg:col-span-2">
               <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                {ui('Pillar *', 'Nguzo *', 'Pilar *')}
+                {ui('Pillar *', 'Nguzo *')}
               </label>
               <select
                 value={editor.pillar}
@@ -1165,7 +1143,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
             <div>
               <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                {ui('Status *', 'Hali *', 'Estado *')}
+                {ui('Status *', 'Hali *')}
               </label>
               <select
                 value={editor.status}
@@ -1181,20 +1159,16 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                 }
                 className="min-h-[42px] w-full rounded-xl border border-[#DDD4C4] bg-white px-3 py-2 text-sm text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
               >
-                <option value="published">
-                  {ui('Published', 'Imechapishwa', 'Publicado')}
-                </option>
-                <option value="draft">
-                  {ui('Draft', 'Rasimu', 'Borrador')}
-                </option>
+                <option value="published">{ui('Published', 'Imechapishwa')}</option>
+                <option value="draft">{ui('Draft', 'Rasimu')}</option>
               </select>
             </div>
 
             <div>
               <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
                 {editor.pillar === 'sector_news'
-                  ? ui('Publish Date *', 'Tarehe ya Tangazo *', 'Fecha de Publicación *')
-                  : ui('Verified Date', 'Tarehe ya Uhakiki', 'Fecha Verificada')}
+                  ? ui('Publish Date *', 'Tarehe ya Tangazo *')
+                  : ui('Verified Date', 'Tarehe ya Uhakiki')}
               </label>
               <input
                 type="date"
@@ -1210,7 +1184,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
             <div>
               <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                {ui('URL Slug (Auto)', 'URL Slug (Otomatiki)', 'Slug URL (Auto)')}
+                {ui('URL Slug (Auto)', 'URL Slug (Otomatiki)')}
               </label>
               <input
                 type="text"
@@ -1233,24 +1207,22 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             </div>
           </div>
 
-          {/* Automatic Multi-Language Detection & Sync Strip */}
+          {/* Automatic EN <-> SW Language Detection & Sync Strip */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-4 py-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B85D19]/35 bg-[#FDF6EE] px-2.5 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#9A470E]">
                 <Sparkles size={12} />
                 <span>
                   {ui(
-                    'Auto-translates to EN · SW · ES on save',
-                    'Hutafsiriwa kiotomatiki kwa EN · SW · ES unapohifadhi',
-                    'Traducción automática a EN · SW · ES al guardar',
+                    'Auto-translates EN ↔ SW on save',
+                    'Hutafsiriwa kiotomatiki EN ↔ SW unapohifadhi',
                   )}
                 </span>
               </span>
               <span className="text-xs text-[#57534E]">
                 {ui(
-                  'Write once in any language—mining terms (PML, PL, ML, SML, Tume ya Madini, GePG, NEMC, ERB) are preserved automatically.',
-                  'Andika mara moja kwa lugha yoyote—istilahi za madini (PML, PL, ML, SML, Tume ya Madini, GePG, NEMC, ERB) huhifadhiwa zilivyo.',
-                  'Redacte una vez en cualquier idioma: los términos mineros (PML, PL, ML, SML, Tume ya Madini, GePG, NEMC, ERB) se conservan intactos.',
+                  'Write once in English or Kiswahili—mining terms (PML, PL, ML, SML, Tume ya Madini, GePG, NEMC, ERB) are preserved automatically.',
+                  'Andika mara moja kwa Kiingereza au Kiswahili—istilahi za madini (PML, PL, ML, SML, Tume ya Madini, GePG, NEMC, ERB) huhifadhiwa zilivyo.',
                 )}
               </span>
             </div>
@@ -1258,7 +1230,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             <label className="inline-flex shrink-0 items-center gap-2 text-xs text-[#57534E]">
               <Globe size={13} className="text-[#B85D19]" />
               <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider">
-                {ui('Written In:', 'Imeandikwa Kwa:', 'Escrito En:')}
+                {ui('Written In:', 'Imeandikwa Kwa:')}
               </span>
               <select
                 value={editor.sourceLangOverride ?? 'auto'}
@@ -1269,7 +1241,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                       ? {
                           ...prev,
                           sourceLangOverride:
-                            val === 'auto' ? null : (val as LanguageCode),
+                            val === 'auto' ? null : (val as KnowledgeLang),
                           primaryDirty: true,
                         }
                       : prev,
@@ -1279,9 +1251,9 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                 className="min-h-[32px] rounded-lg border border-[#DDD4C4] bg-white px-2.5 py-1 text-xs font-semibold text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
               >
                 <option value="auto">
-                  {ui('Auto', 'Otomatiki', 'Auto')} ({getLangDisplayName(detectedSourceLang)})
+                  {ui('Auto', 'Otomatiki')} ({getLangDisplayName(detectedSourceLang)})
                 </option>
-                {LANGUAGES.map((l) => (
+                {KNOWLEDGE_LANGUAGES.map((l) => (
                   <option key={l.code} value={l.code}>
                     {l.label} ({l.code.toUpperCase()})
                   </option>
@@ -1294,7 +1266,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
           <div className="space-y-3.5">
             <div>
               <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                {ui('Headline / Title *', 'Kichwa cha Habari / Mwongozo *', 'Titular / Título *')}
+                {ui('Headline / Title *', 'Kichwa cha Habari / Mwongozo *')}
               </label>
               <input
                 type="text"
@@ -1303,9 +1275,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                 value={editor.primary.title}
                 onChange={(e) => updatePrimaryField('title', e.target.value)}
                 placeholder={ui(
-                  'Write your headline in English, Kiswahili, or Español...',
-                  'Andika kichwa cha habari kwa Kiswahili, Kiingereza au Kihispania...',
-                  'Escriba el titular en Español, English o Kiswahili...',
+                  'Write your headline in English or Kiswahili...',
+                  'Andika kichwa cha habari kwa Kiswahili au Kiingereza...',
                 )}
                 className="min-h-[44px] w-full rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-2 text-sm font-medium text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
               />
@@ -1314,7 +1285,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
               <div>
                 <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                  {ui('Subtopic Tag (Optional)', 'Kipengele (Hiari)', 'Subtema (Opcional)')}
+                  {ui('Subtopic Tag (Optional)', 'Kipengele (Hiari)')}
                 </label>
                 <input
                   type="text"
@@ -1326,7 +1297,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                   placeholder={ui(
                     'e.g. Commission Notice, Cadastre Guide',
                     'mf. Tangazo la Tume, Mwongozo wa Leseni',
-                    'ej. Aviso Oficial, Guía de Catastro',
                   )}
                   className="min-h-[40px] w-full rounded-xl border border-[#DDD4C4] bg-white px-3 py-2 text-sm text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
                 />
@@ -1334,7 +1304,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
               <div>
                 <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                  {ui('Source / Authority (Optional)', 'Chanzo / Mamlaka (Hiari)', 'Fuente / Autoridad (Opcional)')}
+                  {ui('Source / Authority (Optional)', 'Chanzo / Mamlaka (Hiari)')}
                 </label>
                 <input
                   type="text"
@@ -1350,7 +1320,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
               <div>
                 <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                  {ui('Read Time (min, auto if blank)', 'Muda wa Kusoma (dakika)', 'Tiempo de Lectura (min)')}
+                  {ui('Read Time (min, auto if blank)', 'Muda wa Kusoma (dakika)')}
                 </label>
                 <input
                   type="number"
@@ -1371,7 +1341,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
             <div>
               <label className="mb-1 block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#57534E]">
-                {ui('Short Summary / Card Lede (Optional)', 'Muhtasari Mfupi wa Kadi (Hiari)', 'Resumen Breve (Opcional)')}
+                {ui('Short Summary / Card Lede (Optional)', 'Muhtasari Mfupi wa Kadi (Hiari)')}
               </label>
               <textarea
                 rows={2}
@@ -1381,7 +1351,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                 placeholder={ui(
                   'Optional 1–2 sentence preview displayed on Knowledge Desk cards...',
                   'Muhtasari mfupi wa sentensi 1–2 utakaoonekana kwenye kadi za Dawati la Maarifa...',
-                  'Vista previa opcional de 1–2 frases mostrada en las tarjetas...',
                 )}
                 className="w-full rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-2 text-sm text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
               />
@@ -1496,8 +1465,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                   )}
                   <span>
                     {uploadingInline
-                      ? ui('Uploading...', 'Inapakia...', 'Subiendo...')
-                      : ui('Insert Image', 'Weka Picha', 'Insertar Imagen')}
+                      ? ui('Uploading...', 'Inapakia...')
+                      : ui('Insert Image', 'Weka Picha')}
                   </span>
                 </button>
               </div>
@@ -1512,7 +1481,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                       : 'text-[#57534E] hover:text-[#1C1917]'
                   }`}
                 >
-                  {ui('Write', 'Andika', 'Escribir')}
+                  {ui('Write', 'Andika')}
                 </button>
                 <button
                   type="button"
@@ -1523,7 +1492,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                       : 'text-[#57534E] hover:text-[#1C1917]'
                   }`}
                 >
-                  {ui('Preview', 'Hakiki', 'Vista Previa')}
+                  {ui('Preview', 'Hakiki')}
                 </button>
               </div>
             </div>
@@ -1537,9 +1506,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                   updatePrimaryField('body_content', e.target.value)
                 }
                 placeholder={ui(
-                  'Write once in any language using paragraphs, ## Headings, **bold**, bullet or numbered lists, tables, > blockquotes, links, or click "Insert Image" above...',
-                  'Andika mara moja kwa lugha yoyote ukitumia aya, ## Vichwa, **herufi nzito**, orodha, majedwali, nukuu au bonyeza "Weka Picha" hapo juu...',
-                  'Redacte una vez en cualquier idioma usando párrafos, ## Encabezados, **negrita**, listas, tablas, > citas o "Insertar Imagen"...',
+                  'Write once in English or Kiswahili using paragraphs, ## Headings, **bold**, bullet or numbered lists, tables, > blockquotes, links, or click "Insert Image" above...',
+                  'Andika mara moja kwa Kiswahili au Kiingereza ukitumia aya, ## Vichwa, **herufi nzito**, orodha, majedwali, nukuu au bonyeza "Weka Picha" hapo juu...',
                 )}
                 className="w-full resize-y border-0 bg-white px-4 py-3.5 font-sans text-sm leading-relaxed text-[#1C1917] focus:outline-none"
               />
@@ -1556,7 +1524,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                     {ui(
                       'Nothing written yet. Switch to Write mode to compose content.',
                       'Hakuna kilichoandikwa bado. Rudi kwenye Andika ili kuandika maudhui.',
-                      'Aún no hay contenido. Cambie a Escribir para redactar.',
                     )}
                   </p>
                 )}
@@ -1573,7 +1540,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                   {ui(
                     'Featured Header Image (Optional · Max 5 MB)',
                     'Picha ya Jalada (Hiari · Upeo 5 MB)',
-                    'Imagen de Portada (Opcional · Máx. 5 MB)',
                   )}
                 </span>
                 <input
@@ -1597,8 +1563,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                     )}
                     <span>
                       {editor.cover_image_url
-                        ? ui('Replace Image', 'Badilisha Picha', 'Cambiar Imagen')
-                        : ui('Upload Header Image', 'Pakia Picha ya Jalada', 'Subir Portada')}
+                        ? ui('Replace Image', 'Badilisha Picha')
+                        : ui('Upload Header Image', 'Pakia Picha ya Jalada')}
                     </span>
                   </button>
                   {editor.cover_image_url && (
@@ -1620,7 +1586,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                       className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#E5B4B4] bg-[#FEE2E2] px-2.5 py-1 text-xs font-semibold text-[#7F1D1D]"
                     >
                       <Trash2 size={12} />
-                      <span>{ui('Remove', 'Ondoa', 'Quitar')}</span>
+                      <span>{ui('Remove', 'Ondoa')}</span>
                     </button>
                   )}
                 </div>
@@ -1639,7 +1605,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                   {ui(
                     'JPEG, PNG, or WebP—EXIF/device metadata are automatically stripped and stored under anonymous UUID paths. If left empty, the first inline or attached image is promoted to the 16:9 front header automatically.',
                     'JPEG, PNG au WebP—taarifa za kifaa (EXIF) huondolewa kiotomatiki na kuhifadhiwa kwa UUID salama. Ikiachwa wazi, picha ya kwanza ya ndani itatumika kama jalada la 16:9.',
-                    'JPEG, PNG o WebP: los metadatos EXIF se eliminan automáticamente y se almacenan con UUID anónimos. Si se omite, se promueve la primera imagen adjunta o en línea.',
                   )}
                 </p>
               )}
@@ -1651,7 +1616,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                 <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#1C1917]">
                   <Paperclip size={12} className="text-[#B85D19]" />
                   <span>
-                    {ui('Supporting Documents', 'Nyaraka za Ziada', 'Documentos de Apoyo')} (
+                    {ui('Supporting Documents', 'Nyaraka za Ziada')} (
                     {editor.attachments.length} · Max 15 MB)
                   </span>
                 </span>
@@ -1676,8 +1641,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                   )}
                   <span>
                     {uploadingAttachment
-                      ? ui('Uploading...', 'Inapakia...', 'Subiendo...')
-                      : ui('Attach PDF / DOCX / XLSX', 'Ambatanisha PDF / DOCX / XLSX', 'Adjuntar PDF / DOCX / XLSX')}
+                      ? ui('Uploading...', 'Inapakia...')
+                      : ui('Attach PDF / DOCX / XLSX', 'Ambatanisha PDF / DOCX / XLSX')}
                   </span>
                 </button>
               </div>
@@ -1685,9 +1650,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               {editor.attachments.length === 0 ? (
                 <p className="mt-2 text-xs text-[#57534E]">
                   {ui(
-                    'Upload official forms, fee schedules, templates, or visuals (PDF, DOCX, XLSX, JPG, PNG, WebP). Raw filenames are never exposed—enter one clean editorial label and it will auto-translate across EN · SW · ES.',
-                    'Pakia fomu rasmi, ratiba za ada au picha (PDF, DOCX, XLSX, JPG, PNG, WebP). Majina ghafi ya faili hayaonyeshwi—andika jina safi mara moja na litatafsiriwa kwa EN · SW · ES.',
-                    'Suba formularios oficiales o gráficos (PDF, DOCX, XLSX, JPG, PNG, WebP). Nunca se exponen nombres de archivo; escriba una etiqueta limpia y se traducirá a EN · SW · ES.',
+                    'Upload official forms, fee schedules, templates, or visuals (PDF, DOCX, XLSX, JPG, PNG, WebP). Raw filenames are never exposed—enter one clean editorial label and it will auto-translate between EN and SW.',
+                    'Pakia fomu rasmi, ratiba za ada au picha (PDF, DOCX, XLSX, JPG, PNG, WebP). Majina ghafi ya faili hayaonyeshwi—andika jina safi mara moja na litatafsiriwa kati ya EN na SW.',
                   )}
                 </p>
               ) : (
@@ -1723,7 +1687,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                             placeholder={ui(
                               'Clean editorial document label (auto-translated)...',
                               'Jina safi la nyaraka (litatafsiriwa kiotomatiki)...',
-                              'Título editorial limpio (traducción automática)...',
                             )}
                             className="w-full rounded border border-[#E6DFD3] px-2 py-1 text-xs font-medium text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
                           />
@@ -1754,7 +1717,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               {ui(
                 'Key Checklist & Requirements (Optional — 1 item per line)',
                 'Orodha ya Mahitaji Muhimu (Hiari — kipengele 1 kwa mstari)',
-                'Lista de Verificación y Requisitos (Opcional — 1 por línea)',
               )}
             </label>
             <textarea
@@ -1766,13 +1728,12 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               placeholder={ui(
                 'Leave empty for short circulars/notices, or list one requirement per line...',
                 'Acha wazi kwa matangazo mafupi, au orodhesha hitaji moja kwa mstari...',
-                'Deje vacío para avisos breves o enumere un requisito por línea...',
               )}
               className="w-full rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-2.5 text-sm text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
             />
           </div>
 
-          {/* Optional Collapsed "Edit Auto-Translations" Fine-Tuning Drawer */}
+          {/* Optional Collapsed "Edit Auto-Translations" Fine-Tuning Drawer (EN · SW only) */}
           <div className="overflow-hidden rounded-xl border border-[#DDD4C4] bg-[#FAF8F5]">
             <button
               type="button"
@@ -1786,16 +1747,14 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                   {ui(
                     'Edit Auto-Translations (Optional)',
                     'Hariri Tafsiri za Kiotomatiki (Hiari)',
-                    'Editar Traducciones Automáticas (Opcional)',
                   )}
                 </span>
                 <span className="rounded-full border border-[#DDD4C4] bg-white px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#57534E]">
-                  EN · SW · ES
+                  EN · SW
                 </span>
                 {customOverrideCount > 0 && (
                   <span className="rounded-full border border-[#B7D7C4] bg-[#E7F3EC] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#14532D]">
-                    {customOverrideCount}{' '}
-                    {ui('customized', 'imehaririwa', 'personalizado')}
+                    {customOverrideCount} {ui('customized', 'imehaririwa')}
                   </span>
                 )}
               </div>
@@ -1810,7 +1769,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               <div className="space-y-4 border-t border-[#E6DFD3] bg-[#FAF8F5] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {LANGUAGES.map((l) => {
+                    {KNOWLEDGE_LANGUAGES.map((l) => {
                       const active = overrideLang === l.code
                       const isSource = detectedSourceLang === l.code
                       const isCustom = Boolean(editor.manualOverrides[l.code])
@@ -1836,7 +1795,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                                   : 'bg-[#FDF6EE] text-[#9A470E]'
                               }`}
                             >
-                              {ui('Source', 'Chanzo', 'Origen')}
+                              {ui('Source', 'Chanzo')}
                             </span>
                           )}
                           {isCustom && !isSource && (
@@ -1844,7 +1803,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                               className={`h-2 w-2 rounded-full ${
                                 active ? 'bg-[#FAF8F5]' : 'bg-[#14532D]'
                               }`}
-                              title={ui('Manually customized', 'Imehaririwa', 'Personalizado')}
+                              title={ui('Manually customized', 'Imehaririwa')}
                             />
                           )}
                           {!isCustom && !isSource && populated && (
@@ -1852,7 +1811,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                               className={`h-1.5 w-1.5 rounded-full ${
                                 active ? 'bg-[#FAF8F5]/80' : 'bg-[#B85D19]'
                               }`}
-                              title={ui('Translation ready', 'Tafsiri tayari', 'Traducción lista')}
+                              title={ui('Translation ready', 'Tafsiri tayari')}
                             />
                           )}
                         </button>
@@ -1869,9 +1828,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                           className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#DDD4C4] bg-white px-2.5 py-1 text-xs font-semibold text-[#57534E] hover:border-[#B85D19] hover:text-[#1C1917]"
                         >
                           <RotateCcw size={12} />
-                          <span>
-                            {ui('Reset to Auto', 'Rejesha Otomatiki', 'Restablecer Auto')}
-                          </span>
+                          <span>{ui('Reset to Auto', 'Rejesha Otomatiki')}</span>
                         </button>
                       )}
                     <button
@@ -1887,11 +1844,10 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                       )}
                       <span>
                         {translatingPreview
-                          ? ui('Translating...', 'Inatafsiri...', 'Traduciendo...')
+                          ? ui('Translating...', 'Inatafsiri...')
                           : ui(
-                              'Generate / Refresh Auto-Translations',
+                              'Generate / Refresh Auto-Translation',
                               'Tengeneza / Sasisha Tafsiri',
-                              'Generar / Actualizar Traducciones',
                             )}
                       </span>
                     </button>
@@ -1907,9 +1863,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                 {overrideLang === detectedSourceLang ? (
                   <p className="rounded-lg border border-dashed border-[#DDD4C4] bg-white/80 px-3.5 py-3 text-xs text-[#57534E]">
                     {ui(
-                      `${getLangDisplayName(overrideLang)} is your active written source language. Edit it directly in the primary composer above, or choose another language tab here to inspect or fine-tune its translation.`,
+                      `${getLangDisplayName(overrideLang)} is your active written source language. Edit it directly in the primary composer above, or choose the other language tab here to inspect or fine-tune its translation.`,
                       `${getLangDisplayName(overrideLang)} ndiyo lugha uliyoandikia hapo juu. Hariri moja kwa moja kwenye fomu kuu, au chagua lugha nyingine hapa kuhakiki tafsiri yake.`,
-                      `${getLangDisplayName(overrideLang)} es el idioma original que está redactando arriba. Seleccione otro idioma aquí para revisar o ajustar su traducción.`,
                     )}
                   </p>
                 ) : (
@@ -1917,7 +1872,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="sm:col-span-2">
                         <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
-                          {ui('Headline', 'Kichwa', 'Título')} ({overrideLang.toUpperCase()})
+                          {ui('Headline', 'Kichwa')} ({overrideLang.toUpperCase()})
                         </label>
                         <input
                           type="text"
@@ -1932,7 +1887,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                           placeholder={ui(
                             'Auto-generated on save if left blank...',
                             'Itatengenezwa kiotomatiki unapohifadhi ikiachwa wazi...',
-                            'Se generará automáticamente al guardar si se deja vacío...',
                           )}
                           className="min-h-[38px] w-full rounded-lg border border-[#DDD4C4] bg-white px-3 py-1.5 text-xs font-medium text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
                         />
@@ -1940,7 +1894,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
                       <div>
                         <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
-                          {ui('Subtopic Tag', 'Kipengele', 'Subtema')} ({overrideLang.toUpperCase()})
+                          {ui('Subtopic Tag', 'Kipengele')} ({overrideLang.toUpperCase()})
                         </label>
                         <input
                           type="text"
@@ -1958,7 +1912,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
                       <div>
                         <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
-                          {ui('Source / Authority', 'Mamlaka', 'Autoridad')} ({overrideLang.toUpperCase()})
+                          {ui('Source / Authority', 'Mamlaka')} ({overrideLang.toUpperCase()})
                         </label>
                         <input
                           type="text"
@@ -1977,7 +1931,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
                     <div>
                       <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
-                        {ui('Summary', 'Muhtasari', 'Resumen')} ({overrideLang.toUpperCase()})
+                        {ui('Summary', 'Muhtasari')} ({overrideLang.toUpperCase()})
                       </label>
                       <textarea
                         rows={2}
@@ -1995,7 +1949,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
                     <div>
                       <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
-                        {ui('Body (Markdown)', 'Maudhui (Markdown)', 'Contenido (Markdown)')} ({overrideLang.toUpperCase()})
+                        {ui('Body (Markdown)', 'Maudhui (Markdown)')} ({overrideLang.toUpperCase()})
                       </label>
                       <textarea
                         rows={6}
@@ -2008,9 +1962,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                           )
                         }
                         placeholder={ui(
-                          'Click "Generate / Refresh Auto-Translations" above to preview, or leave blank to auto-translate on save.',
+                          'Click "Generate / Refresh Auto-Translation" above to preview, or leave blank to auto-translate on save.',
                           'Bonyeza "Tengeneza / Sasisha Tafsiri" hapo juu ili kuhakiki, au acha wazi itafsiriwe unapohifadhi.',
-                          'Haga clic en "Generar / Actualizar Traducciones" arriba o deje vacío para traducir al guardar.',
                         )}
                         className="w-full resize-y rounded-lg border border-[#DDD4C4] bg-white px-3 py-2 text-xs leading-relaxed text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
                       />
@@ -2018,7 +1971,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
                     <div>
                       <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
-                        {ui('Checklist (1 per line)', 'Orodha ya Mahitaji', 'Lista de Verificación')} ({overrideLang.toUpperCase()})
+                        {ui('Checklist (1 per line)', 'Orodha ya Mahitaji')} ({overrideLang.toUpperCase()})
                       </label>
                       <textarea
                         rows={2}
@@ -2037,14 +1990,14 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                     {editor.attachments.length > 0 && (
                       <div className="space-y-1.5">
                         <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
-                          {ui('Document Labels', 'Majina ya Nyaraka', 'Etiquetas de Documentos')} ({overrideLang.toUpperCase()})
+                          {ui('Document Labels', 'Majina ya Nyaraka')} ({overrideLang.toUpperCase()})
                         </span>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           {editor.attachments.map((att) => {
                             const val =
                               overrideLang === 'en'
                                 ? att.labels?.en ?? att.label
-                                : att.labels?.[overrideLang] ?? ''
+                                : att.labels?.sw ?? ''
                             return (
                               <input
                                 key={`${att.id}-${overrideLang}`}
@@ -2081,7 +2034,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               }}
               className="min-h-[42px] rounded-xl border border-[#DDD4C4] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] hover:border-[#1C1917]"
             >
-              {ui('Cancel', 'Ghairi', 'Cancelar')}
+              {ui('Cancel', 'Ghairi')}
             </button>
             <button
               type="submit"
@@ -2096,25 +2049,13 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               <span>
                 {saving
                   ? savingPhase === 'translating'
-                    ? ui(
-                        'Auto-Translating (EN · SW · ES)...',
-                        'Inatafsiri (EN · SW · ES)...',
-                        'Traduciendo (EN · SW · ES)...',
-                      )
-                    : ui('Publishing...', 'Inahifadhi...', 'Guardando...')
+                    ? ui('Auto-Translating (EN ↔ SW)...', 'Inatafsiri (EN ↔ SW)...')
+                    : ui('Publishing...', 'Inahifadhi...')
                   : editor.id
-                    ? ui(
-                        'Save & Sync Translations',
-                        'Hifadhi na Tafsiri Kiotomatiki',
-                        'Guardar y Traducir',
-                      )
+                    ? ui('Save & Sync Translations', 'Hifadhi na Tafsiri Kiotomatiki')
                     : editor.status === 'published'
-                      ? ui(
-                          'Publish to Knowledge Desk',
-                          'Chapisha kwenye Maarifa',
-                          'Publicar en Conocimiento',
-                        )
-                      : ui('Save as Draft', 'Hifadhi kama Rasimu', 'Guardar Borrador')}
+                      ? ui('Publish to Knowledge Desk', 'Chapisha kwenye Maarifa')
+                      : ui('Save as Draft', 'Hifadhi kama Rasimu')}
               </span>
             </button>
           </div>
@@ -2133,7 +2074,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                 : 'border-[#DDD4C4] bg-white text-[#57534E] hover:border-[#B85D19] hover:text-[#1C1917]'
             }`}
           >
-            {ui('All Pillars', 'Nguzo Zote', 'Todos los Pilares')} ({articles.length})
+            {ui('All Pillars', 'Nguzo Zote')} ({articles.length})
           </button>
           {localizedPillars.map((p) => (
             <button
@@ -2160,13 +2101,9 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             aria-label="Filter knowledge articles by status"
             className="min-h-[38px] rounded-xl border border-[#DDD4C4] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] focus:border-[#B85D19] focus:outline-none"
           >
-            <option value="all">
-              {ui('All Statuses', 'Hali Zote', 'Todos los Estados')}
-            </option>
-            <option value="published">
-              {ui('Published', 'Imechapishwa', 'Publicado')}
-            </option>
-            <option value="draft">{ui('Draft', 'Rasimu', 'Borrador')}</option>
+            <option value="all">{ui('All Statuses', 'Hali Zote')}</option>
+            <option value="published">{ui('Published', 'Imechapishwa')}</option>
+            <option value="draft">{ui('Draft', 'Rasimu')}</option>
           </select>
 
           <div className="relative min-w-[200px] flex-1 sm:flex-initial">
@@ -2181,7 +2118,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
               placeholder={ui(
                 'Search title, slug, authority...',
                 'Tafuta kichwa, slug, mamlaka...',
-                'Buscar título, slug, autoridad...',
               )}
               className="min-h-[38px] w-full rounded-xl border border-[#DDD4C4] bg-white pl-9 pr-3 text-xs text-[#1C1917] placeholder-[#8C857B] focus:border-[#B85D19] focus:outline-none"
             />
@@ -2195,7 +2131,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
           {ui(
             'Loading Knowledge & News Desk entries...',
             'Inapakia taarifa za Dawati la Maarifa...',
-            'Cargando entradas...',
           )}
         </div>
       ) : filteredArticles.length === 0 ? (
@@ -2205,7 +2140,6 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             {ui(
               'No knowledge entries match this filter',
               'Hakuna taarifa zinazolingana na kichujio hiki',
-              'Ninguna entrada coincide con este filtro',
             )}
           </p>
         </div>
@@ -2215,17 +2149,9 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             const meta = getLocalizedPillarMeta(article.pillar, uiLang)
             const resolved = resolveLocalizedArticle(article, uiLang)
             const isPublished = article.status === 'published'
-            const populatedLocales = [
-              'EN',
-              ...(article.translations?.sw?.title ||
-              article.translations?.sw?.body_content
-                ? ['SW']
-                : []),
-              ...(article.translations?.es?.title ||
-              article.translations?.es?.body_content
-                ? ['ES']
-                : []),
-            ]
+            const hasSw = Boolean(
+              article.translations?.sw?.title || article.translations?.sw?.body_content,
+            )
             const dateLabel = formatKnowledgeDate(
               meta.isDatedNews
                 ? article.published_at || article.updated_at
@@ -2248,8 +2174,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                       }`}
                     >
                       {isPublished
-                        ? ui('Published', 'Imechapishwa', 'Publicado')
-                        : ui('Draft', 'Rasimu', 'Borrador')}
+                        ? ui('Published', 'Imechapishwa')
+                        : ui('Draft', 'Rasimu')}
                     </span>
                     <span
                       className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${meta.badgeClasses}`}
@@ -2258,7 +2184,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full border border-[#DDD4C4] bg-[#FAF8F5] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#57534E]">
                       <Globe size={10} className="text-[#B85D19]" />
-                      <span>{populatedLocales.join(' · ')}</span>
+                      <span>{hasSw ? 'EN · SW' : 'EN'}</span>
                     </span>
                     <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[#57534E] tabular-nums">
                       {meta.isDatedNews ? (
@@ -2282,10 +2208,10 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                     /knowledge/{article.slug}
                     {resolved.source_authority ? ` · ${resolved.source_authority}` : ''}
                     {resolved.featured_image_url
-                      ? ` · ${ui('Header Image', 'Picha ya Jalada', 'Imagen de Portada')}`
+                      ? ` · ${ui('Header Image', 'Picha ya Jalada')}`
                       : ''}
                     {resolved.document_attachments.length > 0
-                      ? ` · ${resolved.document_attachments.length} ${ui('document(s)', 'nyaraka', 'documento(s)')}`
+                      ? ` · ${resolved.document_attachments.length} ${ui('document(s)', 'nyaraka')}`
                       : ''}
                   </p>
                 </div>
@@ -2298,7 +2224,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                       search={{ from: '/admin' }}
                       className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
                     >
-                      <span>{ui('View', 'Tazama', 'Ver')}</span>
+                      <span>{ui('View', 'Tazama')}</span>
                       <ExternalLink size={12} />
                     </Link>
                   )}
@@ -2309,7 +2235,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                     className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#DDD4C4] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] disabled:opacity-50"
                   >
                     <Edit3 size={12} />
-                    <span>{ui('Edit', 'Hariri', 'Editar')}</span>
+                    <span>{ui('Edit', 'Hariri')}</span>
                   </button>
                   <button
                     type="button"
@@ -2324,8 +2250,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                     {isPublished ? <EyeOff size={12} /> : <Eye size={12} />}
                     <span>
                       {isPublished
-                        ? ui('Unpublish', 'Fanya Rasimu', 'Despublicar')
-                        : ui('Publish', 'Chapisha', 'Publicar')}
+                        ? ui('Unpublish', 'Fanya Rasimu')
+                        : ui('Publish', 'Chapisha')}
                     </span>
                   </button>
                   <button
@@ -2335,7 +2261,7 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                     className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#E5B4B4] bg-[#FEE2E2] px-3 py-1.5 text-xs font-semibold text-[#7F1D1D] transition hover:bg-[#FCA5A5] disabled:opacity-50"
                   >
                     <Trash2 size={12} />
-                    <span>{ui('Delete', 'Futa', 'Eliminar')}</span>
+                    <span>{ui('Delete', 'Futa')}</span>
                   </button>
                 </div>
               </article>

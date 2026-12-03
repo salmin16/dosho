@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 
-type LangCode = 'en' | 'sw' | 'es'
+type LangCode = 'en' | 'sw'
 
 interface AttachmentInput {
   id: string
@@ -8,6 +8,9 @@ interface AttachmentInput {
 }
 
 interface TranslateRequestPayload {
+  mode?: 'admin' | 'published'
+  slug?: string
+  target_lang?: LangCode
   title?: string
   subtopic_tag?: string
   summary?: string
@@ -28,20 +31,20 @@ interface LocalizedEntry {
   checklist: string[]
 }
 
-const VALID_LANGS: readonly LangCode[] = ['en', 'sw', 'es']
+const VALID_LANGS: readonly LangCode[] = ['en', 'sw']
 const MAX_TOTAL_CHARS = 45000
 const TRANSLATE_TIMEOUT_MS = 7000
+const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,139}$/
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Cache-Control': 'no-store',
 }
 
 /**
  * Tanzanian mining statutory acronyms, institutions, portals, and product terms
- * that must never be mangled or mistranslated across English, Kiswahili, and Español.
+ * that must never be mangled or mistranslated between English and Kiswahili.
  */
 const PROTECTED_MINING_TERMS: readonly RegExp[] = [
   /https?:\/\/[^\s)]+/gi,
@@ -59,19 +62,51 @@ const PROTECTED_MINING_TERMS: readonly RegExp[] = [
   /\b(?:PML|SML|ML|PL|NEMC|ERB|TGS|GePG|BRELA|NIDA|TRA|TIN|TMIC|UDSM|SoMG|MRI|VETA|GST|LBMA|LME|CSR|EIA|JORC|RMO|LGA|OTP|XRF)\b/g,
 ]
 
-function jsonRes(body: Record<string, unknown>, status = 200): Response {
+function jsonRes(
+  body: Record<string, unknown>,
+  status = 200,
+  cacheControl = 'no-store',
+): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+    headers: {
+      ...CORS_HEADERS,
+      'Content-Type': 'application/json',
+      'Cache-Control': cacheControl,
+    },
   })
 }
 
 function isLangCode(v: unknown): v is LangCode {
-  return v === 'en' || v === 'sw' || v === 'es'
+  return v === 'en' || v === 'sw'
+}
+
+function readSupabaseServerEnv(): { url: string; anonKey: string } {
+  const env = (
+    globalThis as unknown as {
+      process?: { env?: Record<string, string | undefined> }
+    }
+  ).process?.env
+
+  const url = (
+    env?.SUPABASE_URL ||
+    env?.VITE_SUPABASE_URL ||
+    env?.NEXT_PUBLIC_SUPABASE_URL ||
+    'https://iapqpsxodlhvhdfsftqi.supabase.co'
+  ).trim()
+
+  const anonKey = (
+    env?.SUPABASE_ANON_KEY ||
+    env?.VITE_SUPABASE_ANON_KEY ||
+    env?.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    ''
+  ).trim()
+
+  return { url, anonKey }
 }
 
 /**
- * Accurate heuristic language detector tuned for Tanzanian mining / Swahili / Spanish / English prose.
+ * Heuristic language detector tuned for Tanzanian mining English vs Kiswahili.
  */
 function detectSourceLanguage(sample: string): LangCode {
   const clean = sample.toLowerCase()
@@ -138,56 +173,6 @@ function detectSourceLanguage(sample: string): LangCode {
     'vito',
   ])
 
-  const esWords = new Set([
-    'el',
-    'la',
-    'los',
-    'las',
-    'de',
-    'del',
-    'para',
-    'con',
-    'por',
-    'una',
-    'uno',
-    'que',
-    'como',
-    'sobre',
-    'entre',
-    'desde',
-    'hasta',
-    'minería',
-    'mineria',
-    'minero',
-    'mineros',
-    'licencia',
-    'licencias',
-    'cumplimiento',
-    'regalías',
-    'regalias',
-    'guía',
-    'guia',
-    'noticias',
-    'aviso',
-    'avisos',
-    'solicitud',
-    'verificación',
-    'verificacion',
-    'documentos',
-    'derechos',
-    'oro',
-    'comercio',
-    'educación',
-    'educacion',
-    'empresa',
-    'empresas',
-    'ley',
-    'mercado',
-    'pagos',
-    'renovación',
-    'renovacion',
-  ])
-
   const enWords = new Set([
     'the',
     'and',
@@ -232,22 +217,14 @@ function detectSourceLanguage(sample: string): LangCode {
   ])
 
   let swScore = 0
-  let esScore = 0
   let enScore = 0
 
   for (const w of words) {
     if (swWords.has(w)) swScore += 1
-    if (esWords.has(w)) esScore += 1
     if (enWords.has(w)) enScore += 1
   }
 
-  // Spanish punctuation & accented character boost
-  if (/[ñáéíóúü¿¡]/i.test(sample)) {
-    esScore += 3
-  }
-
-  if (swScore > enScore && swScore >= esScore && swScore >= 2) return 'sw'
-  if (esScore > enScore && esScore > swScore && esScore >= 2) return 'es'
+  if (swScore > enScore && swScore >= 2) return 'sw'
   return 'en'
 }
 
@@ -267,13 +244,10 @@ function protectTerms(input: string): {
   }
 
   let masked = input
-  // 1. Protect inline code spans `...`
   masked = masked.replace(/`[^`]+`/g, (m) => pushToken(m))
-  // 2. Protect URL destination inside Markdown links [label](https://...) so label translates while URL stays exact
   masked = masked.replace(/\]\((https?:\/\/[^\s)]+)\)/g, (_m, url: string) => {
     return `](${pushToken(url)})`
   })
-  // 3. Protect standalone URLs and Tanzanian mining domain terminology
   for (const rx of PROTECTED_MINING_TERMS) {
     masked = masked.replace(rx, (m) => pushToken(m))
   }
@@ -314,7 +288,6 @@ async function translatePlainChunk(
 
   const { masked, tokens } = protectTerms(text)
 
-  // Primary free reliable endpoint (server-side, zero CORS/CSP issues)
   try {
     const gtxUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(from)}&tl=${encodeURIComponent(to)}&dt=t&q=${encodeURIComponent(masked)}`
     const res = await fetchWithTimeout(gtxUrl, {
@@ -336,7 +309,6 @@ async function translatePlainChunk(
     // fall through to backup provider
   }
 
-  // Secondary backup endpoint (MyMemory) for short/medium segments
   if (masked.length <= 480) {
     try {
       const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(masked)}&langpair=${encodeURIComponent(`${from}|${to}`)}`
@@ -361,9 +333,6 @@ async function translatePlainChunk(
   return { text, provider: 'fallback' }
 }
 
-/**
- * Translates an array of text segments in batches while preserving order and Markdown line structure.
- */
 async function translateSegments(
   segments: string[],
   from: LangCode,
@@ -425,7 +394,6 @@ async function translateSegments(
         out[batchIdx[k]] = splitParts[k].trim()
       }
     } else {
-      // Safe per-segment fallback if separator count shifted
       for (const idx of batchIdx) {
         const single = await translatePlainChunk(segments[idx], from, to)
         out[idx] = single.text
@@ -437,10 +405,6 @@ async function translateSegments(
   return { values: out, provider: usedProvider }
 }
 
-/**
- * Translates freeform Markdown while keeping headings, lists, blockquotes, tables,
- * horizontal rules, and standalone inline image URLs 100% structurally intact.
- */
 async function translateMarkdownBody(
   body: string,
   from: LangCode,
@@ -466,7 +430,6 @@ async function translateMarkdownBody(
       continue
     }
 
-    // Standalone Markdown image: ![caption](https://...)
     const imgMatch = /^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)$/.exec(trimmed)
     if (imgMatch) {
       const caption = imgMatch[1].trim()
@@ -480,7 +443,6 @@ async function translateMarkdownBody(
       continue
     }
 
-    // Markdown table separator row (| --- | --- |)
     if (
       trimmed.includes('|') &&
       trimmed
@@ -492,7 +454,6 @@ async function translateMarkdownBody(
       continue
     }
 
-    // Markdown table row (| Cell A | Cell B |)
     if (trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.split('|').length >= 3) {
       const cells = trimmed
         .slice(1, -1)
@@ -507,7 +468,6 @@ async function translateMarkdownBody(
       continue
     }
 
-    // Prefixed block line (headings, blockquotes, ordered/unordered lists)
     const prefixMatch = /^(\s*(?:#{1,3}\s+|>\s+|\d+\.\s+|[-*•]\s+))(.+)$/.exec(line)
     if (prefixMatch) {
       const segIdx = segments.length
@@ -535,7 +495,71 @@ async function translateMarkdownBody(
   return { text: rebuilt.join('\n'), provider }
 }
 
-async function verifyAdminCaller(req: Request): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+async function translateEntry(
+  base: LocalizedEntry,
+  attachments: AttachmentInput[],
+  sourceLang: LangCode,
+  targetLang: LangCode,
+): Promise<{
+  entry: LocalizedEntry
+  attachmentLabels: Record<string, string>
+  provider: string
+}> {
+  if (sourceLang === targetLang) {
+    const attMap: Record<string, string> = {}
+    for (const att of attachments) {
+      attMap[att.id] = att.label
+    }
+    return { entry: { ...base }, attachmentLabels: attMap, provider: 'identity' }
+  }
+
+  const metaInputs = [
+    base.title,
+    base.subtopic_tag,
+    base.summary,
+    base.source_authority,
+    ...base.checklist,
+    ...attachments.map((a) => a.label),
+  ]
+
+  const [metaRes, bodyRes] = await Promise.all([
+    translateSegments(metaInputs, sourceLang, targetLang),
+    translateMarkdownBody(base.body_content, sourceLang, targetLang),
+  ])
+
+  const provider =
+    metaRes.provider !== 'identity' && metaRes.provider !== 'fallback'
+      ? metaRes.provider
+      : bodyRes.provider
+
+  const vals = metaRes.values
+  const translatedChecklist = vals
+    .slice(4, 4 + base.checklist.length)
+    .map((c, idx) => c.trim() || base.checklist[idx])
+
+  const translatedAtts = vals.slice(4 + base.checklist.length)
+  const attMap: Record<string, string> = {}
+  attachments.forEach((att, idx) => {
+    attMap[att.id] = translatedAtts[idx]?.trim() || att.label
+  })
+
+  return {
+    entry: {
+      title: vals[0]?.trim() || base.title,
+      subtopic_tag: vals[1]?.trim() || base.subtopic_tag,
+      summary: vals[2]?.trim() || base.summary,
+      source_authority: vals[3]?.trim() || base.source_authority,
+      body_content: bodyRes.text || base.body_content,
+      checklist: translatedChecklist,
+    },
+    attachmentLabels: attMap,
+    provider,
+  }
+}
+
+async function verifyAdminCaller(
+  req: Request,
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   const authHeader = req.headers.get('authorization') || req.headers.get('Authorization') || ''
   const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim())
   if (!match?.[1]) {
@@ -543,19 +567,7 @@ async function verifyAdminCaller(req: Request): Promise<{ ok: true } | { ok: fal
   }
   const token = match[1].trim()
 
-  const env = (
-    globalThis as unknown as {
-      process?: { env?: Record<string, string | undefined> }
-    }
-  ).process?.env
-
-  const supabaseUrl =
-    env?.SUPABASE_URL ||
-    env?.VITE_SUPABASE_URL ||
-    'https://iapqpsxodlhvhdfsftqi.supabase.co'
-  const supabaseAnonKey =
-    env?.SUPABASE_ANON_KEY || env?.VITE_SUPABASE_ANON_KEY || ''
-
+  const { url: supabaseUrl, anonKey: supabaseAnonKey } = readSupabaseServerEnv()
   if (!supabaseUrl || !supabaseAnonKey) {
     return { ok: false, status: 503, error: 'Supabase verification environment is not configured.' }
   }
@@ -577,7 +589,6 @@ async function verifyAdminCaller(req: Request): Promise<{ ok: true } | { ok: fal
     return { ok: true }
   }
 
-  // Fallback check against profiles row under caller JWT
   const { data: profileRow } = await supabase
     .from('profiles')
     .select('is_admin, role')
@@ -592,21 +603,194 @@ async function verifyAdminCaller(req: Request): Promise<{ ok: true } | { ok: fal
   return { ok: false, status: 403, error: 'Administrator clearance required.' }
 }
 
+/**
+ * Public read-only localization mode for already-published `knowledge_articles`
+ * that were saved before auto-translation existed (missing `sw` or `en` in DB).
+ * Never translates caller-supplied arbitrary text; fetches strictly `status = 'published'`
+ * rows directly from Supabase under public RLS.
+ */
+async function handlePublishedArticleLocalization(
+  slugRaw: string,
+  targetLang: LangCode,
+): Promise<Response> {
+  const slug = slugRaw.trim().toLowerCase()
+  if (!SLUG_RE.test(slug)) {
+    return jsonRes({ ok: false, error: 'Invalid article slug.' }, 400)
+  }
+
+  const { url: supabaseUrl, anonKey: supabaseAnonKey } = readSupabaseServerEnv()
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return jsonRes({ ok: false, error: 'Supabase public environment not configured.' }, 503)
+  }
+
+  const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+
+  const { data, error } = await supabase
+    .from('knowledge_articles')
+    .select(
+      'slug, title, subtopic_tag, summary, body_content, content_sections, checklist, source_authority, attachments, translations',
+    )
+    .eq('slug', slug)
+    .eq('status', 'published')
+    .maybeSingle()
+
+  if (error || !data) {
+    return jsonRes({ ok: false, error: 'Published article not found.' }, 404)
+  }
+
+  const row = data as Record<string, unknown>
+  const existingTranslations =
+    row.translations && typeof row.translations === 'object' && !Array.isArray(row.translations)
+      ? (row.translations as Record<string, Record<string, unknown>>)
+      : {}
+
+  const rawAttachments = Array.isArray(row.attachments) ? row.attachments : []
+  const attachments: AttachmentInput[] = []
+  for (let i = 0; i < rawAttachments.length; i++) {
+    const a = rawAttachments[i]
+    if (!a || typeof a !== 'object') continue
+    const rec = a as Record<string, unknown>
+    const id = typeof rec.id === 'string' && rec.id.trim() ? rec.id.trim() : `att-${i}`
+    const label = typeof rec.label === 'string' ? rec.label.trim() : ''
+    if (id && label) attachments.push({ id, label })
+  }
+
+  const legacySectionsBody = Array.isArray(row.content_sections)
+    ? (row.content_sections as Array<Record<string, unknown>>)
+        .map((s) => {
+          const parts: string[] = []
+          if (typeof s.heading === 'string' && s.heading.trim()) parts.push(`## ${s.heading.trim()}`)
+          if (typeof s.body === 'string' && s.body.trim()) parts.push(s.body.trim())
+          if (Array.isArray(s.steps)) {
+            const steps = s.steps.filter((st): st is string => typeof st === 'string' && Boolean(st.trim()))
+            if (steps.length > 0) parts.push(steps.map((st, idx) => `${idx + 1}. ${st.trim()}`).join('\n'))
+          }
+          if (typeof s.callout === 'string' && s.callout.trim()) parts.push(`> ${s.callout.trim()}`)
+          return parts.join('\n\n')
+        })
+        .filter(Boolean)
+        .join('\n\n')
+    : ''
+
+  const baseEntry: LocalizedEntry = {
+    title: typeof row.title === 'string' ? row.title.trim() : '',
+    subtopic_tag: typeof row.subtopic_tag === 'string' ? row.subtopic_tag.trim() : '',
+    summary: typeof row.summary === 'string' ? row.summary.trim() : '',
+    body_content:
+      (typeof row.body_content === 'string' && row.body_content.trim()) || legacySectionsBody,
+    source_authority: typeof row.source_authority === 'string' ? row.source_authority.trim() : '',
+    checklist: Array.isArray(row.checklist)
+      ? row.checklist.filter((c): c is string => typeof c === 'string' && Boolean(c.trim())).map((c) => c.trim())
+      : [],
+  }
+
+  // If the requested target locale already exists in DB `translations`, return it immediately.
+  const existingTarget = existingTranslations[targetLang]
+  if (
+    existingTarget &&
+    typeof existingTarget.title === 'string' &&
+    existingTarget.title.trim() &&
+    typeof existingTarget.body_content === 'string' &&
+    existingTarget.body_content.trim()
+  ) {
+    const attLabels: Record<string, string> = {}
+    for (const a of rawAttachments) {
+      if (!a || typeof a !== 'object') continue
+      const rec = a as Record<string, unknown>
+      const id = typeof rec.id === 'string' ? rec.id.trim() : ''
+      const labels =
+        rec.labels && typeof rec.labels === 'object'
+          ? (rec.labels as Record<string, unknown>)
+          : null
+      const localized = labels && typeof labels[targetLang] === 'string' ? (labels[targetLang] as string).trim() : ''
+      if (id && localized) attLabels[id] = localized
+    }
+    return jsonRes(
+      {
+        ok: true,
+        slug,
+        source_lang: targetLang,
+        target_lang: targetLang,
+        provider: 'stored',
+        translation: {
+          title: existingTarget.title.trim(),
+          subtopic_tag:
+            typeof existingTarget.subtopic_tag === 'string'
+              ? existingTarget.subtopic_tag.trim()
+              : baseEntry.subtopic_tag,
+          summary:
+            typeof existingTarget.summary === 'string'
+              ? existingTarget.summary.trim()
+              : baseEntry.summary,
+          body_content: existingTarget.body_content.trim(),
+          source_authority:
+            typeof existingTarget.source_authority === 'string'
+              ? existingTarget.source_authority.trim()
+              : baseEntry.source_authority,
+          checklist: Array.isArray(existingTarget.checklist)
+            ? existingTarget.checklist
+                .filter((c): c is string => typeof c === 'string' && Boolean(c.trim()))
+                .map((c) => c.trim())
+            : baseEntry.checklist,
+        },
+        attachment_labels: attLabels,
+      },
+      200,
+      'public, max-age=3600, s-maxage=86400',
+    )
+  }
+
+  const detectedSource = detectSourceLanguage(
+    `${baseEntry.title}\n${baseEntry.summary}\n${baseEntry.body_content}`,
+  )
+
+  const { entry, attachmentLabels, provider } = await translateEntry(
+    baseEntry,
+    attachments,
+    detectedSource,
+    targetLang,
+  )
+
+  return jsonRes(
+    {
+      ok: provider !== 'fallback',
+      slug,
+      source_lang: detectedSource,
+      target_lang: targetLang,
+      provider,
+      translation: entry,
+      attachment_labels: attachmentLabels,
+    },
+    200,
+    provider !== 'fallback' ? 'public, max-age=3600, s-maxage=86400' : 'no-store',
+  )
+}
+
 export async function OPTIONS(): Promise<Response> {
   return new Response(null, { status: 204, headers: CORS_HEADERS })
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const authCheck = await verifyAdminCaller(request)
-  if (!authCheck.ok) {
-    return jsonRes({ ok: false, error: authCheck.error }, authCheck.status)
-  }
-
   let body: TranslateRequestPayload
   try {
     body = (await request.json()) as TranslateRequestPayload
   } catch {
     return jsonRes({ ok: false, error: 'Invalid JSON payload.' }, 400)
+  }
+
+  // Public read-only localization mode for already-published Knowledge articles (EN <-> SW)
+  if (body.mode === 'published') {
+    const slug = typeof body.slug === 'string' ? body.slug : ''
+    const targetLang: LangCode = isLangCode(body.target_lang) ? body.target_lang : 'sw'
+    return await handlePublishedArticleLocalization(slug, targetLang)
+  }
+
+  // Admin Composer mode: strictly requires Admin JWT + is_admin()
+  const authCheck = await verifyAdminCaller(request)
+  if (!authCheck.ok) {
+    return jsonRes({ ok: false, error: authCheck.error }, authCheck.status)
   }
 
   const title = typeof body.title === 'string' ? body.title.trim() : ''
@@ -671,7 +855,6 @@ export async function POST(request: Request): Promise<Response> {
   const translations: Record<LangCode, LocalizedEntry> = {
     en: { ...baseEntry },
     sw: { ...baseEntry },
-    es: { ...baseEntry },
   }
 
   const attachmentLabels: Record<string, Partial<Record<LangCode, string>>> = {}
@@ -685,47 +868,17 @@ export async function POST(request: Request): Promise<Response> {
     targetLangs
       .filter((tl) => tl !== sourceLang)
       .map(async (targetLang) => {
-        const metaInputs = [
-          title,
-          subtopic_tag,
-          summary,
-          source_authority,
-          ...checklist,
-          ...attachments.map((a) => a.label),
-        ]
-
-        const [metaRes, bodyRes] = await Promise.all([
-          translateSegments(metaInputs, sourceLang, targetLang),
-          translateMarkdownBody(body_content, sourceLang, targetLang),
-        ])
-
-        if (metaRes.provider !== 'identity' && metaRes.provider !== 'fallback') {
-          provider = metaRes.provider
-        } else if (bodyRes.provider !== 'identity' && bodyRes.provider !== 'fallback') {
-          provider = bodyRes.provider
+        const res = await translateEntry(baseEntry, attachments, sourceLang, targetLang)
+        if (res.provider !== 'identity' && res.provider !== 'fallback') {
+          provider = res.provider
         }
-
-        const vals = metaRes.values
-        const translatedChecklist = vals
-          .slice(4, 4 + checklist.length)
-          .map((c, idx) => c.trim() || checklist[idx])
-
-        const translatedAtts = vals.slice(4 + checklist.length)
-        attachments.forEach((att, idx) => {
+        translations[targetLang] = res.entry
+        attachments.forEach((att) => {
           attachmentLabels[att.id] = {
             ...(attachmentLabels[att.id] ?? {}),
-            [targetLang]: translatedAtts[idx]?.trim() || att.label,
+            [targetLang]: res.attachmentLabels[att.id] || att.label,
           }
         })
-
-        translations[targetLang] = {
-          title: vals[0]?.trim() || title,
-          subtopic_tag: vals[1]?.trim() || subtopic_tag,
-          summary: vals[2]?.trim() || summary,
-          source_authority: vals[3]?.trim() || source_authority,
-          body_content: bodyRes.text || body_content,
-          checklist: translatedChecklist,
-        }
       }),
   )
 

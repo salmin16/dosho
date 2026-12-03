@@ -13,7 +13,6 @@ function isSafeHttpUrl(url: string): boolean {
 
 function getNeutralVisualLabel(lang: LanguageCode = 'en'): string {
   if (lang === 'sw') return 'Picha ya maelezo'
-  if (lang === 'es') return 'Imagen ilustrativa'
   return 'Editorial visual'
 }
 
