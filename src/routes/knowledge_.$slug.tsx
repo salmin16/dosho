@@ -13,7 +13,6 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import KnowledgeRichBody from '../components/KnowledgeRichBody'
-import { AuthRequiredGate } from '../components/TierAccessGate'
 import { useActiveLanguage } from '../i18n'
 import { useAuthState } from '../lib/supabaseAuth'
 import {
@@ -448,22 +447,13 @@ function KnowledgeArticleReaderPage() {
     }
   }, [article, copy.deskLabel])
 
-  if (authLoading) {
+  if (authLoading || !session) {
     return (
       <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#F3EFE6] pb-20 pt-[88px] text-[#1C1917]">
         <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
-          <div className="h-72 animate-pulse rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5]" />
+          <div className="mx-auto h-72 max-w-md animate-pulse rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5]" />
         </div>
       </div>
-    )
-  }
-
-  if (!session) {
-    return (
-      <AuthRequiredGate
-        feature="knowledge"
-        nextPath={`/knowledge/${slug}`}
-      />
     )
   }
 

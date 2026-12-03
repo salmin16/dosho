@@ -65,12 +65,6 @@ function Chrome({ children }: { children: React.ReactNode }) {
       : pathname
 
   const isHome = normalizedPath === '/' || normalizedPath === ''
-  const isMarketsPage =
-    normalizedPath === '/markets' || normalizedPath.startsWith('/markets/')
-  const isMapPage =
-    normalizedPath === '/map' || normalizedPath.startsWith('/map/')
-  const isKnowledgePage =
-    normalizedPath === '/knowledge' || normalizedPath.startsWith('/knowledge/')
   const isLegalPage =
     normalizedPath === '/legal' || normalizedPath.startsWith('/legal/')
   const isAdminPage =
@@ -109,12 +103,15 @@ function Chrome({ children }: { children: React.ReactNode }) {
 
   // Strict Mandatory Membership Guard:
   // Wait for Supabase Auth hydration before enforcing redirect so authenticated users never bounce.
+  // Unifies Markets, Map, Knowledge, Opportunities, Services, Verification, Pricing, and Dashboard
+  // onto the single stacked MineConnect auth/account card (`/signup` / `/login`).
   // Depend on primitive `currentUserId` so background token refreshes for the same user never re-trigger navigation.
   useEffect(() => {
     if (authLoading) return
-    if (!isHome && !isMarketsPage && !isMapPage && !isKnowledgePage && !isLegalPage && !isAuthPage && !isAdminPage && !currentUserId) {
+    if (!isHome && !isLegalPage && !isAuthPage && !isAdminPage && !currentUserId) {
       navigate({
         to: '/signup',
+        replace: true,
         search: {
           next: normalizedPath,
           reason:
@@ -126,7 +123,7 @@ function Chrome({ children }: { children: React.ReactNode }) {
         } as unknown as undefined,
       })
     }
-  }, [authLoading, isHome, isMarketsPage, isMapPage, isKnowledgePage, isLegalPage, isAuthPage, isAdminPage, normalizedPath, navigate, currentUserId])
+  }, [authLoading, isHome, isLegalPage, isAuthPage, isAdminPage, normalizedPath, navigate, currentUserId])
 
   // NEVER key <Header>, <main>, or <Footer> by currency, FX rate, or language:
   // React Context & MarketDataProvider update price/currency/label nodes in place

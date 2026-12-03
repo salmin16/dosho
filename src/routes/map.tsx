@@ -24,7 +24,7 @@ import {
 import { resolveRegionMetadata } from '../data/tanzaniaRegionsGeoJson'
 import TanzaniaMap, { MapLegend } from '../components/TanzaniaMap'
 import TenementDossierGate from '../components/TenementDossierGate'
-import TierAccessGate, { AuthRequiredGate } from '../components/TierAccessGate'
+import TierAccessGate from '../components/TierAccessGate'
 import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
 import CounterpartyAlertButton from '../components/CounterpartyAlertButton'
 import CounterpartyAvatar from '../components/CounterpartyAvatar'
@@ -454,20 +454,16 @@ function MapPage() {
   }
 
   // Strict authentication + subscription tier enforcement:
-  // 1) Unauthenticated visitors must sign in or create an account before accessing GIS Map.
+  // 1) Unauthenticated visitors are routed uniformly by `__root.tsx` to the stacked MineConnect auth/account card (`/signup` / `/login`).
   // 2) Signed-in members require Operator Pro or Institutional / JV Desk (or Admin).
-  if (authLoading || (session && subLoading)) {
+  if (authLoading || !session || subLoading) {
     return (
       <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#F3EFE6] pb-20 pt-[88px] text-[#1C1917]">
         <div className="mx-auto w-full max-w-[1920px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
-          <div className="mx-auto h-72 max-w-3xl animate-pulse rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5]" />
+          <div className="mx-auto h-72 max-w-md animate-pulse rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5]" />
         </div>
       </div>
     )
-  }
-
-  if (!session) {
-    return <AuthRequiredGate feature="map" nextPath="/map" />
   }
 
   if (!isAdmin && !canAccessMap) {

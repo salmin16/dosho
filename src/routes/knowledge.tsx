@@ -18,7 +18,6 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
-import { AuthRequiredGate } from '../components/TierAccessGate'
 import { useActiveLanguage } from '../i18n'
 import { useAuthState } from '../lib/supabaseAuth'
 import {
@@ -556,23 +555,19 @@ function KnowledgeDeskPage() {
   const totalMatching = searchFiltered.length
 
   // Strict authentication enforcement for Knowledge Desk:
-  // Unauthenticated visitors must sign in or create an account first.
+  // Unauthenticated visitors are routed uniformly by `__root.tsx` to the stacked MineConnect auth/account card (`/signup` / `/login`).
   // Once signed in, Knowledge Desk is open across Free Explorer, Operator Pro, and Institutional / JV Desk.
-  if (authLoading) {
+  if (authLoading || !session) {
     return (
       <div
         data-language={lang}
         className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#F3EFE6] pb-20 pt-[88px] text-[#1C1917]"
       >
         <div className="mx-auto w-full max-w-[1920px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
-          <div className="mx-auto h-72 max-w-xl animate-pulse rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5]" />
+          <div className="mx-auto h-72 max-w-md animate-pulse rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5]" />
         </div>
       </div>
     )
-  }
-
-  if (!session) {
-    return <AuthRequiredGate feature="knowledge" nextPath="/knowledge" />
   }
 
   return (
