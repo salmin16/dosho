@@ -20,6 +20,8 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DashboardOpportunitiesRouteImport } from './routes/dashboard_.opportunities'
 import { Route as DashboardServicesRouteImport } from './routes/dashboard_.services'
 import { Route as FaqRouteImport } from './routes/faq'
+import { Route as KnowledgeRouteImport } from './routes/knowledge'
+import { Route as KnowledgeSlugRouteImport } from './routes/knowledge_.$slug'
 import { Route as LegalSlugRouteImport } from './routes/legal_.$slug'
 import { Route as ListAProjectRouteImport } from './routes/list-a-project'
 import { Route as LoginRouteImport } from './routes/login'
@@ -87,6 +89,16 @@ const DashboardServicesRoute = DashboardServicesRouteImport.update({
 const FaqRoute = FaqRouteImport.update({
   id: '/faq',
   path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KnowledgeRoute = KnowledgeRouteImport.update({
+  id: '/knowledge',
+  path: '/knowledge',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KnowledgeSlugRoute = KnowledgeSlugRouteImport.update({
+  id: '/knowledge_/$slug',
+  path: '/knowledge/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LegalSlugRoute = LegalSlugRouteImport.update({
@@ -167,6 +179,8 @@ export interface FileRoutesByFullPath {
   '/dashboard/opportunities': typeof DashboardOpportunitiesRoute
   '/dashboard/services': typeof DashboardServicesRoute
   '/faq': typeof FaqRoute
+  '/knowledge': typeof KnowledgeRoute
+  '/knowledge/$slug': typeof KnowledgeSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/list-a-project': typeof ListAProjectRoute
   '/login': typeof LoginRoute
@@ -193,6 +207,8 @@ export interface FileRoutesByTo {
   '/dashboard/opportunities': typeof DashboardOpportunitiesRoute
   '/dashboard/services': typeof DashboardServicesRoute
   '/faq': typeof FaqRoute
+  '/knowledge': typeof KnowledgeRoute
+  '/knowledge/$slug': typeof KnowledgeSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/list-a-project': typeof ListAProjectRoute
   '/login': typeof LoginRoute
@@ -220,6 +236,8 @@ export interface FileRoutesById {
   '/dashboard_/opportunities': typeof DashboardOpportunitiesRoute
   '/dashboard_/services': typeof DashboardServicesRoute
   '/faq': typeof FaqRoute
+  '/knowledge': typeof KnowledgeRoute
+  '/knowledge_/$slug': typeof KnowledgeSlugRoute
   '/legal_/$slug': typeof LegalSlugRoute
   '/list-a-project': typeof ListAProjectRoute
   '/login': typeof LoginRoute
@@ -248,6 +266,8 @@ export interface FileRouteTypes {
     | '/dashboard/opportunities'
     | '/dashboard/services'
     | '/faq'
+    | '/knowledge'
+    | '/knowledge/$slug'
     | '/legal/$slug'
     | '/list-a-project'
     | '/login'
@@ -274,6 +294,8 @@ export interface FileRouteTypes {
     | '/dashboard/opportunities'
     | '/dashboard/services'
     | '/faq'
+    | '/knowledge'
+    | '/knowledge/$slug'
     | '/legal/$slug'
     | '/list-a-project'
     | '/login'
@@ -300,6 +322,8 @@ export interface FileRouteTypes {
     | '/dashboard_/opportunities'
     | '/dashboard_/services'
     | '/faq'
+    | '/knowledge'
+    | '/knowledge_/$slug'
     | '/legal_/$slug'
     | '/list-a-project'
     | '/login'
@@ -327,6 +351,8 @@ export interface RootRouteChildren {
   DashboardOpportunitiesRoute: typeof DashboardOpportunitiesRoute
   DashboardServicesRoute: typeof DashboardServicesRoute
   FaqRoute: typeof FaqRoute
+  KnowledgeRoute: typeof KnowledgeRoute
+  KnowledgeSlugRoute: typeof KnowledgeSlugRoute
   LegalSlugRoute: typeof LegalSlugRoute
   ListAProjectRoute: typeof ListAProjectRoute
   LoginRoute: typeof LoginRoute
@@ -419,6 +445,20 @@ declare module '@tanstack/react-router' {
       path: '/faq'
       fullPath: '/faq'
       preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/knowledge': {
+      id: '/knowledge'
+      path: '/knowledge'
+      fullPath: '/knowledge'
+      preLoaderRoute: typeof KnowledgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/knowledge_/$slug': {
+      id: '/knowledge_/$slug'
+      path: '/knowledge/$slug'
+      fullPath: '/knowledge/$slug'
+      preLoaderRoute: typeof KnowledgeSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/legal_/$slug': {
@@ -527,6 +567,8 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardOpportunitiesRoute: DashboardOpportunitiesRoute,
   DashboardServicesRoute: DashboardServicesRoute,
   FaqRoute: FaqRoute,
+  KnowledgeRoute: KnowledgeRoute,
+  KnowledgeSlugRoute: KnowledgeSlugRoute,
   LegalSlugRoute: LegalSlugRoute,
   ListAProjectRoute: ListAProjectRoute,
   LoginRoute: LoginRoute,

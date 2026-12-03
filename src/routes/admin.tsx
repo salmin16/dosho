@@ -2,6 +2,7 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
+  BookOpen,
   Briefcase,
   Calendar,
   CheckCircle2,
@@ -59,6 +60,7 @@ import AdminSubscriptionsTab, {
   type AdminBillingPaymentRow,
   type AdminBillingSubRow,
 } from '../components/AdminSubscriptionsTab'
+import AdminKnowledgeTab from '../components/AdminKnowledgeTab'
 import {
   adminOverrideUserPlan,
   fetchAdminBillingData,
@@ -111,6 +113,7 @@ export type MasterAdminSection =
   | 'quotes_audit'
   | 'complaints'
   | 'billing'
+  | 'knowledge'
   | 'minerals'
 
 function AdminOverviewRouteComponent() {
@@ -276,6 +279,7 @@ export function MasterAdminDashboard({
     | 'quotes_audit'
     | 'complaints'
     | 'billing'
+    | 'knowledge'
     | 'minerals'
   >(() => mapInitialTab(initialSection))
   const [accountQueueFilter, setAccountQueueFilter] = useState<
@@ -1053,6 +1057,7 @@ export function MasterAdminDashboard({
       badge: billingPayments.filter((p) => p.status === 'pending_verification').length,
     },
     { id: 'quotes_audit' as const, label: 'Quotes & Audit Trail', icon: Activity, badge: kpis.pendingQuotes },
+    { id: 'knowledge' as const, label: 'Knowledge & News Desk', icon: BookOpen, badge: 0 },
     { id: 'minerals' as const, label: 'Mineral Prices', icon: Coins, badge: 0 },
   ]
 
@@ -3433,7 +3438,12 @@ export function MasterAdminDashboard({
           />
         )}
 
-        {/* TAB 8: MINERAL PRICES BENCHMARK GOVERNANCE (Isolated via MarketDataContext) */}
+        {/* TAB 8: KNOWLEDGE & NEWS DESK PUBLISHER */}
+        {activeTab === 'knowledge' && (
+          <AdminKnowledgeTab onFeedback={setFeedback} />
+        )}
+
+        {/* TAB 9: MINERAL PRICES BENCHMARK GOVERNANCE (Isolated via MarketDataContext) */}
         {activeTab === 'minerals' && (
           <AdminMineralsTab onFeedback={setFeedback} />
         )}

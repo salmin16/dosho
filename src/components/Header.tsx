@@ -8,11 +8,12 @@ import { useSubscription } from '../lib/subscriptions'
 import LanguageSwitcher from './LanguageSwitcher'
 import CurrencySwitcher from './CurrencySwitcher'
 
-const NAV: { to: string; key: TranslationKey }[] = [
+const NAV: { to: string; key: TranslationKey; public?: boolean }[] = [
   { to: '/opportunities', key: 'nav.opportunities' },
-  { to: '/map', key: 'nav.map' },
+  { to: '/map', key: 'nav.map', public: true },
   { to: '/services', key: 'nav.services' },
   { to: '/verification', key: 'nav.verification' },
+  { to: '/knowledge', key: 'nav.knowledge', public: true },
   { to: '/pricing', key: 'nav.pricing' },
 ]
 
@@ -73,7 +74,7 @@ export default function Header({ overlay = false }: { overlay?: boolean }) {
         </Link>
 
         <nav
-          className="hidden items-center gap-5 xl:gap-7 lg:flex"
+          className="hidden items-center gap-4 xl:gap-6 lg:flex"
           aria-label={t('nav.mainAria')}
         >
           <Link
@@ -100,7 +101,7 @@ export default function Header({ overlay = false }: { overlay?: boolean }) {
                   : '!opacity-100 !border-ochre !text-ink font-semibold',
               }}
             >
-              {!session && <Lock size={11} className="text-gold opacity-80" />}
+              {!session && !n.public && <Lock size={11} className="text-gold opacity-80" />}
               {t(n.key)}
             </Link>
           ))}
@@ -205,7 +206,7 @@ export default function Header({ overlay = false }: { overlay?: boolean }) {
                 activeProps={{ className: '!border-l-ochre bg-ochre/8 !text-ochre font-semibold' }}
               >
                 <span>{t(n.key)}</span>
-                {!session && <Lock size={13} className="shrink-0 text-stone" />}
+                {!session && !n.public && <Lock size={13} className="shrink-0 text-stone" />}
               </Link>
             ))}
 

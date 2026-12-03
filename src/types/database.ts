@@ -670,6 +670,38 @@ export interface ListingInquiryRecord {
   updated_at: string;
 }
 
+export type KnowledgePillar =
+  | 'madini_licensing'
+  | 'compliance_trade'
+  | 'mining_education'
+  | 'sector_news';
+
+export type KnowledgeArticleStatus = 'draft' | 'published';
+
+export interface KnowledgeContentSection {
+  heading: string;
+  body: string;
+  steps?: string[];
+  callout?: string;
+}
+
+export interface KnowledgeArticleRecord {
+  id: string;
+  slug: string;
+  title: string;
+  pillar: KnowledgePillar;
+  subtopic_tag: string;
+  summary: string;
+  content_sections: KnowledgeContentSection[];
+  checklist: string[];
+  source_authority: string;
+  read_time_minutes: number;
+  status: KnowledgeArticleStatus;
+  published_at: string | null;
+  created_at?: string;
+  updated_at: string;
+}
+
 export type JvDataRoomCategory =
   | 'JORC / Resource Report'
   | 'Assay & Lab Results'
@@ -1571,6 +1603,55 @@ export type Database = {
           status?: JvDataRoomRequestStatus;
           owner_decision_note?: string | null;
           decided_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      knowledge_articles: {
+        Row: {
+          id: string;
+          slug: string;
+          title: string;
+          pillar: KnowledgePillar;
+          subtopic_tag: string;
+          summary: string;
+          content_sections: Json;
+          checklist: string[];
+          source_authority: string;
+          read_time_minutes: number;
+          status: KnowledgeArticleStatus;
+          published_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          slug: string;
+          title: string;
+          pillar: KnowledgePillar;
+          subtopic_tag: string;
+          summary: string;
+          content_sections?: Json;
+          checklist?: string[];
+          source_authority: string;
+          read_time_minutes?: number;
+          status?: KnowledgeArticleStatus;
+          published_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          slug?: string;
+          title?: string;
+          pillar?: KnowledgePillar;
+          subtopic_tag?: string;
+          summary?: string;
+          content_sections?: Json;
+          checklist?: string[];
+          source_authority?: string;
+          read_time_minutes?: number;
+          status?: KnowledgeArticleStatus;
+          published_at?: string | null;
           updated_at?: string;
         };
         Relationships: [];

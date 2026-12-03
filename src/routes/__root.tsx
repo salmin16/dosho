@@ -69,6 +69,8 @@ function Chrome({ children }: { children: React.ReactNode }) {
     normalizedPath === '/markets' || normalizedPath.startsWith('/markets/')
   const isMapPage =
     normalizedPath === '/map' || normalizedPath.startsWith('/map/')
+  const isKnowledgePage =
+    normalizedPath === '/knowledge' || normalizedPath.startsWith('/knowledge/')
   const isLegalPage =
     normalizedPath === '/legal' || normalizedPath.startsWith('/legal/')
   const isAdminPage =
@@ -110,7 +112,7 @@ function Chrome({ children }: { children: React.ReactNode }) {
   // Depend on primitive `currentUserId` so background token refreshes for the same user never re-trigger navigation.
   useEffect(() => {
     if (authLoading) return
-    if (!isHome && !isMarketsPage && !isMapPage && !isLegalPage && !isAuthPage && !isAdminPage && !currentUserId) {
+    if (!isHome && !isMarketsPage && !isMapPage && !isKnowledgePage && !isLegalPage && !isAuthPage && !isAdminPage && !currentUserId) {
       navigate({
         to: '/signup',
         search: {
@@ -124,7 +126,7 @@ function Chrome({ children }: { children: React.ReactNode }) {
         } as unknown as undefined,
       })
     }
-  }, [authLoading, isHome, isMarketsPage, isMapPage, isLegalPage, isAuthPage, isAdminPage, normalizedPath, navigate, currentUserId])
+  }, [authLoading, isHome, isMarketsPage, isMapPage, isKnowledgePage, isLegalPage, isAuthPage, isAdminPage, normalizedPath, navigate, currentUserId])
 
   // NEVER key <Header>, <main>, or <Footer> by currency, FX rate, or language:
   // React Context & MarketDataProvider update price/currency/label nodes in place
