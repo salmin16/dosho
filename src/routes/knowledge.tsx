@@ -4,7 +4,6 @@ import {
   ArrowRight,
   BookOpen,
   Calendar,
-  CheckCircle2,
   Clock,
   Compass,
   ExternalLink,
@@ -102,7 +101,6 @@ function getKnowledgeUiCopy(lang: KnowledgeLang) {
       lastVerified: 'Ilithibitishwa',
       readBrief: 'Soma Taarifa',
       readGuide: 'Soma Mwongozo',
-      checklistPoints: (n: number) => `Inajumuisha Orodha ya Hatua ${n}`,
       attachmentsCount: (n: number) =>
         n === 1 ? 'Nyaraka 1 ya kupakua' : `Nyaraka ${n} za kupakua`,
       pillarLabel: (num: string) => `Nguzo ${num}`,
@@ -146,7 +144,6 @@ function getKnowledgeUiCopy(lang: KnowledgeLang) {
     lastVerified: 'Last Verified',
     readBrief: 'Read Brief',
     readGuide: 'Read Guide',
-    checklistPoints: (n: number) => `Includes ${n}-Point Action Checklist`,
     attachmentsCount: (n: number) =>
       n === 1 ? '1 downloadable document' : `${n} downloadable documents`,
     pillarLabel: (num: string) => `Pillar ${num}`,
@@ -316,20 +313,12 @@ function KnowledgeArticleCard({
             </p>
           )}
 
-          {(article.checklist.length > 0 || article.document_attachments.length > 0) && (
+          {article.document_attachments.length > 0 && (
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              {article.checklist.length > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#CFE5D8] bg-[#F4F9F6] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#14532D]">
-                  <CheckCircle2 size={11} className="shrink-0" />
-                  <span>{copy.checklistPoints(article.checklist.length)}</span>
-                </span>
-              )}
-              {article.document_attachments.length > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C4] bg-white px-2.5 py-1 font-mono text-[10px] font-semibold text-[#57534E]">
-                  <Paperclip size={11} className="shrink-0 text-[#B85D19]" />
-                  <span>{copy.attachmentsCount(article.document_attachments.length)}</span>
-                </span>
-              )}
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C4] bg-white px-2.5 py-1 font-mono text-[10px] font-semibold text-[#57534E]">
+                <Paperclip size={11} className="shrink-0 text-[#B85D19]" />
+                <span>{copy.attachmentsCount(article.document_attachments.length)}</span>
+              </span>
             </div>
           )}
         </div>
