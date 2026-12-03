@@ -64,6 +64,8 @@ function getKnowledgeUiCopy(lang: LanguageCode) {
       heroSubtitle:
         'Nguzo nne zilizopangwa kwa wachimbaji wa Tanzania, wamiliki wa leseni, wakandarasi wa huduma, wanafunzi na wawekezaji—zikitofautisha miongozo ya kudumu ya kisheria na taarifa zenye tarehe za Tume ya Madini.',
       accountVerification: 'Uthibitishaji wa Akaunti',
+      referenceEyebrow: 'Rejea Rasmi za Kisheria na Mfumo wa Madini',
+      referenceHeading: 'Mwongozo wa Mamlaka na Uthibitishaji wa Akaunti',
       advisoryTitle: 'Rejea ya Ushauri:',
       advisoryBodyPrefix:
         'Ada za kisheria, viwango vya mrabaha, masharti ya utengaji wa dhahabu na fomu za leseni zinaongozwa na Sheria ya Madini (Sura ya 123) na Matangazo rasmi ya Serikali. Hakiki viwango halisi moja kwa moja kwenye',
@@ -108,6 +110,8 @@ function getKnowledgeUiCopy(lang: LanguageCode) {
       heroSubtitle:
         'Cuatro pilares estructurados para mineros, titulares de licencias, contratistas técnicos, estudiantes e inversores en Tanzania—separando guías legales permanentes de comunicados fechados.',
       accountVerification: 'Verificación de Cuenta',
+      referenceEyebrow: 'Referencias Oficiales y Portal Minero',
+      referenceHeading: 'Alcance Regulatorio y Verificación de Cuenta',
       advisoryTitle: 'Aviso de Referencia:',
       advisoryBodyPrefix:
         'Las tarifas legales, regalías, cuotas de reserva de oro y formularios de licencia se rigen por la Ley Minera (Cap. 123) y los Avisos Oficiales del Gobierno. Confirme las tarifas vigentes directamente en',
@@ -151,6 +155,8 @@ function getKnowledgeUiCopy(lang: LanguageCode) {
     heroSubtitle:
       'Four structured reference pillars built for Tanzanian miners, mineral right holders, service contractors, students, and institutional investors—separating evergreen statutory guides from dated Mining Commission notices.',
     accountVerification: 'Account Verification',
+    referenceEyebrow: 'Official Portal & Regulatory Scope',
+    referenceHeading: 'Statutory Reference & Account Verification',
     advisoryTitle: 'Advisory Reference:',
     advisoryBodyPrefix:
       'Statutory fees, royalty benchmarks, gold set-aside directives, and licensing forms are governed by the Mining Act (Cap. 123) and official Government Notices. Confirm live schedules directly on',
@@ -481,70 +487,22 @@ function KnowledgeDeskPage() {
       data-language={lang}
       className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#F3EFE6] pb-20 pt-[72px] text-[#1C1917]"
     >
-      {/* Editorial Hero Header */}
-      <section className="border-b border-[#DDD4C4] bg-[#F3EFE6]">
-        <div className="mx-auto w-full max-w-[1920px] min-w-0 px-4 py-10 sm:px-6 lg:px-10 lg:py-14">
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-            <div className="min-w-0 max-w-3xl">
-              <p className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B85D19]">
-                <BookOpen size={13} className="shrink-0" />
-                <span>{copy.eyebrow}</span>
-              </p>
-              <h1 className="mt-3 font-display break-words text-3xl font-light leading-[1.06] tracking-tight text-[#1C1917] sm:text-5xl">
-                {copy.heroLead}
-                <em className="italic text-[#B85D19]">{copy.heroAccent}</em>
-              </h1>
-              <p className="mt-4 break-words font-sans text-[15px] leading-relaxed text-[#44403C] sm:text-base">
-                {copy.heroSubtitle}
-              </p>
-            </div>
-
-            <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-              <a
-                href="https://portal.madini.go.tz"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-4 py-2 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
-              >
-                <span>portal.madini.go.tz</span>
-                <ExternalLink size={13} />
-              </a>
-              <Link
-                to="/verification"
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#B85D19] px-4 py-2 font-sans text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12]"
-              >
-                <ShieldCheck size={14} />
-                <span>{copy.accountVerification}</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* Statutory Advisory Disclaimer Strip */}
-          <div className="mt-6 flex w-full max-w-full min-w-0 items-start gap-2.5 rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-4 py-3 text-xs leading-relaxed text-[#57534E]">
-            <ShieldCheck size={15} className="mt-0.5 shrink-0 text-[#B85D19]" />
-            <p className="min-w-0 flex-1 break-words">
-              <strong className="font-semibold text-[#1C1917]">
-                {copy.advisoryTitle}
-              </strong>{' '}
-              {copy.advisoryBodyPrefix}{' '}
-              <a
-                href="https://portal.madini.go.tz"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-[#B85D19] underline underline-offset-2 hover:text-[#9E4D12]"
-              >
-                portal.madini.go.tz
-              </a>{' '}
-              {copy.advisoryBodySuffix}
+      {/* Compact Editorial Header + Integrated Four-Pillar Filter Bar & Search */}
+      <section className="border-b border-[#DDD4C4] bg-[#FAF8F5]/95">
+        <div className="mx-auto w-full max-w-[1920px] min-w-0 px-4 py-5 sm:px-6 sm:py-6 lg:px-10">
+          <div className="min-w-0 max-w-4xl">
+            <p className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B85D19]">
+              <BookOpen size={13} className="shrink-0" />
+              <span>{copy.eyebrow}</span>
             </p>
+            <h1 className="mt-1.5 font-display break-words text-2xl font-light leading-[1.08] tracking-tight text-[#1C1917] sm:text-4xl">
+              {copy.heroLead}
+              <em className="italic text-[#B85D19]">{copy.heroAccent}</em>
+            </h1>
           </div>
-        </div>
-      </section>
 
-      {/* Filter Bar (All Pillars + 4 Explicit Pillar Tabs + Keyword Search) */}
-      <section className="border-b border-[#DDD4C4] bg-[#FAF8F5]/90">
-        <div className="mx-auto w-full max-w-[1920px] min-w-0 px-4 py-5 sm:px-6 lg:px-10">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+          {/* All Pillars + 4 Explicit Pillar Tabs + Keyword Search */}
+          <div className="mt-4 flex flex-col gap-3.5 xl:flex-row xl:items-center xl:justify-between">
             <div
               role="tablist"
               aria-label={copy.allPillars}
@@ -635,8 +593,8 @@ function KnowledgeDeskPage() {
         </div>
       </section>
 
-      {/* Main Content Body */}
-      <div className="mx-auto w-full max-w-[1920px] min-w-0 px-4 pt-10 sm:px-6 lg:px-10">
+      {/* Main Content Body — Visual Front-Header Cards Immediately Visible on Load */}
+      <div className="mx-auto w-full max-w-[1920px] min-w-0 px-4 pt-7 sm:px-6 sm:pt-8 lg:px-10">
         {loading ? (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((k) => (
@@ -668,7 +626,7 @@ function KnowledgeDeskPage() {
           </div>
         ) : selectedPillar === 'all' ? (
           /* ALL PILLARS MODE: 4 Distinct Editorial Sections (One Per Pillar) */
-          <div className="space-y-12">
+          <div className="space-y-11">
             {localizedPillars.map((pillar, idx) => {
               const items = articlesByPillar[pillar.id]
               if (normalizedQuery && items.length === 0) return null
@@ -681,7 +639,7 @@ function KnowledgeDeskPage() {
                   id={`pillar-${pillar.id}`}
                   className="w-full max-w-full min-w-0"
                 >
-                  <div className="flex flex-col justify-between gap-4 border-b border-[#DDD4C4] pb-5 md:flex-row md:items-end">
+                  <div className="flex flex-col justify-between gap-3 border-b border-[#DDD4C4] pb-3.5 md:flex-row md:items-end">
                     <div className="min-w-0 max-w-3xl">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
@@ -694,18 +652,15 @@ function KnowledgeDeskPage() {
                           <span>{pillar.accentLabel}</span>
                         </span>
                       </div>
-                      <h2 className="mt-2 font-display break-words text-2xl font-medium text-[#1C1917] sm:text-3xl">
+                      <h2 className="mt-1.5 font-display break-words text-2xl font-medium text-[#1C1917] sm:text-3xl">
                         {pillar.label}
                       </h2>
-                      <p className="mt-1.5 break-words font-sans text-sm leading-relaxed text-[#57534E]">
-                        {pillar.scope}
-                      </p>
                     </div>
 
                     <button
                       type="button"
                       onClick={() => setSelectedPillar(pillar.id)}
-                      className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 self-start rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-4 py-2 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] md:self-end"
+                      className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 self-start rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-4 py-1.5 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] md:self-end"
                     >
                       <span>{copy.viewAllIn(pillar.label)}</span>
                       <ArrowRight size={13} />
@@ -718,7 +673,7 @@ function KnowledgeDeskPage() {
                     </div>
                   ) : (
                     <div
-                      className={`mt-6 grid grid-cols-1 gap-5 ${
+                      className={`mt-5 grid grid-cols-1 gap-5 ${
                         items.length === 1
                           ? 'lg:grid-cols-2'
                           : items.length === 2
@@ -744,7 +699,7 @@ function KnowledgeDeskPage() {
           /* SINGLE PILLAR FOCUSED VIEW */
           activeSinglePillarMeta && (
             <section className="w-full max-w-full min-w-0">
-              <div className="flex flex-col justify-between gap-4 border-b border-[#DDD4C4] pb-5 md:flex-row md:items-end">
+              <div className="flex flex-col justify-between gap-3 border-b border-[#DDD4C4] pb-4 md:flex-row md:items-end">
                 <div className="min-w-0 max-w-3xl">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
@@ -756,29 +711,26 @@ function KnowledgeDeskPage() {
                       {copy.briefsCount(activeSinglePillarItems.length)}
                     </span>
                   </div>
-                  <h2 className="mt-2 font-display break-words text-3xl font-medium text-[#1C1917] sm:text-4xl">
+                  <h2 className="mt-1.5 font-display break-words text-2xl font-medium text-[#1C1917] sm:text-3xl">
                     {activeSinglePillarMeta.label}
                   </h2>
-                  <p className="mt-2 break-words font-sans text-sm leading-relaxed text-[#57534E] sm:text-base">
-                    {activeSinglePillarMeta.scope}
-                  </p>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => setSelectedPillar('all')}
-                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 self-start rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-4 py-2 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] md:self-end"
+                  className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 self-start rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] px-4 py-1.5 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] md:self-end"
                 >
                   <span>{copy.backAllPillars}</span>
                 </button>
               </div>
 
               {activeSinglePillarItems.length === 0 ? (
-                <div className="mt-6 rounded-2xl border border-dashed border-[#D6CEC0] bg-[#FAF8F5] p-10 text-center text-sm text-[#57534E]">
+                <div className="mt-5 rounded-2xl border border-dashed border-[#D6CEC0] bg-[#FAF8F5] p-10 text-center text-sm text-[#57534E]">
                   {copy.emptyPillar(activeSinglePillarMeta.label)}
                 </div>
               ) : (
-                <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+                <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                   {activeSinglePillarItems.map((article) => (
                     <KnowledgeArticleCard
                       key={article.id}
@@ -793,8 +745,66 @@ function KnowledgeDeskPage() {
           )
         )}
 
+        {/* Structured Bottom Reference Section (Portal, Account Verification, Scope & Advisory Reference) */}
+        <section className="mt-14 space-y-5 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 sm:p-8">
+          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+            <div className="min-w-0 max-w-3xl">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
+                {copy.referenceEyebrow}
+              </p>
+              <h2 className="mt-1.5 font-display break-words text-2xl font-medium text-[#1C1917] sm:text-3xl">
+                {copy.referenceHeading}
+              </h2>
+              <p className="mt-2 break-words font-sans text-sm leading-relaxed text-[#44403C]">
+                {activeSinglePillarMeta
+                  ? activeSinglePillarMeta.scope
+                  : copy.heroSubtitle}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+              <a
+                href="https://portal.madini.go.tz"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] px-4 py-2 font-sans text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] sm:text-sm"
+              >
+                <span>portal.madini.go.tz</span>
+                <ExternalLink size={13} />
+              </a>
+              <Link
+                to="/verification"
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#B85D19] px-4 py-2 font-sans text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] sm:text-sm"
+              >
+                <ShieldCheck size={14} />
+                <span>{copy.accountVerification}</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Statutory Advisory Disclaimer Strip */}
+          <div className="flex w-full max-w-full min-w-0 items-start gap-2.5 rounded-xl border border-[#DDD4C4] bg-[#F3EFE6] px-4 py-3.5 text-xs leading-relaxed text-[#57534E]">
+            <ShieldCheck size={15} className="mt-0.5 shrink-0 text-[#B85D19]" />
+            <p className="min-w-0 flex-1 break-words">
+              <strong className="font-semibold text-[#1C1917]">
+                {copy.advisoryTitle}
+              </strong>{' '}
+              {copy.advisoryBodyPrefix}{' '}
+              <a
+                href="https://portal.madini.go.tz"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#B85D19] underline underline-offset-2 hover:text-[#9E4D12]"
+              >
+                portal.madini.go.tz
+              </a>{' '}
+              {copy.advisoryBodySuffix}
+            </p>
+          </div>
+        </section>
+
         {/* Contextual Platform Action Strip */}
-        <section className="mt-14 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 sm:p-8">
+        <section className="mt-6 rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 sm:p-8">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
             <div className="min-w-0 max-w-2xl">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B85D19]">
