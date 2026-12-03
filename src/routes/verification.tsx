@@ -382,9 +382,9 @@ function VerificationPage() {
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-[#44403C]">
                     {ui(
-                      'Default standing for new or view-only Explorer accounts. Browse live mineral benchmarks, inspect the regional GIS map, and review public listings.',
-                      'Hali ya awali kwa akaunti mpya au za Explorer za kutazama pekee. Kagua bei elekezi za madini, ramani ya GIS na fursa za umma.',
-                      'Estado predeterminado para cuentas nuevas o Explorer de solo lectura. Explore precios, mapa GIS y anuncios públicos.',
+                      'Default standing for new or view-only Explorer accounts. Browse the full Knowledge Desk and review public listing previews; upgrade to Operator Pro for Markets, GIS Map, and publishing.',
+                      'Hali ya awali kwa akaunti mpya au za Explorer. Soma Dawati kamili la Maarifa na muhtasari wa fursa za umma; boresha hadi Operator Pro kwa Masoko, Ramani ya GIS na uchapishaji.',
+                      'Estado predeterminado para cuentas nuevas o Explorer. Acceda a Conocimiento y vistas públicas; mejore a Operator Pro para Mercados, Mapa GIS y publicación.',
                     )}
                   </p>
                 </div>

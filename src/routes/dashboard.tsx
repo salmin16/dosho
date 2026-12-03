@@ -2094,9 +2094,9 @@ export function DashboardRouteComponent() {
                             )
                           : verificationGate.subscription_tier === 'explorer'
                             ? ui(
-                                'Explorer accounts can explore benchmarks, the regional GIS map, and public listings. Upgrade to Operator Pro or Institutional / JV Desk to verify once and publish directly.',
-                                'Akaunti za Explorer zinaweza kukagua bei, ramani ya GIS na fursa za umma. Boresha hadi Operator Pro au Institutional / JV Desk uthibitishe mara moja na uchapishe.',
-                                'Las cuentas Explorer permiten consultar precios, mapa GIS y anuncios públicos. Mejore a Operator Pro o Institutional / JV Desk para publicar.',
+                                'Explorer accounts include full Knowledge Desk access and public listing previews. Upgrade to Operator Pro or Institutional / JV Desk to unlock full Markets, GIS Map, and direct publishing.',
+                                'Akaunti za Explorer zinajumuisha Dawati kamili la Maarifa na muhtasari wa fursa za umma. Boresha hadi Operator Pro au Institutional / JV Desk kufungua Masoko, Ramani ya GIS na uchapishaji.',
+                                'Las cuentas Explorer incluyen Conocimiento y vistas públicas. Mejore a Operator Pro o Institutional / JV Desk para Mercados, Mapa GIS y publicación directa.',
                               )
                             : ui(
                                 'Your paid subscription is active. Complete one-time credibility verification once to unlock direct publishing across Opportunities and Technical Services.',

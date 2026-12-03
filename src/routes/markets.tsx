@@ -2,7 +2,10 @@ import { memo, useCallback } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import IndicativeMineralPrices from '../components/IndicativeMineralPrices'
 import type { MarketTerminalView } from '../components/MineralPricesBoard'
+import TierAccessGate from '../components/TierAccessGate'
 import { useI18n } from '../i18n'
+import { useAuthState } from '../lib/supabaseAuth'
+import { useSubscription } from '../lib/subscriptions'
 
 export const Route = createFileRoute('/markets')({
   validateSearch: (
@@ -132,6 +135,12 @@ function MarketsPageComponent() {
   const { lang } = useI18n()
   const navigate = useNavigate()
   const { view, symbol } = Route.useSearch()
+  const { session, isAdmin, loading: authLoading } = useAuthState()
+  const {
+    canAccessMarkets,
+    accountState,
+    loading: subLoading,
+  } = useSubscription()
 
   const activeView: MarketTerminalView = view ?? 'spot'
 
@@ -147,6 +156,25 @@ function MarketsPageComponent() {
     },
     [navigate, symbol],
   )
+
+  // Open browsing for unauthenticated visitors until registration (`Signup / Login`).
+  // Once signed in, Markets requires Operator Pro or Institutional / JV Desk (or Admin).
+  if (session && (authLoading || subLoading)) {
+    return (
+      <div
+        data-language={lang}
+        className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#F3EFE6] pb-20 pt-[88px] text-[#1C1917]"
+      >
+        <div className="mx-auto w-full max-w-[1920px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
+          <div className="mx-auto h-72 max-w-3xl animate-pulse rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5]" />
+        </div>
+      </div>
+    )
+  }
+
+  if (session && !isAdmin && !canAccessMarkets) {
+    return <TierAccessGate feature="markets" accountState={accountState} />
+  }
 
   return (
     <div

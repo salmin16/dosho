@@ -39,7 +39,7 @@ export const CANONICAL_SUBSCRIPTION_PLANS: readonly SubscriptionPlanRecord[] = [
   {
     id: 'free',
     name: 'Explorer',
-    tagline: 'Explore live mineral benchmarks, the Tanzania GIS map, and public listing previews.',
+    tagline: 'Access Knowledge Desk guides, sector notices, and public listing previews.',
     price_tzs: 0,
     price_usd: 0,
     billing_cycle: 'monthly',
@@ -53,7 +53,7 @@ export const CANONICAL_SUBSCRIPTION_PLANS: readonly SubscriptionPlanRecord[] = [
   {
     id: 'pro',
     name: 'Operator Pro',
-    tagline: 'Publish active listings, send monthly RFQs, and unlock full tenement dossiers.',
+    tagline: 'Unlock full Markets and GIS Map access, publish listings, and send monthly RFQs.',
     price_tzs: 120_000,
     price_usd: 45,
     billing_cycle: 'monthly',
@@ -67,7 +67,7 @@ export const CANONICAL_SUBSCRIPTION_PLANS: readonly SubscriptionPlanRecord[] = [
   {
     id: 'enterprise',
     name: 'Institutional / JV Desk',
-    tagline: 'Unlimited listings and RFQs with full NDA data room access for deal teams.',
+    tagline: 'Full Markets, GIS Map, unlimited listings and RFQs, plus NDA data rooms for deal teams.',
     price_tzs: 450_000,
     price_usd: 170,
     billing_cycle: 'monthly',
@@ -82,22 +82,22 @@ export const CANONICAL_SUBSCRIPTION_PLANS: readonly SubscriptionPlanRecord[] = [
 
 export const PLAN_FEATURE_BULLETS: Record<SubscriptionPlanId, string[]> = {
   free: [
-    'Live mineral price benchmarks and historical trend charts',
-    'Interactive 31-region Tanzania mining and tenement map',
+    'Full access to Knowledge Desk guides and sector notices',
     'Public previews across opportunities and technical services',
     '1 followed counterparty watchlist preview (no instant alerts)',
+    'Upgrade to Operator Pro for full Markets and 31-region GIS Map access',
   ],
   pro: [
+    'Full access to live Markets, 31-region GIS Map, and Knowledge Desk',
     'Publish up to 3 active projects, opportunities, or services',
     'Send up to 25 quote and due-diligence requests each month',
-    'Unlock direct counterparty contacts and unlimited instant alerts',
-    'Export live market valuation snapshots to CSV',
+    'Unlock direct counterparty contacts, alerts, and Markets CSV exports',
   ],
   enterprise: [
+    'Full access to live Markets, 31-region GIS Map, and Knowledge Desk',
     'Publish unlimited projects, opportunities, and technical services',
     'Unlimited quote, information, and due-diligence requests',
-    'Full NDA data room, direct contacts and unlimited instant alerts',
-    'Multi-currency market valuation CSV exports for deal teams',
+    'Full NDA data room, direct contacts, instant alerts, and CSV exports',
   ],
 };
 
@@ -110,12 +110,15 @@ export function buildDynamicPlanBullets(plan: SubscriptionPlanRecord): string[] 
   const planSlug = normalizePlanId(plan.id);
   if (planSlug === 'free') {
     return [
-      'Live mineral price benchmarks and historical trend charts',
-      'Interactive 31-region Tanzania mining and tenement map',
+      'Full access to Knowledge Desk guides and sector notices',
       'Public previews across opportunities and technical services',
       '1 followed counterparty watchlist preview (no instant alerts)',
+      'Upgrade to Operator Pro for full Markets and 31-region GIS Map access',
     ];
   }
+
+  const accessBullet =
+    'Full access to live Markets, 31-region GIS Map, and Knowledge Desk';
 
   const listingsBullet =
     plan.max_active_listings < 0
@@ -128,14 +131,12 @@ export function buildDynamicPlanBullets(plan: SubscriptionPlanRecord): string[] 
       : `Send up to ${plan.max_monthly_rfqs} structured RFQs and inquiries each month`;
 
   const dossierBullet = plan.can_access_data_room
-    ? 'Full NDA data room, direct counterparty contacts and active alerts'
-    : 'Direct counterparty contacts, dossier unlocks and active instant alerts';
+    ? 'Full NDA data room, direct counterparty contacts, and CSV exports'
+    : plan.can_export_markets
+      ? 'Direct counterparty contacts, dossier unlocks, and Markets CSV exports'
+      : 'Direct counterparty contacts, dossier unlocks, and active instant alerts';
 
-  const exportBullet = plan.can_export_markets
-    ? 'Export multi-currency mineral valuation benchmarks to CSV'
-    : 'View live mineral valuation benchmarks across supported currencies';
-
-  return [listingsBullet, rfqBullet, dossierBullet, exportBullet];
+  return [accessBullet, listingsBullet, rfqBullet, dossierBullet];
 }
 
 export function normalizePlanId(input?: string | null): SubscriptionPlanId {
@@ -1912,6 +1913,9 @@ export function useSubscription() {
     isExpired: entitlements.account_state === 'dormant' || entitlements.status === 'expired',
     canCreateListing,
     canSubmitRfq,
+    canAccessMarkets: entitlements.is_paid_active,
+    canAccessMap: entitlements.is_paid_active,
+    canAccessKnowledge: true,
     canAccessDataRoom: entitlements.can_access_data_room,
     canExportMarkets: entitlements.can_export_markets,
     quotas: tierConfig.quotas,

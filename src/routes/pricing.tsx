@@ -502,6 +502,26 @@ function Pricing() {
 
                   <div className="flex items-center justify-between gap-3 py-2.5">
                     <dt className="text-sm font-medium text-[#57534E] lg:text-[15px]">
+                      {ui('Markets and GIS Map', 'Masoko na Ramani ya GIS', 'Mercados y Mapa GIS')}
+                    </dt>
+                    <dd className="text-sm font-semibold text-[#1C1917] tabular-nums lg:text-[15px]">
+                      {planSlug === 'free'
+                        ? ui('Operator Pro+', 'Operator Pro+', 'Operator Pro+')
+                        : ui('Included', 'Imejumuishwa', 'Incluido')}
+                    </dd>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="text-sm font-medium text-[#57534E] lg:text-[15px]">
+                      {ui('Knowledge Desk', 'Dawati la Maarifa', 'Mesa de Conocimiento')}
+                    </dt>
+                    <dd className="text-sm font-semibold text-[#1C1917] tabular-nums lg:text-[15px]">
+                      {ui('Included', 'Imejumuishwa', 'Incluido')}
+                    </dd>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="text-sm font-medium text-[#57534E] lg:text-[15px]">
                       {ui('Data Room', 'Chumba cha Data', 'Sala de Datos')}
                     </dt>
                     <dd className="text-sm font-semibold text-[#1C1917] tabular-nums lg:text-[15px]">

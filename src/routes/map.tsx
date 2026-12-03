@@ -24,6 +24,7 @@ import {
 import { resolveRegionMetadata } from '../data/tanzaniaRegionsGeoJson'
 import TanzaniaMap, { MapLegend } from '../components/TanzaniaMap'
 import TenementDossierGate from '../components/TenementDossierGate'
+import TierAccessGate from '../components/TierAccessGate'
 import { VerifiedCounterpartyBadge } from '../components/VerificationBadge'
 import CounterpartyAlertButton from '../components/CounterpartyAlertButton'
 import CounterpartyAvatar from '../components/CounterpartyAvatar'
@@ -264,8 +265,14 @@ function liveProjectToProject(proj: UserListedProject): {
 
 function MapPage() {
   const { t, tv, localizeProject } = useI18n()
-  const { session } = useAuthState()
-  const { isPaidActive, subscriptionTier } = useSubscription()
+  const { session, isAdmin, loading: authLoading } = useAuthState()
+  const {
+    isPaidActive,
+    canAccessMap,
+    accountState,
+    subscriptionTier,
+    loading: subLoading,
+  } = useSubscription()
   const formatUsd = formatCurrencyFromUsd
   const navigate = useNavigate()
 
@@ -439,6 +446,22 @@ function MapPage() {
     setStage('')
     setSelectedRegion(null)
     setSelectedDistrict('')
+  }
+
+  // Open browsing for unauthenticated visitors until registration (`Signup / Login`).
+  // Once signed in, GIS Map requires Operator Pro or Institutional / JV Desk (or Admin).
+  if (session && (authLoading || subLoading)) {
+    return (
+      <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#F3EFE6] pb-20 pt-[88px] text-[#1C1917]">
+        <div className="mx-auto w-full max-w-[1920px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
+          <div className="mx-auto h-72 max-w-3xl animate-pulse rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5]" />
+        </div>
+      </div>
+    )
+  }
+
+  if (session && !isAdmin && !canAccessMap) {
+    return <TierAccessGate feature="map" accountState={accountState} />
   }
 
   return (
