@@ -372,6 +372,58 @@ export type Database = {
           },
         ]
       }
+      knowledge_articles: {
+        Row: {
+          checklist: string[]
+          content_sections: NonNullable<Json>
+          created_at: string
+          id: string
+          pillar: string
+          published_at: string | null
+          read_time_minutes: number
+          slug: string
+          source_authority: string
+          status: string
+          subtopic_tag: string
+          summary: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          checklist?: string[]
+          content_sections?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          pillar: string
+          published_at?: string | null
+          read_time_minutes?: number
+          slug: string
+          source_authority: string
+          status?: string
+          subtopic_tag: string
+          summary: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          checklist?: string[]
+          content_sections?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          pillar?: string
+          published_at?: string | null
+          read_time_minutes?: number
+          slug?: string
+          source_authority?: string
+          status?: string
+          subtopic_tag?: string
+          summary?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       listing_inquiries: {
         Row: {
           created_at: string
