@@ -374,52 +374,64 @@ export type Database = {
       }
       knowledge_articles: {
         Row: {
+          attachments: NonNullable<Json>
+          body_content: string
           checklist: string[]
           content_sections: NonNullable<Json>
+          cover_image_url: string | null
           created_at: string
           id: string
           pillar: string
           published_at: string | null
           read_time_minutes: number
           slug: string
-          source_authority: string
+          source_authority: string | null
           status: string
-          subtopic_tag: string
-          summary: string
+          subtopic_tag: string | null
+          summary: string | null
           title: string
+          translations: NonNullable<Json>
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          attachments?: NonNullable<Json>
+          body_content?: string
           checklist?: string[]
           content_sections?: NonNullable<Json>
+          cover_image_url?: string | null
           created_at?: string
           id?: string
           pillar: string
           published_at?: string | null
           read_time_minutes?: number
           slug: string
-          source_authority: string
+          source_authority?: string | null
           status?: string
-          subtopic_tag: string
-          summary: string
+          subtopic_tag?: string | null
+          summary?: string | null
           title: string
+          translations?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
+          attachments?: NonNullable<Json>
+          body_content?: string
           checklist?: string[]
           content_sections?: NonNullable<Json>
+          cover_image_url?: string | null
           created_at?: string
           id?: string
           pillar?: string
           published_at?: string | null
           read_time_minutes?: number
           slug?: string
-          source_authority?: string
+          source_authority?: string | null
           status?: string
-          subtopic_tag?: string
-          summary?: string
+          subtopic_tag?: string | null
+          summary?: string | null
           title?: string
+          translations?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: []
