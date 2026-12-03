@@ -1,6 +1,6 @@
 // Supabase Edge Function (Deno): translate-knowledge
 // Supports:
-//  1) Admin-authenticated translation between English (`en`) and Kiswahili (`sw`)
+//  1) Admin-authenticated bidirectional EN <-> SW translation
 //  2) Public read-only localization (`mode: 'published'`) of published `knowledge_articles`
 // Preserves Markdown formatting and Tanzanian mining terminology.
 
@@ -39,8 +39,10 @@ interface LocalizedEntry {
 
 const VALID_LANGS: readonly LangCode[] = ['en', 'sw']
 const MAX_TOTAL_CHARS = 45000
-const TRANSLATE_TIMEOUT_MS = 7000
+const TRANSLATE_TIMEOUT_MS = 8500
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,139}$/
+const BROWSER_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -64,6 +66,38 @@ const PROTECTED_MINING_TERMS: readonly RegExp[] = [
   /\b(?:PML|SML|ML|PL|NEMC|ERB|TGS|GePG|BRELA|NIDA|TRA|TIN|TMIC|UDSM|SoMG|MRI|VETA|GST|LBMA|LME|CSR|EIA|JORC|RMO|LGA|OTP|XRF)\b/g,
 ]
 
+const SW_WORDS = new Set([
+  'na', 'kwa', 'ya', 'wa', 'za', 'la', 'katika', 'kwenye', 'au', 'ni', 'kama',
+  'hadi', 'kutoka', 'kabla', 'baada', 'pamoja', 'kupitia', 'madini', 'leseni',
+  'tume', 'uchimbaji', 'wachimbaji', 'mchimbaji', 'sheria', 'kifungu', 'mrabaha',
+  'maombi', 'serikali', 'nyaraka', 'mwongozo', 'taarifa', 'mkoa', 'wilaya',
+  'kampuni', 'fursa', 'huduma', 'uthibitishaji', 'malipo', 'pango', 'biashara',
+  'uzingatiaji', 'elimu', 'habari', 'sekta', 'matangazo', 'nchini', 'raia',
+  'wamiliki', 'mmiliki', 'mfumo', 'ramani', 'kadasta', 'bei', 'elekezi', 'dhahabu',
+  'vito', 'uwekezaji', 'mkakati', 'muhimu', 'yaendelea', 'inaendelea', 'kuvutia',
+  'wawekezaji', 'mwekezaji', 'wizara', 'waziri', 'mpango', 'mipango', 'utafiti',
+  'uzalishaji', 'usafishaji', 'uchenjuaji', 'usajili', 'uhuishaji', 'uhakiki',
+  'soko', 'masoko', 'kodi', 'ada', 'mkataba', 'mikataba', 'ubia', 'miradi', 'mradi',
+  'eneo', 'maeneo', 'kibali', 'vibali', 'cheti', 'vyeti', 'kazi', 'ajira', 'mafunzo',
+  'chuo', 'vyuo', 'wanafunzi', 'maendeleo', 'uchumi', 'kujenga', 'kuongeza',
+  'thamani', 'ndani', 'nje', 'mpya', 'hii', 'hizi', 'hiyo', 'yake', 'wake', 'zaidi',
+  'sasa', 'pia', 'ili', 'ambayo', 'ambao', 'ambapo', 'lakini', 'wakati', 'kuhusu',
+  'dhidi', 'chini', 'juu', 'kati', 'kubwa', 'ndogo', 'wote', 'yote', 'kila', 'bila',
+  'hapa', 'kwamba', 'hivyo', 'baadhi', 'miongoni', 'kutokana', 'kupata', 'kufanya',
+  'kuwa', 'kuweza', 'lazima', 'inapaswa', 'inahitaji', 'inatoa', 'imekuwa',
+])
+
+const EN_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'under', 'that', 'this', 'are', 'must',
+  'before', 'after', 'through', 'into', 'over', 'their', 'which', 'about',
+  'continues', 'attract', 'investment', 'strategic', 'critical', 'important',
+  'mining', 'mineral', 'minerals', 'licence', 'license', 'licences', 'licenses',
+  'royalty', 'royalties', 'compliance', 'verification', 'application', 'applications',
+  'guide', 'notice', 'brief', 'sector', 'commission', 'statutory', 'renewal',
+  'company', 'citizen', 'opportunities', 'services', 'gold', 'trade', 'education',
+  'ministry', 'government', 'investors', 'projects', 'production', 'processing', 'export',
+])
+
 function jsonRes(
   body: Record<string, unknown>,
   status = 200,
@@ -84,32 +118,20 @@ function isLangCode(v: unknown): v is LangCode {
 }
 
 function detectSourceLanguage(sample: string): LangCode {
-  const words = sample.toLowerCase().match(/\b[\p{L}]+\b/gu) ?? []
+  const stripped = sample
+    .replace(/https?:\/\/[^\s)]+/gi, ' ')
+    .replace(/\b(?:tume ya madini|masoko ya madini|local content)\b/gi, ' ')
+    .toLowerCase()
+  const words = stripped.match(/\b[\p{L}]+\b/gu) ?? []
   if (words.length === 0) return 'en'
-
-  const swWords = new Set([
-    'na', 'kwa', 'ya', 'wa', 'za', 'la', 'katika', 'kwenye', 'au', 'ni', 'kama',
-    'hadi', 'kutoka', 'kabla', 'baada', 'pamoja', 'kupitia', 'madini', 'leseni',
-    'tume', 'uchimbaji', 'wachimbaji', 'sheria', 'kifungu', 'mrabaha', 'maombi',
-    'serikali', 'nyaraka', 'mwongozo', 'taarifa', 'kampuni', 'fursa', 'huduma',
-    'uthibitishaji', 'malipo', 'biashara', 'uzingatiaji', 'elimu', 'habari', 'sekta',
-    'matangazo', 'nchini', 'raia', 'wamiliki', 'mfumo', 'ramani', 'kadasta', 'dhahabu',
-  ])
-  const enWords = new Set([
-    'the', 'and', 'for', 'with', 'from', 'under', 'that', 'this', 'are', 'must',
-    'before', 'after', 'through', 'mining', 'mineral', 'licence', 'license',
-    'royalty', 'compliance', 'verification', 'application', 'guide', 'notice',
-    'brief', 'sector', 'commission', 'statutory', 'renewal', 'company', 'citizen',
-    'opportunities', 'services', 'gold', 'trade', 'education',
-  ])
 
   let sw = 0
   let en = 0
   for (const w of words) {
-    if (swWords.has(w)) sw += 1
-    if (enWords.has(w)) en += 1
+    if (SW_WORDS.has(w)) sw += 1
+    if (EN_WORDS.has(w)) en += 1
   }
-  if (sw > en && sw >= 2) return 'sw'
+  if (sw > en && (sw >= 2 || (words.length <= 8 && sw >= 1))) return 'sw'
   return 'en'
 }
 
@@ -145,6 +167,37 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
   }
 }
 
+function splitForMyMemory(text: string, maxLen = 440): string[] {
+  if (text.length <= maxLen) return [text]
+  const sentences = text.split(/(?<=[.!?\n])\s+/)
+  const chunks: string[] = []
+  let current = ''
+  for (const s of sentences) {
+    if (!s) continue
+    if (current && current.length + s.length + 1 > maxLen) {
+      chunks.push(current)
+      current = s
+    } else if (s.length > maxLen) {
+      if (current) {
+        chunks.push(current)
+        current = ''
+      }
+      for (let i = 0; i < s.length; i += maxLen) chunks.push(s.slice(i, i + maxLen))
+    } else {
+      current = current ? `${current} ${s}` : s
+    }
+  }
+  if (current) chunks.push(current)
+  return chunks
+}
+
+function looksUnchangedEcho(originalMasked: string, translatedMasked: string): boolean {
+  const origAlpha = originalMasked.replace(/MCX\d+X/gi, '').replace(/[^a-zA-Z]/g, '').toLowerCase()
+  if (origAlpha.length < 24) return false
+  const trAlpha = translatedMasked.replace(/MCX\s*\d+\s*X/gi, '').replace(/[^a-zA-Z]/g, '').toLowerCase()
+  return origAlpha === trAlpha
+}
+
 async function translatePlainChunk(
   text: string,
   from: LangCode,
@@ -154,35 +207,89 @@ async function translatePlainChunk(
   const { masked, tokens } = protectTerms(text)
 
   try {
-    const gtxUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(from)}&tl=${encodeURIComponent(to)}&dt=t&q=${encodeURIComponent(masked)}`
-    const res = await fetchWithTimeout(gtxUrl, { method: 'GET', headers: { Accept: 'application/json' } })
+    const gtxUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(from)}&tl=${encodeURIComponent(to)}&dt=t`
+    const res = await fetchWithTimeout(gtxUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        Accept: 'application/json',
+        'User-Agent': BROWSER_UA,
+      },
+      body: new URLSearchParams({ q: masked }).toString(),
+    })
     if (res.ok) {
       const data = (await res.json()) as unknown
       if (Array.isArray(data) && Array.isArray(data[0])) {
         const joined = (data[0] as Array<[string | null]>)
           .map((seg) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
           .join('')
-        if (joined.trim()) return { text: restoreTerms(joined, tokens), provider: 'gtx' }
+        if (joined.trim() && !looksUnchangedEcho(masked, joined)) {
+          return { text: restoreTerms(joined, tokens), provider: 'gtx' }
+        }
       }
     }
   } catch {
     // fallback below
   }
 
-  if (masked.length <= 480) {
-    try {
-      const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(masked)}&langpair=${encodeURIComponent(`${from}|${to}`)}`
-      const res = await fetchWithTimeout(mmUrl, { method: 'GET', headers: { Accept: 'application/json' } })
-      if (res.ok) {
-        const data = (await res.json()) as { responseData?: { translatedText?: string } }
-        const out = data?.responseData?.translatedText
-        if (typeof out === 'string' && out.trim()) {
-          return { text: restoreTerms(out, tokens), provider: 'mymemory' }
-        }
+  try {
+    const c5Url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${encodeURIComponent(from)}&tl=${encodeURIComponent(to)}`
+    const res = await fetchWithTimeout(c5Url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        Accept: 'application/json',
+        'User-Agent': BROWSER_UA,
+      },
+      body: new URLSearchParams({ q: masked }).toString(),
+    })
+    if (res.ok) {
+      const data = (await res.json()) as unknown
+      const joined =
+        Array.isArray(data) && typeof data[0] === 'string'
+          ? data[0]
+          : Array.isArray(data) && Array.isArray(data[0]) && typeof data[0][0] === 'string'
+            ? data[0][0]
+            : ''
+      if (joined.trim() && !looksUnchangedEcho(masked, joined)) {
+        return { text: restoreTerms(joined, tokens), provider: 'clients5' }
       }
-    } catch {
-      // fallback below
     }
+  } catch {
+    // fallback below
+  }
+
+  try {
+    const chunks = splitForMyMemory(masked, 440)
+    const outChunks: string[] = []
+    let allOk = true
+    for (const chunk of chunks) {
+      const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=${encodeURIComponent(`${from}|${to}`)}`
+      const res = await fetchWithTimeout(mmUrl, {
+        method: 'GET',
+        headers: { Accept: 'application/json', 'User-Agent': BROWSER_UA },
+      })
+      if (!res.ok) {
+        allOk = false
+        break
+      }
+      const data = (await res.json()) as { responseData?: { translatedText?: string } }
+      const out = data?.responseData?.translatedText
+      if (typeof out === 'string' && out.trim() && !/MYMEMORY WARNING/i.test(out)) {
+        outChunks.push(out)
+      } else {
+        allOk = false
+        break
+      }
+    }
+    if (allOk && outChunks.length === chunks.length) {
+      const joined = outChunks.join(' ')
+      if (joined.trim() && !looksUnchangedEcho(masked, joined)) {
+        return { text: restoreTerms(joined, tokens), provider: 'mymemory' }
+      }
+    }
+  } catch {
+    // fallback below
   }
 
   return { text, provider: 'fallback' }
@@ -202,9 +309,9 @@ async function translateSegments(
   })
   if (activeIdx.length === 0) return { values: out, provider: 'identity' }
 
-  let provider = 'gtx'
+  let provider = 'fallback'
   const SEP = '\nMCSEP99\n'
-  const MAX_BATCH = 1400
+  const MAX_BATCH = 1000
   let cursor = 0
 
   while (cursor < activeIdx.length) {
@@ -222,13 +329,13 @@ async function translateSegments(
     if (batch.length === 1) {
       const r = await translatePlainChunk(segments[batch[0]], from, to)
       out[batch[0]] = r.text
-      if (r.provider !== 'identity') provider = r.provider
+      if (r.provider !== 'identity' && r.provider !== 'fallback') provider = r.provider
       continue
     }
     const r = await translatePlainChunk(batch.map((i) => segments[i]).join(SEP), from, to)
-    if (r.provider !== 'identity') provider = r.provider
+    if (r.provider !== 'identity' && r.provider !== 'fallback') provider = r.provider
     const parts = r.text.split(/\s*MCSEP99\s*/i)
-    if (parts.length === batch.length) {
+    if (r.provider !== 'fallback' && parts.length === batch.length) {
       batch.forEach((idx, k) => {
         out[idx] = parts[k].trim()
       })
@@ -236,7 +343,7 @@ async function translateSegments(
       for (const idx of batch) {
         const s = await translatePlainChunk(segments[idx], from, to)
         out[idx] = s.text
-        if (s.provider !== 'identity') provider = s.provider
+        if (s.provider !== 'identity' && s.provider !== 'fallback') provider = s.provider
       }
     }
   }
@@ -345,10 +452,14 @@ async function translateEntry(
     translateMarkdownBody(base.body_content, sourceLang, targetLang),
   ])
 
+  const metaOk = metaRes.provider !== 'fallback'
+  const bodyOk = !base.body_content.trim() || bodyRes.provider !== 'fallback'
   const provider =
-    metaRes.provider !== 'identity' && metaRes.provider !== 'fallback'
-      ? metaRes.provider
-      : bodyRes.provider
+    metaOk && bodyOk
+      ? metaRes.provider !== 'identity'
+        ? metaRes.provider
+        : bodyRes.provider
+      : 'fallback'
 
   const vals = metaRes.values
   const translatedChecklist = vals
@@ -396,7 +507,6 @@ Deno.serve(async (req: Request) => {
     return jsonRes({ ok: false, error: 'Invalid JSON payload.' }, 400)
   }
 
-  // Public read-only localization mode for already-published Knowledge articles (EN <-> SW)
   if (body.mode === 'published') {
     const slug = typeof body.slug === 'string' ? body.slug.trim().toLowerCase() : ''
     if (!SLUG_RE.test(slug)) {
@@ -443,14 +553,11 @@ Deno.serve(async (req: Request) => {
         : [],
     }
 
-    const detectedSource = detectSourceLanguage(
-      `${baseEntry.title}\n${baseEntry.summary}\n${baseEntry.body_content}`,
-    )
-
+    const oppositeLang: LangCode = targetLang === 'en' ? 'sw' : 'en'
     const { entry, attachmentLabels, provider } = await translateEntry(
       baseEntry,
       attachments,
-      detectedSource,
+      oppositeLang,
       targetLang,
     )
 
@@ -458,7 +565,7 @@ Deno.serve(async (req: Request) => {
       {
         ok: provider !== 'fallback',
         slug,
-        source_lang: detectedSource,
+        source_lang: oppositeLang,
         target_lang: targetLang,
         provider,
         translation: entry,
@@ -469,7 +576,6 @@ Deno.serve(async (req: Request) => {
     )
   }
 
-  // Admin Composer mode: strictly requires Admin JWT + is_admin()
   const authHeader = req.headers.get('authorization') ?? ''
   const tokenMatch = /^Bearer\s+(.+)$/i.exec(authHeader.trim())
   if (!tokenMatch?.[1]) {
@@ -555,9 +661,8 @@ Deno.serve(async (req: Request) => {
     checklist,
   }
 
-  const translations: Record<LangCode, LocalizedEntry> = {
-    en: { ...baseEntry },
-    sw: { ...baseEntry },
+  const translations: Partial<Record<LangCode, LocalizedEntry>> = {
+    [sourceLang]: { ...baseEntry },
   }
   const attachmentLabels: Record<string, Partial<Record<LangCode, string>>> = {}
   attachments.forEach((a) => {
@@ -565,14 +670,18 @@ Deno.serve(async (req: Request) => {
   })
 
   let provider = 'identity'
+  let allTargetsTranslated = true
+
   await Promise.all(
     targets
       .filter((tl) => tl !== sourceLang)
       .map(async (targetLang) => {
         const res = await translateEntry(baseEntry, attachments, sourceLang, targetLang)
-        if (res.provider !== 'identity' && res.provider !== 'fallback') {
-          provider = res.provider
+        if (res.provider === 'fallback') {
+          allTargetsTranslated = false
+          return
         }
+        if (res.provider !== 'identity') provider = res.provider
         translations[targetLang] = res.entry
         attachments.forEach((att) => {
           attachmentLabels[att.id] = {
@@ -584,10 +693,13 @@ Deno.serve(async (req: Request) => {
   )
 
   return jsonRes({
-    ok: true,
+    ok: allTargetsTranslated,
     source_lang: sourceLang,
-    provider,
+    provider: allTargetsTranslated ? provider : 'fallback',
     translations,
     attachment_labels: attachmentLabels,
+    ...(allTargetsTranslated
+      ? {}
+      : { error: 'Translation provider temporarily unavailable. Please retry.' }),
   })
 })

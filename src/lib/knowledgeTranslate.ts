@@ -37,7 +37,7 @@ export interface AutoTranslateKnowledgeResult {
   ok: boolean
   sourceLang: KnowledgeLang
   provider: string
-  translations: Record<KnowledgeLang, LocalizedKnowledgeFields>
+  translations: Partial<Record<KnowledgeLang, LocalizedKnowledgeFields>>
   attachmentLabels: Record<string, Partial<Record<KnowledgeLang, string>>>
   error?: string
 }
@@ -49,9 +49,16 @@ export interface PublishedLocalizationResult {
   attachmentLabels?: Record<string, string>
 }
 
+export interface ArticleTranslationStatus {
+  hasValidEn: boolean
+  hasValidSw: boolean
+  needsSync: boolean
+  sourceLang: KnowledgeLang
+}
+
 const VALID_LANGS: readonly KnowledgeLang[] = ['en', 'sw']
-const CLIENT_TRANSLATE_TIMEOUT_MS = 20000
-const PUBLISHED_CACHE_PREFIX = 'mc:knowledge-tr:v1:'
+const CLIENT_TRANSLATE_TIMEOUT_MS = 22000
+const PUBLISHED_CACHE_PREFIX = 'mc:knowledge-tr:v2:'
 
 const SW_WORDS = new Set([
   'na',
@@ -100,7 +107,6 @@ const SW_WORDS = new Set([
   'sekta',
   'matangazo',
   'nchini',
-  'tanzania',
   'raia',
   'wamiliki',
   'mmiliki',
@@ -111,6 +117,96 @@ const SW_WORDS = new Set([
   'elekezi',
   'dhahabu',
   'vito',
+  'uwekezaji',
+  'mkakati',
+  'muhimu',
+  'yaendelea',
+  'inaendelea',
+  'kuvutia',
+  'wawekezaji',
+  'mwekezaji',
+  'wizara',
+  'waziri',
+  'mpango',
+  'mipango',
+  'utafiti',
+  'uzalishaji',
+  'usafishaji',
+  'uchenjuaji',
+  'usajili',
+  'uhuishaji',
+  'uhakiki',
+  'soko',
+  'masoko',
+  'kodi',
+  'ada',
+  'mkataba',
+  'mikataba',
+  'ubia',
+  'miradi',
+  'mradi',
+  'eneo',
+  'maeneo',
+  'kibali',
+  'vibali',
+  'cheti',
+  'vyeti',
+  'kazi',
+  'ajira',
+  'mafunzo',
+  'chuo',
+  'vyuo',
+  'wanafunzi',
+  'maendeleo',
+  'uchumi',
+  'kujenga',
+  'kuongeza',
+  'thamani',
+  'ndani',
+  'nje',
+  'mpya',
+  'hii',
+  'hizi',
+  'hiyo',
+  'yake',
+  'wake',
+  'zaidi',
+  'sasa',
+  'pia',
+  'ili',
+  'ambayo',
+  'ambao',
+  'ambapo',
+  'lakini',
+  'wakati',
+  'kuhusu',
+  'dhidi',
+  'chini',
+  'juu',
+  'kati',
+  'kubwa',
+  'ndogo',
+  'wote',
+  'yote',
+  'kila',
+  'bila',
+  'hapa',
+  'kwamba',
+  'hivyo',
+  'baadhi',
+  'miongoni',
+  'kutokana',
+  'kupata',
+  'kufanya',
+  'kuwa',
+  'kuweza',
+  'lazima',
+  'inapaswa',
+  'inahitaji',
+  'inatoa',
+  'imekuwa',
+  'yamekuwa',
+  'zimekuwa',
 ])
 
 const EN_WORDS = new Set([
@@ -127,6 +223,17 @@ const EN_WORDS = new Set([
   'before',
   'after',
   'through',
+  'into',
+  'over',
+  'their',
+  'which',
+  'about',
+  'continues',
+  'attract',
+  'investment',
+  'strategic',
+  'critical',
+  'important',
   'mining',
   'mineral',
   'minerals',
@@ -154,7 +261,25 @@ const EN_WORDS = new Set([
   'gold',
   'trade',
   'education',
+  'ministry',
+  'government',
+  'investors',
+  'projects',
+  'production',
+  'processing',
+  'export',
 ])
+
+function readPublicAnonKey(): string {
+  const metaEnv =
+    (import.meta as unknown as { env?: Record<string, string | undefined> })
+      .env ?? {}
+  return (
+    metaEnv.VITE_SUPABASE_ANON_KEY ||
+    metaEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    ''
+  ).trim()
+}
 
 export function isKnowledgeLang(v: unknown): v is KnowledgeLang {
   return v === 'en' || v === 'sw'
@@ -166,10 +291,15 @@ export function toKnowledgeLang(lang?: string | null): KnowledgeLang {
 
 /**
  * Heuristic language detector tuned for Tanzanian mining English vs Kiswahili.
+ * Strips shared proper nouns (`Tume ya Madini`, `Masoko ya Madini`) so English
+ * prose mentioning Tanzanian institutions is never misclassified as Swahili.
  */
 export function detectKnowledgeLanguage(sample: string): KnowledgeLang {
-  const clean = sample.toLowerCase()
-  const words = clean.match(/\b[\p{L}]+\b/gu) ?? []
+  const stripped = sample
+    .replace(/https?:\/\/[^\s)]+/gi, ' ')
+    .replace(/\b(?:tume ya madini|masoko ya madini|local content)\b/gi, ' ')
+    .toLowerCase()
+  const words = stripped.match(/\b[\p{L}]+\b/gu) ?? []
   if (words.length === 0) return 'en'
 
   let swScore = 0
@@ -180,38 +310,76 @@ export function detectKnowledgeLanguage(sample: string): KnowledgeLang {
     if (EN_WORDS.has(w)) enScore += 1
   }
 
-  if (swScore > enScore && swScore >= 2) return 'sw'
+  if (swScore > enScore && (swScore >= 2 || (words.length <= 8 && swScore >= 1))) {
+    return 'sw'
+  }
   return 'en'
+}
+
+/**
+ * Inspects whether a `KnowledgeArticleRecord` genuinely holds valid English (`en`)
+ * AND valid Kiswahili (`sw`) translations (catching missing locales as well as
+ * accidental Swahili text stored in English columns / `translations.en`).
+ */
+export function inspectArticleTranslationStatus(
+  article: KnowledgeArticleRecord,
+): ArticleTranslationStatus {
+  const enTr = article.translations?.en
+  const swTr = article.translations?.sw
+
+  const topSample = `${article.title}\n${article.summary}\n${article.body_content}`
+  const topLang = detectKnowledgeLanguage(topSample)
+
+  const enSample = enTr
+    ? `${enTr.title ?? ''}\n${enTr.summary ?? ''}\n${enTr.body_content ?? ''}`.trim()
+    : ''
+  const swSample = swTr
+    ? `${swTr.title ?? ''}\n${swTr.summary ?? ''}\n${swTr.body_content ?? ''}`.trim()
+    : ''
+
+  const hasValidEn = Boolean(
+    (enSample && detectKnowledgeLanguage(enSample) === 'en') ||
+      (!enSample && topSample.trim() && topLang === 'en'),
+  )
+  const hasValidSw = Boolean(
+    (swSample && detectKnowledgeLanguage(swSample) === 'sw') ||
+      (!swSample && topSample.trim() && topLang === 'sw'),
+  )
+
+  return {
+    hasValidEn,
+    hasValidSw,
+    needsSync: !hasValidEn || !hasValidSw,
+    sourceLang: hasValidSw && !hasValidEn ? 'sw' : topLang,
+  }
 }
 
 function normalizeServerEntry(
   raw: unknown,
   fallback: LocalizedKnowledgeFields,
-): LocalizedKnowledgeFields {
+): LocalizedKnowledgeFields | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ...fallback }
+    return null
   }
   const rec = raw as Record<string, unknown>
+  const title = typeof rec.title === 'string' ? rec.title.trim() : ''
+  const body = typeof rec.body_content === 'string' ? rec.body_content.trim() : ''
+  if (!title && !body) return null
+
   const checklist = Array.isArray(rec.checklist)
     ? rec.checklist
         .map((c) => (typeof c === 'string' ? c.trim() : ''))
         .filter(Boolean)
     : fallback.checklist
   return {
-    title:
-      typeof rec.title === 'string' && rec.title.trim()
-        ? rec.title.trim()
-        : fallback.title,
+    title: title || fallback.title,
     subtopic_tag:
       typeof rec.subtopic_tag === 'string'
         ? rec.subtopic_tag.trim()
         : fallback.subtopic_tag,
     summary:
       typeof rec.summary === 'string' ? rec.summary.trim() : fallback.summary,
-    body_content:
-      typeof rec.body_content === 'string' && rec.body_content.trim()
-        ? rec.body_content.trim()
-        : fallback.body_content,
+    body_content: body || fallback.body_content,
     source_authority:
       typeof rec.source_authority === 'string'
         ? rec.source_authority.trim()
@@ -243,11 +411,16 @@ function parseTranslateResponse(
       ? (rec.translations as Record<string, unknown>)
       : {}
 
-  const translations: Record<KnowledgeLang, LocalizedKnowledgeFields> = {
-    en: normalizeServerEntry(rawTranslations.en, base),
-    sw: normalizeServerEntry(rawTranslations.sw, base),
+  const translations: Partial<Record<KnowledgeLang, LocalizedKnowledgeFields>> = {
+    [sourceLang]: { ...base },
   }
-  translations[sourceLang] = { ...base }
+  for (const code of VALID_LANGS) {
+    if (code === sourceLang) continue
+    const parsed = normalizeServerEntry(rawTranslations[code], base)
+    if (parsed) {
+      translations[code] = parsed
+    }
+  }
 
   const attachmentLabels: Record<string, Partial<Record<KnowledgeLang, string>>> = {}
   const rawAttLabels =
@@ -286,6 +459,7 @@ function parseTranslateResponse(
  * automatic fallback to Supabase Edge Function `translate-knowledge`) to convert a
  * Knowledge Desk post between English (`en`) and Kiswahili (`sw`) while preserving
  * Markdown formatting and Tanzanian mining terminology.
+ * Never pollutes target locale slots with untranslated source prose on failure.
  */
 export async function autoTranslateKnowledgeEntry(
   input: AutoTranslateKnowledgeInput,
@@ -314,14 +488,13 @@ export async function autoTranslateKnowledgeEntry(
       ? Array.from(new Set<KnowledgeLang>(input.target_langs.filter(isKnowledgeLang)))
       : [...VALID_LANGS]
 
-  const fallbackAttachmentLabels: Record<
+  const sourceOnlyAttachmentLabels: Record<
     string,
     Partial<Record<KnowledgeLang, string>>
   > = {}
   for (const att of attachments) {
-    fallbackAttachmentLabels[att.id] = {
-      en: att.label,
-      sw: att.label,
+    sourceOnlyAttachmentLabels[att.id] = {
+      [detectedSource]: att.label,
     }
   }
 
@@ -329,11 +502,11 @@ export async function autoTranslateKnowledgeEntry(
     ok: false,
     sourceLang: detectedSource,
     provider: 'fallback',
+    // Strictly populate ONLY the source language so target locale is never polluted
     translations: {
-      en: { ...base },
-      sw: { ...base },
+      [detectedSource]: { ...base },
     },
-    attachmentLabels: fallbackAttachmentLabels,
+    attachmentLabels: sourceOnlyAttachmentLabels,
     error,
   })
 
@@ -343,10 +516,9 @@ export async function autoTranslateKnowledgeEntry(
       sourceLang: detectedSource,
       provider: 'identity',
       translations: {
-        en: { ...base },
-        sw: { ...base },
+        [detectedSource]: { ...base },
       },
-      attachmentLabels: fallbackAttachmentLabels,
+      attachmentLabels: sourceOnlyAttachmentLabels,
     }
   }
 
@@ -376,6 +548,7 @@ export async function autoTranslateKnowledgeEntry(
     target_langs: targetLangs,
   }
 
+  const publicAnonKey = readPublicAnonKey()
   let primaryError = ''
 
   if (typeof window !== 'undefined' && typeof fetch === 'function') {
@@ -390,6 +563,7 @@ export async function autoTranslateKnowledgeEntry(
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${accessToken}`,
+          ...(publicAnonKey ? { apikey: publicAnonKey } : {}),
         },
         body: JSON.stringify(payload),
         signal: controller.signal,
@@ -457,10 +631,12 @@ export async function autoTranslateKnowledgeEntry(
 }
 
 // ---------------------------------------------------------------------------
-// Cached On-Demand Localization for Legacy Published DB Articles (EN <-> SW)
+// Cached On-Demand Localization for Published DB Articles (EN <-> SW)
 // ---------------------------------------------------------------------------
 const publishedMemoryCache = new Map<string, PublishedLocalizationResult>()
 const publishedInFlight = new Map<string, Promise<PublishedLocalizationResult>>()
+const publishedFailedAt = new Map<string, number>()
+const FAILED_RETRY_COOLDOWN_MS = 30000
 
 function buildPublishedCacheKey(
   article: Pick<KnowledgeArticleRecord, 'slug' | 'updated_at'>,
@@ -569,10 +745,6 @@ function parsePublishedLocalizationResponse(
   }
 }
 
-/**
- * Merges a fetched localization payload into a `KnowledgeArticleRecord` cleanly
- * without mutating the original object.
- */
 export function mergeArticleLocalization(
   article: KnowledgeArticleRecord,
   result: PublishedLocalizationResult,
@@ -604,10 +776,6 @@ export function mergeArticleLocalization(
   }
 }
 
-/**
- * Synchronously checks if a cached translation already exists in memory / sessionStorage
- * for a published article so switching EN <-> SW is instantaneous on repeat toggles.
- */
 export function getCachedArticleLocalization(
   article: KnowledgeArticleRecord,
   targetLang: KnowledgeLang,
@@ -619,7 +787,7 @@ export function getCachedArticleLocalization(
 
 /**
  * Fetches an on-demand EN <-> SW localization for an already-published Knowledge article
- * that does not yet have `translations[targetLang]` stored in Postgres.
+ * that does not yet have a valid `translations[targetLang]` stored in Postgres.
  * Safe & read-only: the server reads strictly `status = 'published'` rows by slug.
  */
 export async function localizePublishedKnowledgeArticle(
@@ -630,8 +798,15 @@ export async function localizePublishedKnowledgeArticle(
   const cached = readCachedPublished(cacheKey)
   if (cached) return cached
 
+  const lastFailed = publishedFailedAt.get(cacheKey)
+  if (lastFailed && Date.now() - lastFailed < FAILED_RETRY_COOLDOWN_MS) {
+    return { ok: false, targetLang }
+  }
+
   const existingPromise = publishedInFlight.get(cacheKey)
   if (existingPromise) return existingPromise
+
+  const publicAnonKey = readPublicAnonKey()
 
   const work = (async (): Promise<PublishedLocalizationResult> => {
     const payload = {
@@ -649,7 +824,10 @@ export async function localizePublishedKnowledgeArticle(
       try {
         const res = await fetch('/api/translate-knowledge', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(publicAnonKey ? { apikey: publicAnonKey } : {}),
+          },
           body: JSON.stringify(payload),
           signal: controller.signal,
         })
@@ -690,6 +868,7 @@ export async function localizePublishedKnowledgeArticle(
       }
     }
 
+    publishedFailedAt.set(cacheKey, Date.now())
     return { ok: false, targetLang }
   })()
 

@@ -61,6 +61,7 @@ import {
 import {
   autoTranslateKnowledgeEntry,
   detectKnowledgeLanguage,
+  inspectArticleTranslationStatus,
   KNOWLEDGE_LANGUAGES,
   toKnowledgeLang,
   type KnowledgeLang,
@@ -181,37 +182,64 @@ function draftFromArticle(
       ? new Date(dateSource).toISOString().slice(0, 10)
       : todayDateInput()
 
-  const enTr = article.translations?.en
-  const enBody =
-    enTr?.body_content?.trim() ||
-    article.body_content.trim() ||
-    sectionsToMarkdown(article.content_sections)
+  const topBody =
+    article.body_content.trim() || sectionsToMarkdown(article.content_sections)
+  const topFields: LocaleFieldsDraft = {
+    title: article.title,
+    subtopic_tag: article.subtopic_tag,
+    summary: article.summary,
+    body_content: topBody,
+    source_authority: article.source_authority,
+    checklistText: article.checklist.join('\n'),
+  }
+  const topLang = detectKnowledgeLanguage(
+    `${article.title}\n${article.summary}\n${topBody}`,
+  )
 
-  const enFields: LocaleFieldsDraft = {
-    title: enTr?.title?.trim() || article.title,
-    subtopic_tag: enTr?.subtopic_tag?.trim() || article.subtopic_tag,
-    summary: enTr?.summary?.trim() || article.summary,
-    body_content: enBody,
-    source_authority: enTr?.source_authority?.trim() || article.source_authority,
-    checklistText: (enTr?.checklist && enTr.checklist.length > 0
-      ? enTr.checklist
-      : article.checklist
-    ).join('\n'),
+  const fromTr = (
+    tr?: KnowledgeLocaleTranslation,
+  ): LocaleFieldsDraft | null => {
+    if (!tr) return null
+    const body =
+      tr.body_content?.trim() ||
+      (tr.content_sections ? sectionsToMarkdown(tr.content_sections) : '')
+    if (!tr.title?.trim() && !body) return null
+    return {
+      title: tr.title ?? '',
+      subtopic_tag: tr.subtopic_tag ?? '',
+      summary: tr.summary ?? '',
+      body_content: body,
+      source_authority: tr.source_authority ?? '',
+      checklistText: (tr.checklist ?? []).join('\n'),
+    }
   }
 
-  const swTr = article.translations?.sw
-  const swFields: LocaleFieldsDraft = swTr
-    ? {
-        title: swTr.title ?? '',
-        subtopic_tag: swTr.subtopic_tag ?? '',
-        summary: swTr.summary ?? '',
-        body_content:
-          swTr.body_content ??
-          (swTr.content_sections ? sectionsToMarkdown(swTr.content_sections) : ''),
-        source_authority: swTr.source_authority ?? '',
-        checklistText: (swTr.checklist ?? []).join('\n'),
-      }
-    : emptyLocaleFields()
+  const rawEnTr = fromTr(article.translations?.en)
+  const rawSwTr = fromTr(article.translations?.sw)
+
+  // Only accept `en` fields if they are genuinely English (never treat Swahili top-level as English)
+  const enTrIsEn =
+    rawEnTr &&
+    detectKnowledgeLanguage(
+      `${rawEnTr.title}\n${rawEnTr.summary}\n${rawEnTr.body_content}`,
+    ) === 'en'
+  const swTrIsSw =
+    rawSwTr &&
+    detectKnowledgeLanguage(
+      `${rawSwTr.title}\n${rawSwTr.summary}\n${rawSwTr.body_content}`,
+    ) === 'sw'
+
+  const enFields: LocaleFieldsDraft = enTrIsEn
+    ? rawEnTr
+    : topLang === 'en'
+      ? topFields
+      : emptyLocaleFields()
+
+  const swFields: LocaleFieldsDraft = swTrIsSw
+    ? rawSwTr
+    : topLang === 'sw'
+      ? topFields
+      : emptyLocaleFields()
 
   const locales: Record<KnowledgeLang, LocaleFieldsDraft> = {
     en: enFields,
@@ -219,11 +247,11 @@ function draftFromArticle(
   }
 
   const initialLang: KnowledgeLang =
-    preferredLang === 'sw' &&
-    locales.sw.title.trim() &&
-    locales.sw.body_content.trim()
+    preferredLang === 'sw' && hasLocaleContent(locales.sw)
       ? 'sw'
-      : 'en'
+      : hasLocaleContent(locales.en)
+        ? 'en'
+        : 'sw'
 
   const primaryAttachmentLabels: Record<string, string> = {}
   for (const att of article.attachments ?? []) {
@@ -285,6 +313,8 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
   const [saving, setSaving] = useState(false)
   const [savingPhase, setSavingPhase] = useState<'idle' | 'translating' | 'saving'>('idle')
   const [translatingPreview, setTranslatingPreview] = useState(false)
+  const [syncingMissing, setSyncingMissing] = useState(false)
+  const [syncProgress, setSyncProgress] = useState<{ done: number; total: number } | null>(null)
   const [editor, setEditor] = useState<EditorDraft | null>(null)
   const [editorMode, setEditorMode] = useState<'write' | 'preview'>('write')
   const [editorError, setEditorError] = useState<string | null>(null)
@@ -658,15 +688,17 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
         for (const code of ALL_LANGS) {
           if (code === sourceLang) {
             nextLocales[code] = { ...prev.primary }
-          } else if (!prev.manualOverrides[code]) {
+          } else if (res.ok && !prev.manualOverrides[code]) {
             const tr = res.translations[code]
-            nextLocales[code] = {
-              title: tr.title,
-              subtopic_tag: tr.subtopic_tag,
-              summary: tr.summary,
-              body_content: tr.body_content,
-              source_authority: tr.source_authority,
-              checklistText: tr.checklist.join('\n'),
+            if (tr) {
+              nextLocales[code] = {
+                title: tr.title,
+                subtopic_tag: tr.subtopic_tag,
+                summary: tr.summary,
+                body_content: tr.body_content,
+                source_authority: tr.source_authority,
+                checklistText: tr.checklist.join('\n'),
+              }
             }
           }
         }
@@ -808,47 +840,56 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
 
         autoTranslatedOk = trRes.ok
 
-        for (const code of localesToAutoTranslate) {
-          const tr = trRes.translations[code]
-          if (tr) {
-            resolvedLocales[code] = {
-              title: tr.title,
-              subtopic_tag: tr.subtopic_tag,
-              summary: tr.summary,
-              body_content: tr.body_content,
-              source_authority: tr.source_authority,
-              checklistText: tr.checklist.join('\n'),
+        if (trRes.ok) {
+          for (const code of localesToAutoTranslate) {
+            const tr = trRes.translations[code]
+            if (tr) {
+              resolvedLocales[code] = {
+                title: tr.title,
+                subtopic_tag: tr.subtopic_tag,
+                summary: tr.summary,
+                body_content: tr.body_content,
+                source_authority: tr.source_authority,
+                checklistText: tr.checklist.join('\n'),
+              }
             }
           }
-        }
 
-        resolvedAttachments = resolvedAttachments.map((att) => {
-          const attLabels = trRes.attachmentLabels[att.id] ?? {}
-          const mergedLabels: Partial<Record<string, string>> = {
-            ...(att.labels?.en ? { en: att.labels.en } : {}),
-            ...(att.labels?.sw ? { sw: att.labels.sw } : {}),
-          }
-          for (const code of localesToAutoTranslate) {
-            const candidate = attLabels[code]?.trim()
-            if (candidate) mergedLabels[code] = candidate
-          }
-          return {
-            ...att,
-            label: mergedLabels.en?.trim() || att.label,
-            labels: mergedLabels,
-          }
-        })
+          resolvedAttachments = resolvedAttachments.map((att) => {
+            const attLabels = trRes.attachmentLabels[att.id] ?? {}
+            const mergedLabels: Partial<Record<string, string>> = {
+              ...(att.labels?.en ? { en: att.labels.en } : {}),
+              ...(att.labels?.sw ? { sw: att.labels.sw } : {}),
+            }
+            for (const code of localesToAutoTranslate) {
+              const candidate = attLabels[code]?.trim()
+              if (candidate) mergedLabels[code] = candidate
+            }
+            return {
+              ...att,
+              label: mergedLabels.en?.trim() || att.label,
+              labels: mergedLabels,
+            }
+          })
+        }
       }
 
       setSavingPhase('saving')
 
-      const enLoc = hasLocaleContent(resolvedLocales.en)
-        ? resolvedLocales.en
-        : editor.primary
+      const enSample = `${resolvedLocales.en.title}\n${resolvedLocales.en.summary}\n${resolvedLocales.en.body_content}`.trim()
+      const hasValidEnLoc =
+        hasLocaleContent(resolvedLocales.en) &&
+        (sourceLang === 'en' || detectKnowledgeLanguage(enSample) === 'en')
+
+      const swSample = `${resolvedLocales.sw.title}\n${resolvedLocales.sw.summary}\n${resolvedLocales.sw.body_content}`.trim()
+      const hasValidSwLoc =
+        hasLocaleContent(resolvedLocales.sw) &&
+        (sourceLang === 'sw' || detectKnowledgeLanguage(swSample) === 'sw')
+
+      const enLoc = hasValidEnLoc ? resolvedLocales.en : editor.primary
 
       const translations: Partial<Record<string, KnowledgeLocaleTranslation>> = {}
-      for (const code of ALL_LANGS) {
-        const loc = resolvedLocales[code]
+      const buildTrEntry = (loc: LocaleFieldsDraft): KnowledgeLocaleTranslation => {
         const checklist = parseChecklistLines(loc.checklistText)
         const tr: KnowledgeLocaleTranslation = {}
         if (loc.title.trim()) tr.title = loc.title.trim()
@@ -859,9 +900,18 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
           tr.source_authority = loc.source_authority.trim()
         }
         if (checklist.length > 0) tr.checklist = checklist
-        if (Object.keys(tr).length > 0) {
-          translations[code] = tr
-        }
+        return tr
+      }
+
+      // Strictly persist valid English under `translations.en` and valid Kiswahili under `translations.sw`
+      // so neither locale slot is ever polluted with untranslated opposite-language prose.
+      if (hasValidEnLoc) {
+        const trEn = buildTrEntry(resolvedLocales.en)
+        if (Object.keys(trEn).length > 0) translations.en = trEn
+      }
+      if (hasValidSwLoc) {
+        const trSw = buildTrEntry(resolvedLocales.sw)
+        if (Object.keys(trSw).length > 0) translations.sw = trSw
       }
 
       const enChecklist = parseChecklistLines(enLoc.checklistText)
@@ -1000,6 +1050,179 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
     }
   }
 
+  const unsyncedArticles = useMemo(
+    () => articles.filter((a) => inspectArticleTranslationStatus(a).needsSync),
+    [articles],
+  )
+
+  /**
+   * Admin "Sync Missing Translations" backfill action:
+   * Detects Swahili-authored rows missing `translations.en` (and English-authored rows
+   * missing `translations.sw`), auto-translates each via the server endpoint preserving
+   * Tanzanian mining terms, and persists both `translations.en` and `translations.sw`.
+   */
+  const handleSyncMissingTranslations = async () => {
+    const queue = articles.filter((a) => inspectArticleTranslationStatus(a).needsSync)
+    if (queue.length === 0) {
+      onFeedback({
+        type: 'success',
+        message: ui(
+          'All Knowledge Desk articles already have complete EN & SW translations.',
+          'Taarifa zote za Dawati la Maarifa tayari zina tafsiri kamili za EN na SW.',
+        ),
+      })
+      return
+    }
+
+    setSyncingMissing(true)
+    setSyncProgress({ done: 0, total: queue.length })
+    let syncedCount = 0
+    let failedCount = 0
+
+    try {
+      for (let idx = 0; idx < queue.length; idx++) {
+        const article = queue[idx]
+        const status = inspectArticleTranslationStatus(article)
+        const sourceLang: KnowledgeLang = status.sourceLang
+        const targetLang: KnowledgeLang = sourceLang === 'sw' ? 'en' : 'sw'
+
+        const sourceTr = article.translations?.[sourceLang]
+        const sourceBody =
+          sourceTr?.body_content?.trim() ||
+          article.body_content.trim() ||
+          sectionsToMarkdown(article.content_sections)
+        const sourceEntry = {
+          title: sourceTr?.title?.trim() || article.title,
+          subtopic_tag: sourceTr?.subtopic_tag?.trim() || article.subtopic_tag,
+          summary: sourceTr?.summary?.trim() || article.summary,
+          body_content: sourceBody,
+          source_authority:
+            sourceTr?.source_authority?.trim() || article.source_authority,
+          checklist:
+            sourceTr?.checklist && sourceTr.checklist.length > 0
+              ? sourceTr.checklist
+              : article.checklist,
+        }
+
+        const trRes = await autoTranslateKnowledgeEntry({
+          title: sourceEntry.title,
+          subtopic_tag: sourceEntry.subtopic_tag,
+          summary: sourceEntry.summary,
+          body_content: sourceEntry.body_content,
+          source_authority: sourceEntry.source_authority,
+          checklist: sourceEntry.checklist,
+          attachments: (article.attachments ?? []).map((att) => ({
+            id: att.id,
+            label: (att.labels?.[sourceLang] ?? att.label).trim(),
+          })),
+          source_lang: sourceLang,
+          target_langs: [sourceLang, targetLang],
+        })
+
+        const translatedTarget = trRes.translations[targetLang]
+        if (!trRes.ok || !translatedTarget) {
+          failedCount += 1
+          setSyncProgress({ done: idx + 1, total: queue.length })
+          continue
+        }
+
+        const enData = sourceLang === 'en' ? sourceEntry : translatedTarget
+        const swData = sourceLang === 'sw' ? sourceEntry : translatedTarget
+
+        const nextAttachments: KnowledgeAttachmentRecord[] = (
+          article.attachments ?? []
+        ).map((att) => {
+          const labelsMap = trRes.attachmentLabels[att.id] ?? {}
+          const enLabel =
+            labelsMap.en?.trim() || att.labels?.en?.trim() || att.label
+          const swLabel =
+            labelsMap.sw?.trim() || att.labels?.sw?.trim() || att.label
+          return {
+            ...att,
+            label: enLabel,
+            labels: {
+              ...(enLabel ? { en: enLabel } : {}),
+              ...(swLabel ? { sw: swLabel } : {}),
+            },
+          }
+        })
+
+        const saveRes = await adminSaveKnowledgeArticle({
+          id: article.id,
+          slug: article.slug,
+          title: enData.title,
+          pillar: article.pillar,
+          subtopic_tag: enData.subtopic_tag,
+          summary: enData.summary,
+          body_content: enData.body_content,
+          cover_image_url: article.cover_image_url,
+          attachments: nextAttachments,
+          checklist: enData.checklist,
+          translations: {
+            en: {
+              title: enData.title,
+              subtopic_tag: enData.subtopic_tag,
+              summary: enData.summary,
+              body_content: enData.body_content,
+              source_authority: enData.source_authority,
+              ...(enData.checklist.length > 0 ? { checklist: enData.checklist } : {}),
+            },
+            sw: {
+              title: swData.title,
+              subtopic_tag: swData.subtopic_tag,
+              summary: swData.summary,
+              body_content: swData.body_content,
+              source_authority: swData.source_authority,
+              ...(swData.checklist.length > 0 ? { checklist: swData.checklist } : {}),
+            },
+          },
+          source_authority: enData.source_authority,
+          read_time_minutes: article.read_time_minutes,
+          status: article.status,
+          published_at: article.published_at,
+        })
+
+        if (saveRes.error) {
+          failedCount += 1
+        } else {
+          syncedCount += 1
+        }
+        setSyncProgress({ done: idx + 1, total: queue.length })
+      }
+
+      await loadArticles()
+
+      if (syncedCount > 0 && failedCount === 0) {
+        onFeedback({
+          type: 'success',
+          message: ui(
+            `Synced EN ↔ SW translations for ${syncedCount} Knowledge Desk article(s).`,
+            `Tafsiri za EN ↔ SW zimesasishwa kwa taarifa ${syncedCount} za Dawati la Maarifa.`,
+          ),
+        })
+      } else if (syncedCount > 0) {
+        onFeedback({
+          type: 'success',
+          message: ui(
+            `Synced ${syncedCount} article(s); ${failedCount} could not be translated right now.`,
+            `Zimesasishwa ${syncedCount}; taarifa ${failedCount} hazikuweza kutafsiriwa kwa sasa.`,
+          ),
+        })
+      } else {
+        onFeedback({
+          type: 'error',
+          message: ui(
+            'Could not sync missing translations right now. Please try again in a moment.',
+            'Imeshindwa kusasisha tafsiri zinazokosekana kwa sasa. Tafadhali jaribu tena baada ya muda mfupi.',
+          ),
+        })
+      }
+    } finally {
+      setSyncingMissing(false)
+      setSyncProgress(null)
+    }
+  }
+
   const activeOverrideDraft = editor ? editor.locales[overrideLang] : null
   const customOverrideCount = editor
     ? ALL_LANGS.filter((c) => Boolean(editor.manualOverrides[c])).length
@@ -1035,6 +1258,35 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={syncingMissing || loading}
+            onClick={() => void handleSyncMissingTranslations()}
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition disabled:opacity-60 ${
+              unsyncedArticles.length > 0
+                ? 'border-[#B85D19] bg-[#FDF6EE] text-[#9A470E] hover:bg-[#B85D19] hover:text-[#FAF8F5]'
+                : 'border-[#DDD4C4] bg-white text-[#57534E] hover:border-[#B85D19] hover:text-[#1C1917]'
+            }`}
+          >
+            {syncingMissing ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : (
+              <Languages size={13} />
+            )}
+            <span>
+              {syncingMissing && syncProgress
+                ? ui(
+                    `Syncing ${syncProgress.done}/${syncProgress.total}...`,
+                    `Inasawazisha ${syncProgress.done}/${syncProgress.total}...`,
+                  )
+                : unsyncedArticles.length > 0
+                  ? ui(
+                      `Sync Missing Translations (${unsyncedArticles.length})`,
+                      `Sawazisha Tafsiri (${unsyncedArticles.length})`,
+                    )
+                  : ui('Translations Synced (EN · SW)', 'Tafsiri Ziko Sawa (EN · SW)')}
+            </span>
+          </button>
           <button
             type="button"
             onClick={() => void loadArticles()}
@@ -2149,9 +2401,13 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
             const meta = getLocalizedPillarMeta(article.pillar, uiLang)
             const resolved = resolveLocalizedArticle(article, uiLang)
             const isPublished = article.status === 'published'
-            const hasSw = Boolean(
-              article.translations?.sw?.title || article.translations?.sw?.body_content,
-            )
+            const trStatus = inspectArticleTranslationStatus(article)
+            const localeBadgeText =
+              trStatus.hasValidEn && trStatus.hasValidSw
+                ? 'EN · SW'
+                : trStatus.hasValidSw
+                  ? ui('SW · Missing EN', 'SW · Inakosa EN')
+                  : ui('EN · Missing SW', 'EN · Inakosa SW')
             const dateLabel = formatKnowledgeDate(
               meta.isDatedNews
                 ? article.published_at || article.updated_at
@@ -2182,9 +2438,15 @@ const AdminKnowledgeTab = memo(function AdminKnowledgeTab({
                     >
                       {meta.label}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#DDD4C4] bg-[#FAF8F5] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#57534E]">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase ${
+                        trStatus.needsSync
+                          ? 'border-[#E6C57A] bg-[#FEF3C7] text-[#78350F]'
+                          : 'border-[#DDD4C4] bg-[#FAF8F5] text-[#57534E]'
+                      }`}
+                    >
                       <Globe size={10} className="text-[#B85D19]" />
-                      <span>{hasSw ? 'EN · SW' : 'EN'}</span>
+                      <span>{localeBadgeText}</span>
                     </span>
                     <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[#57534E] tabular-nums">
                       {meta.isDatedNews ? (

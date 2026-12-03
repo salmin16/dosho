@@ -761,19 +761,17 @@ export function resolveLocalizedArticle(
         ? article.checklist
         : otherTr?.checklist ?? []
 
-  const hasExplicitTargetTranslation = Boolean(
-    targetTr && (targetTr.title?.trim() || targetBody),
-  )
-
-  // Determine if this article's displayed prose is still in the opposite language
-  // (e.g. legacy DB entry saved before auto-translation existed).
+  // Determine whether the resolved article prose actually matches the requested language (`en` | `sw`).
+  // Even if `translations[lang]` exists in Postgres, if it holds untranslated prose in the opposite
+  // language (e.g. Swahili authored text stored before EN backfill), flag `needsAutoLocalization`.
   const detectedDisplayedLang = detectKnowledgeLanguage(
     `${resolvedTitle}\n${resolvedSummary}\n${body}`,
   )
+  const hasValidTargetTranslation =
+    Boolean(targetTr && (targetTr.title?.trim() || targetBody)) &&
+    detectedDisplayedLang === lang
   const needsAutoLocalization =
-    !hasExplicitTargetTranslation &&
-    detectedDisplayedLang !== lang &&
-    !article.id.startsWith('seed-')
+    detectedDisplayedLang !== lang && !article.id.startsWith('seed-')
 
   return {
     id: article.id,
@@ -802,7 +800,7 @@ export function resolveLocalizedArticle(
     published_at: article.published_at,
     updated_at: article.updated_at,
     hasLocaleTranslation:
-      hasExplicitTargetTranslation || detectedDisplayedLang === lang,
+      hasValidTargetTranslation || detectedDisplayedLang === lang,
     needsAutoLocalization,
   }
 }
