@@ -226,17 +226,17 @@ function Services() {
   }
 
   return (
-    <div className="pt-[72px]">
-      <section className="border-b border-ink/10 bg-paper-2">
-        <div className="mx-auto w-full max-w-[1920px] px-4 pb-8 pt-14 sm:px-6 lg:px-8 xl:px-10">
-          <p className="eyebrow mb-3 text-ochre">{t('services.eyebrow')}</p>
-          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-            <div>
-              <h1 className="font-display max-w-3xl text-5xl font-light leading-none md:text-6xl">
+    <div className="w-full max-w-full overflow-x-hidden pt-[72px]">
+      <section className="border-b border-[#DDD4C4] bg-[#F3EFE6]">
+        <div className="mx-auto w-full max-w-[1920px] min-w-0 px-4 pb-8 pt-10 sm:px-6 sm:pt-12 lg:px-8 xl:px-10">
+          <p className="eyebrow mb-2.5 text-[#B85D19]">{t('services.eyebrow')}</p>
+          <div className="flex w-full min-w-0 flex-col justify-between gap-3 lg:flex-row lg:items-end lg:gap-6">
+            <div className="min-w-0 flex-1">
+              <h1 className="w-full max-w-5xl font-display break-words text-3xl font-light leading-[1.08] tracking-tight text-[#1C1917] text-balance sm:text-4xl lg:text-5xl">
                 {t('services.title')}
               </h1>
             </div>
-            <p className="font-mono text-xs text-stone tabular-nums">
+            <p className="shrink-0 font-mono text-xs text-stone tabular-nums">
               Showing <strong className="text-ink">{totalMatching}</strong> of{' '}
               <strong className="text-ink">{totalCatalog}</strong> technical providers
             </p>

@@ -137,11 +137,11 @@ function VerificationPage() {
   const isVerifiedUser = Boolean(session && gate.verification_status === 'verified')
 
   return (
-    <div data-language={lang} className="min-h-[100dvh] bg-[#F3EFE6] pt-[72px] text-[#1C1917]">
+    <div data-language={lang} className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#F3EFE6] pt-[72px] text-[#1C1917]">
       {/* Header */}
-      <section className="border-b border-[#E4DDD0] bg-[#F3EFE6]">
-        <div className="mx-auto w-full max-w-[1920px] px-4 py-10 sm:px-6 lg:px-8 lg:py-14 xl:px-10">
-          <div className="max-w-3xl">
+      <section className="border-b border-[#DDD4C4] bg-[#F3EFE6]">
+        <div className="mx-auto w-full max-w-[1920px] min-w-0 px-4 py-9 sm:px-6 sm:py-11 lg:px-8 lg:py-12 xl:px-10">
+          <div className="w-full min-w-0">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B85D19]">
               {ui(
                 'Account Credibility · Verify-Once, Publish-Freely',
@@ -149,13 +149,13 @@ function VerificationPage() {
                 'Credibilidad de Cuenta · Verifique Una Vez, Publique Libremente',
               )}
             </p>
-            <h1 className="mt-3 font-display text-4xl font-light leading-[1.06] tracking-tight text-[#1C1917] sm:text-5xl lg:text-6xl">
+            <h1 className="mt-2.5 w-full max-w-5xl font-display break-words text-3xl font-light leading-[1.08] tracking-tight text-[#1C1917] text-balance sm:text-4xl lg:text-5xl">
               {ui('Verify your account once,', 'Thibitisha akaunti yako mara moja,', 'Verifique su cuenta una vez,')}{' '}
               <em className="italic">
                 {ui('publish freely', 'chapisha kwa uhuru', 'publique libremente')}
               </em>
             </h1>
-            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#44403C] sm:text-base">
+            <p className="mt-3.5 max-w-4xl break-words text-sm leading-relaxed text-[#44403C] sm:text-base">
               {ui(
                 'Every publisher on MineConnect completes a single credibility check matched to their role. Once approved alongside an active Operator Pro or Institutional / JV Desk subscription, your opportunities and services publish immediately within your plan quota—without repetitive per-listing queues.',
                 'Kila mchapishaji kwenye MineConnect hukamilisha uhakiki mmoja wa uaminifu kulingana na nafasi yake. Ukishaidhinishwa ukiwa na mpango hai wa Operator Pro au Institutional / JV Desk, fursa na huduma zako huchapishwa papo hapo bila foleni za kurudia.',

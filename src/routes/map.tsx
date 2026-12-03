@@ -445,18 +445,18 @@ function MapPage() {
     <div className="relative min-h-[100dvh] overflow-x-hidden bg-ink pb-12 pt-[72px] text-paper">
       <div className="contours absolute inset-0" aria-hidden />
       <div className="relative mx-auto w-full max-w-[1920px] px-4 py-7 sm:px-6 sm:py-10 lg:px-8 xl:px-10">
-        {/* Header & Dependent GIS Filter Toolbar */}
-        <div className="flex min-w-0 flex-col justify-between gap-5 xl:flex-row xl:items-end xl:gap-6">
-          <div className="min-w-0">
-            <p className="eyebrow mb-2 text-gold sm:mb-3">
+        {/* Full-Width Header & Dependent GIS Filter Toolbar */}
+        <div className="flex w-full min-w-0 flex-col gap-5">
+          <div className="w-full min-w-0">
+            <p className="eyebrow mb-2 text-gold sm:mb-2.5">
               {t('mapPage.eyebrow')} · 31 MIKOA ADM1 GIS
             </p>
-            <h1 className="font-display break-words text-3xl font-light leading-tight sm:text-5xl sm:leading-none md:text-6xl">
+            <h1 className="w-full max-w-5xl font-display break-words text-3xl font-light leading-[1.08] tracking-tight text-white text-balance sm:text-4xl lg:text-5xl">
               {t('mapPage.title')}
             </h1>
           </div>
 
-          <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:w-auto xl:min-w-[680px]">
+          <div className="grid w-full min-w-0 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
             <DarkSelect
               value={selectedRegion ?? ''}
               onChange={(val) => handleRegionChange(val || null)}
