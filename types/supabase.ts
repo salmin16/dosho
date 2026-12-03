@@ -1736,6 +1736,7 @@ export type Database = {
         Returns: number
       }
       can_access_jv_data_room: { Args: { uid: string }; Returns: boolean }
+      can_access_paid_markets_map: { Args: { uid?: string }; Returns: boolean }
       can_create_listing: { Args: { uid: string }; Returns: boolean }
       can_create_saved_search_alert: {
         Args: { p_instant_enabled: boolean; uid: string }
