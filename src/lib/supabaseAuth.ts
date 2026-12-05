@@ -2440,7 +2440,7 @@ export async function createGuidedOpportunitySubmission(input: {
 
   const resolvedLegacyDeadline = resolvedDeadlineAt
     ? resolvedDeadlineAt.slice(0, 10)
-    : 'Ongoing'
+    : null
 
   const mergedStructuredDetails = {
     ...(input.structuredDetails ?? {}),
@@ -2547,7 +2547,7 @@ export async function createGuidedOpportunitySubmission(input: {
         organization,
         category: input.category,
         location,
-        deadline,
+        deadline: resolvedLegacyDeadline,
         compensation_usd: Math.max(0, Number(input.compensationUsd) || 0),
         description,
         requirements,

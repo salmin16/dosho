@@ -11,11 +11,12 @@
 --      (2) Active timed deadlines closing soonest (`deadline_at ASC NULLS LAST`)
 --      (3) Newest post date (`published_at DESC`).
 --   4. Immediate exclusion of expired posts (`deadline_at IS NOT NULL AND deadline_at <= NOW()`)
---      across RLS policies, Opportunities, Services, GIS Map, and Counterparty profiles.
+--      across RLS policies, Opportunities, Services, and 31-Region GIS Map while
+--      preserving Reverse Tender server-side anonymization and Verify-Once Publish-Freely.
 --   5. Deduplicated 24-hour pre-expiry author notifications (in-app + email queue)
 --      tracked via `expiry_notified_at` (auto-reset when deadline is extended).
 --   6. Permanent automatic deletion of expired posts + safe attachment cleanup
---      queue scheduled via Supabase `pg_cron` + Admin 24/7 Deadline Monitor RPC.
+--      queue scheduled via CI-safe conditional `pg_cron` registration.
 -- Target: Supabase PostgreSQL (MineConnect · project iapqpsxodlhvhdfsftqi)
 -- ==============================================================================
 
@@ -32,7 +33,7 @@ BEGIN
       ADD COLUMN IF NOT EXISTS priority_rank SMALLINT NOT NULL DEFAULT 3,
       ADD COLUMN IF NOT EXISTS expiry_notified_at TIMESTAMPTZ;
 
-    -- Allow `deadline` text/date column to be nullable for Ongoing / Open-Ended listings
+    -- Allow legacy `deadline` (DATE) column to be NULL for Ongoing / Open-Ended listings
     BEGIN
       ALTER TABLE public.opportunities ALTER COLUMN deadline DROP NOT NULL;
     EXCEPTION WHEN OTHERS THEN
@@ -42,22 +43,28 @@ BEGIN
     -- Backfill `published_at` from `created_at`
     UPDATE public.opportunities
     SET published_at = COALESCE(created_at, NOW())
-    WHERE published_at IS NULL OR published_at > created_at + INTERVAL '1 minute';
+    WHERE published_at IS NULL OR published_at > COALESCE(created_at, NOW()) + INTERVAL '1 minute';
 
-    -- Backfill `deadline_at` from `submission_deadline` or ISO date `deadline`
+    -- Backfill `deadline_at` from `submission_deadline` or legacy `deadline` (DATE)
     UPDATE public.opportunities
     SET deadline_at = COALESCE(
       submission_deadline,
       CASE
         WHEN deadline IS NOT NULL
-             AND trim(deadline::TEXT) <> ''
-             AND lower(trim(deadline::TEXT)) NOT IN ('ongoing', 'open-ended', 'open', 'none')
              AND deadline::TEXT ~ '^\d{4}-\d{2}-\d{2}'
           THEN (left(deadline::TEXT, 10) || 'T23:59:59Z')::TIMESTAMPTZ
         ELSE NULL
       END
     )
     WHERE deadline_at IS NULL;
+
+    CREATE INDEX IF NOT EXISTS idx_opportunities_priority_deadline_published
+      ON public.opportunities (priority_rank ASC, deadline_at ASC NULLS LAST, published_at DESC)
+      WHERE approved = TRUE;
+
+    CREATE INDEX IF NOT EXISTS idx_opportunities_deadline_expiry
+      ON public.opportunities (deadline_at)
+      WHERE deadline_at IS NOT NULL;
   END IF;
 
   IF to_regclass('public.services') IS NOT NULL THEN
@@ -70,7 +77,15 @@ BEGIN
 
     UPDATE public.services
     SET published_at = COALESCE(created_at, NOW())
-    WHERE published_at IS NULL OR published_at > created_at + INTERVAL '1 minute';
+    WHERE published_at IS NULL OR published_at > COALESCE(created_at, NOW()) + INTERVAL '1 minute';
+
+    CREATE INDEX IF NOT EXISTS idx_services_priority_deadline_published
+      ON public.services (priority_rank ASC, deadline_at ASC NULLS LAST, published_at DESC)
+      WHERE approved = TRUE;
+
+    CREATE INDEX IF NOT EXISTS idx_services_deadline_expiry
+      ON public.services (deadline_at)
+      WHERE deadline_at IS NOT NULL;
   END IF;
 
   IF to_regclass('public.user_notifications') IS NOT NULL THEN
@@ -102,24 +117,8 @@ BEGIN
 END;
 $$;
 
-CREATE INDEX IF NOT EXISTS idx_opportunities_priority_deadline_published
-  ON public.opportunities (priority_rank ASC, deadline_at ASC NULLS LAST, published_at DESC)
-  WHERE approved = TRUE;
-
-CREATE INDEX IF NOT EXISTS idx_opportunities_deadline_expiry
-  ON public.opportunities (deadline_at)
-  WHERE deadline_at IS NOT NULL;
-
-CREATE INDEX IF NOT EXISTS idx_services_priority_deadline_published
-  ON public.services (priority_rank ASC, deadline_at ASC NULLS LAST, published_at DESC)
-  WHERE approved = TRUE;
-
-CREATE INDEX IF NOT EXISTS idx_services_deadline_expiry
-  ON public.services (deadline_at)
-  WHERE deadline_at IS NOT NULL;
-
 -- ------------------------------------------------------------------------------
--- 2. EMAIL DISPATCH & STORAGE CLEANUP QUEUES (FOR EDGE WORKER / CRON)
+-- 2. EMAIL DISPATCH & STORAGE CLEANUP QUEUES (100% RLS ENABLED)
 -- ------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.listing_expiry_email_queue (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -167,6 +166,13 @@ CREATE TABLE IF NOT EXISTS public.listing_storage_cleanup_queue (
 ALTER TABLE public.listing_storage_cleanup_queue ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.listing_storage_cleanup_queue FROM anon, authenticated;
 GRANT ALL ON public.listing_storage_cleanup_queue TO service_role;
+
+DROP POLICY IF EXISTS "storage_cleanup_queue_admin_read" ON public.listing_storage_cleanup_queue;
+CREATE POLICY "storage_cleanup_queue_admin_read"
+  ON public.listing_storage_cleanup_queue
+  FOR SELECT
+  TO authenticated
+  USING ((SELECT public.is_admin()));
 
 -- ------------------------------------------------------------------------------
 -- 3. AUTOMATIC SUBSCRIBER TIER PRIORITY HELPER & TRIGGERS
@@ -227,37 +233,23 @@ BEGIN
     NEW.published_at := COALESCE(NEW.created_at, NOW());
   END IF;
 
-  -- Synchronize flexible deadline (`deadline_at`, `submission_deadline`, `deadline`)
+  -- Synchronize flexible deadline (`deadline_at`, `submission_deadline`, and DATE `deadline`)
   IF NEW.deadline_at IS NULL AND NEW.submission_deadline IS NOT NULL THEN
     NEW.deadline_at := NEW.submission_deadline;
   END IF;
 
   IF NEW.deadline_at IS NULL
      AND NEW.deadline IS NOT NULL
-     AND trim(NEW.deadline::TEXT) <> ''
-     AND lower(trim(NEW.deadline::TEXT)) NOT IN ('ongoing', 'open-ended', 'open', 'none')
      AND NEW.deadline::TEXT ~ '^\d{4}-\d{2}-\d{2}' THEN
     NEW.deadline_at := (left(NEW.deadline::TEXT, 10) || 'T23:59:59Z')::TIMESTAMPTZ;
   END IF;
 
   IF NEW.deadline_at IS NOT NULL THEN
     NEW.submission_deadline := NEW.deadline_at;
-    -- Keep legacy `deadline` string/date synced safely
-    BEGIN
-      NEW.deadline := to_char(NEW.deadline_at AT TIME ZONE 'UTC', 'YYYY-MM-DD');
-    EXCEPTION WHEN OTHERS THEN
-      NULL;
-    END;
+    NEW.deadline := (NEW.deadline_at AT TIME ZONE 'UTC')::DATE;
   ELSE
     NEW.submission_deadline := NULL;
-    BEGIN
-      IF NEW.deadline IS NULL OR trim(NEW.deadline::TEXT) = '' THEN
-        NEW.deadline := 'Ongoing';
-      END IF;
-    EXCEPTION WHEN OTHERS THEN
-      -- If legacy column is DATE type rather than TEXT, keep NULL cleanly
-      NEW.deadline := NULL;
-    END;
+    NEW.deadline := NULL;
   END IF;
 
   -- Reset pre-expiry warning marker whenever author extends deadline or switches to Ongoing
@@ -314,13 +306,18 @@ BEGIN
       FOR EACH ROW
       EXECUTE FUNCTION public.sync_opportunity_priority_and_deadline();
 
-    -- Backfill automatic subscriber priority on existing opportunities
+    -- Backfill automatic subscriber priority on existing opportunities (valid PostgreSQL derived subquery)
     UPDATE public.opportunities o
     SET
-      publisher_tier = p.tier,
-      priority_rank = p.priority_rank,
-      is_featured = CASE WHEN p.is_priority THEN TRUE ELSE COALESCE(o.is_featured, FALSE) END
-    FROM LATERAL public.resolve_publisher_priority(o.user_id) p;
+      publisher_tier = sub.tier,
+      priority_rank = sub.priority_rank,
+      is_featured = CASE WHEN sub.is_priority THEN TRUE ELSE COALESCE(o.is_featured, FALSE) END
+    FROM (
+      SELECT src.id, p.tier, p.priority_rank, p.is_priority
+      FROM public.opportunities src
+      CROSS JOIN LATERAL public.resolve_publisher_priority(src.user_id) p
+    ) sub
+    WHERE o.id = sub.id;
   END IF;
 
   IF to_regclass('public.services') IS NOT NULL THEN
@@ -330,13 +327,18 @@ BEGIN
       FOR EACH ROW
       EXECUTE FUNCTION public.sync_service_priority_and_deadline();
 
-    -- Backfill automatic subscriber priority on existing services
+    -- Backfill automatic subscriber priority on existing services (valid PostgreSQL derived subquery)
     UPDATE public.services s
     SET
-      publisher_tier = p.tier,
-      priority_rank = p.priority_rank,
-      is_featured = CASE WHEN p.is_priority THEN TRUE ELSE COALESCE(s.is_featured, FALSE) END
-    FROM LATERAL public.resolve_publisher_priority(s.user_id) p;
+      publisher_tier = sub.tier,
+      priority_rank = sub.priority_rank,
+      is_featured = CASE WHEN sub.is_priority THEN TRUE ELSE COALESCE(s.is_featured, FALSE) END
+    FROM (
+      SELECT src.id, p.tier, p.priority_rank, p.is_priority
+      FROM public.services src
+      CROSS JOIN LATERAL public.resolve_publisher_priority(src.user_id) p
+    ) sub
+    WHERE s.id = sub.id;
   END IF;
 END;
 $$;
@@ -684,45 +686,58 @@ $$;
 GRANT EXECUTE ON FUNCTION public.get_public_services_feed() TO anon, authenticated, service_role;
 
 -- Update RLS policies on `public.opportunities` and `public.services` so expired rows
--- are immediately excluded from non-owner/non-admin direct table reads
+-- are immediately excluded from non-owner/non-admin reads while strictly preserving
+-- Reverse Tender redaction and eligible-publisher auto-pause enforcement.
 DO $$
 BEGIN
   IF to_regclass('public.opportunities') IS NOT NULL THEN
+    ALTER TABLE public.opportunities ENABLE ROW LEVEL SECURITY;
+
+    DROP POLICY IF EXISTS "opportunities_select_approved_own_or_admin" ON public.opportunities;
     DROP POLICY IF EXISTS "opportunities_public_select_approved" ON public.opportunities;
     DROP POLICY IF EXISTS "Anyone can view approved opportunities" ON public.opportunities;
     DROP POLICY IF EXISTS "opportunities_select_live_or_owner_or_admin" ON public.opportunities;
 
-    CREATE POLICY "opportunities_select_live_or_owner_or_admin"
+    CREATE POLICY "opportunities_select_approved_own_or_admin"
       ON public.opportunities
       FOR SELECT
-      TO authenticated
+      TO anon, authenticated
       USING (
-        (SELECT auth.uid()) = user_id
-        OR (SELECT public.is_admin())
+        (auth.uid() IS NOT NULL AND auth.uid() = user_id)
+        OR (auth.uid() IS NOT NULL AND public.is_platform_admin(auth.uid()))
         OR (
           coalesce(approved, FALSE) = TRUE
           AND lower(coalesce(status, '')) IN ('active', 'approved')
+          AND public.is_eligible_live_publisher(user_id)
           AND (deadline_at IS NULL OR deadline_at > NOW())
           AND (submission_deadline IS NULL OR submission_deadline > NOW())
+          AND (
+            opportunity_mode <> 'procurement_tender'
+            OR (auth.uid() IS NOT NULL AND public.is_active_paid_subscriber(auth.uid()))
+          )
         )
       );
   END IF;
 
   IF to_regclass('public.services') IS NOT NULL THEN
+    ALTER TABLE public.services ENABLE ROW LEVEL SECURITY;
+
+    DROP POLICY IF EXISTS "services_select_approved_own_or_admin" ON public.services;
     DROP POLICY IF EXISTS "services_public_select_approved" ON public.services;
     DROP POLICY IF EXISTS "Anyone can view approved services" ON public.services;
     DROP POLICY IF EXISTS "services_select_live_or_owner_or_admin" ON public.services;
 
-    CREATE POLICY "services_select_live_or_owner_or_admin"
+    CREATE POLICY "services_select_approved_own_or_admin"
       ON public.services
       FOR SELECT
-      TO authenticated
+      TO anon, authenticated
       USING (
-        (SELECT auth.uid()) = user_id
-        OR (SELECT public.is_admin())
+        (auth.uid() IS NOT NULL AND auth.uid() = user_id)
+        OR (auth.uid() IS NOT NULL AND public.is_platform_admin(auth.uid()))
         OR (
           coalesce(approved, FALSE) = TRUE
           AND lower(coalesce(status, '')) IN ('active', 'approved')
+          AND public.is_eligible_live_publisher(user_id)
           AND (deadline_at IS NULL OR deadline_at > NOW())
         )
       );
@@ -732,7 +747,10 @@ $$;
 
 -- ------------------------------------------------------------------------------
 -- 6. EXTEND `owner_update_listing_details` WITH FLEXIBLE DEADLINE EXTENSION
+--    Drop legacy 5-arg overload cleanly so 7-arg signature with defaults has zero ambiguity
 -- ------------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.owner_update_listing_details(TEXT, UUID, TEXT, TEXT, TEXT);
+
 CREATE OR REPLACE FUNCTION public.owner_update_listing_details(
   p_listing_type TEXT,
   p_listing_id UUID,
@@ -799,8 +817,8 @@ BEGIN
         deadline_at = CASE WHEN p_update_deadline THEN p_deadline_at ELSE deadline_at END,
         submission_deadline = CASE WHEN p_update_deadline THEN p_deadline_at ELSE submission_deadline END,
         deadline = CASE
-          WHEN p_update_deadline AND p_deadline_at IS NOT NULL THEN to_char(p_deadline_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')
-          WHEN p_update_deadline AND p_deadline_at IS NULL THEN 'Ongoing'
+          WHEN p_update_deadline AND p_deadline_at IS NOT NULL THEN (p_deadline_at AT TIME ZONE 'UTC')::DATE
+          WHEN p_update_deadline AND p_deadline_at IS NULL THEN NULL
           ELSE deadline
         END,
         expiry_notified_at = CASE WHEN p_update_deadline THEN NULL ELSE expiry_notified_at END,
@@ -1099,10 +1117,10 @@ BEGIN
         END LOOP;
       END IF;
 
-      -- Safe cascade cleanup of dependent non-FK metadata tables
+      -- Safe cascade cleanup of dependent TEXT-keyed metadata tables
       IF to_regclass('public.listing_protected_dossiers') IS NOT NULL THEN
         DELETE FROM public.listing_protected_dossiers
-        WHERE listing_type = 'opportunity' AND listing_id = v_opp.id;
+        WHERE listing_type = 'opportunity' AND listing_id = v_opp.id::TEXT;
       END IF;
 
       IF to_regclass('public.user_notifications') IS NOT NULL THEN
@@ -1161,7 +1179,7 @@ BEGIN
 
       IF to_regclass('public.listing_protected_dossiers') IS NOT NULL THEN
         DELETE FROM public.listing_protected_dossiers
-        WHERE listing_type = 'service' AND listing_id = v_srv.id;
+        WHERE listing_type = 'service' AND listing_id = v_srv.id::TEXT;
       END IF;
 
       IF to_regclass('public.user_notifications') IS NOT NULL THEN
@@ -1237,18 +1255,12 @@ GRANT EXECUTE ON FUNCTION public.purge_expired_listings() TO service_role;
 GRANT EXECUTE ON FUNCTION public.run_listing_lifecycle_maintenance() TO authenticated, service_role;
 
 -- ------------------------------------------------------------------------------
--- 8. SCHEDULE SUPABASE `pg_cron` JOB (EVERY 15 MINUTES, IDEMPOTENT)
+-- 8. CI-SAFE CONDITIONAL `pg_cron` SCHEDULE (ZERO DDL ON `cron.*` SYSTEM TABLES)
 -- ------------------------------------------------------------------------------
 DO $$
 DECLARE
   v_existing_job_id BIGINT;
 BEGIN
-  BEGIN
-    CREATE EXTENSION IF NOT EXISTS pg_cron;
-  EXCEPTION WHEN OTHERS THEN
-    NULL;
-  END;
-
   IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'cron')
      AND to_regclass('cron.job') IS NOT NULL THEN
     SELECT jobid INTO v_existing_job_id
@@ -1266,8 +1278,8 @@ BEGIN
       'SELECT public.run_listing_lifecycle_maintenance();'
     );
   END IF;
-EXCEPTION WHEN OTHERS THEN
-  -- Do not fail migration if pg_cron requires dashboard toggle on the project
-  RAISE NOTICE 'pg_cron schedule notice: %', SQLERRM;
+EXCEPTION
+  WHEN insufficient_privilege OR undefined_function OR undefined_table THEN
+    RAISE NOTICE 'pg_cron schedule skipped in this environment: %', SQLERRM;
 END;
 $$;
