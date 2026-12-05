@@ -5,6 +5,13 @@ import {
   formatOpportunityCategory,
   isOthersOpportunity,
 } from './opportunityCategories'
+import {
+  compareListingsByPriorityAndDeadline,
+  getHoursUntilListingExpiry,
+  isListingExpired,
+  resolveListingDeadlineIso,
+  resolveListingPriorityRank,
+} from './listingLifecycle'
 import type { UserListedProject, UserOpportunityRecord } from '../types/database'
 
 export const OPPORTUNITY_FILTER_CATEGORIES = [
@@ -386,15 +393,14 @@ function getProjectDaysToClose(project: Project): number | null {
 }
 
 function isLiveOppClosed(opp: UserOpportunityRecord): boolean {
-  if (opp.status === 'rejected') return true
-  const days = getDaysUntilDate(opp.deadline)
-  return days !== null && days < 0
+  if (opp.status === 'rejected' || opp.status === 'archived') return true
+  return isListingExpired(opp)
 }
 
 function isLiveOppClosingSoon(opp: UserOpportunityRecord): boolean {
-  if (opp.status === 'rejected') return false
-  const days = getDaysUntilDate(opp.deadline)
-  return days !== null && days >= 0 && days <= 14
+  if (opp.status === 'rejected' || opp.status === 'archived') return false
+  const hours = getHoursUntilListingExpiry(opp)
+  return hours !== null && hours > 0 && hours <= 14 * 24
 }
 
 export function filterAndSortProjects(
@@ -505,6 +511,8 @@ export function filterAndSortLiveOpportunities(
 
   const filtered = opportunities.filter((opp) => {
     if (filters.savedOnly) return false
+    // Immediately exclude expired listings (`deadline_at <= now()`) from all feeds
+    if (isListingExpired(opp)) return false
 
     const details =
       opp.structured_details && typeof opp.structured_details === 'object'
@@ -605,17 +613,29 @@ export function filterAndSortLiveOpportunities(
   return [...filtered].sort((a, b) => {
     switch (filters.sort) {
       case 'closing-soonest': {
-        const aDays = getDaysUntilDate(a.deadline)
-        const bDays = getDaysUntilDate(b.deadline)
-        const aVal = aDays !== null && aDays >= 0 ? aDays : Number.MAX_SAFE_INTEGER
-        const bVal = bDays !== null && bDays >= 0 ? bDays : Number.MAX_SAFE_INTEGER
-        return aVal - bVal
+        const rankDiff = resolveListingPriorityRank(a) - resolveListingPriorityRank(b)
+        if (rankDiff !== 0) return rankDiff
+        const aIso = resolveListingDeadlineIso(a)
+        const bIso = resolveListingDeadlineIso(b)
+        const aMs = aIso ? Date.parse(aIso) : Number.POSITIVE_INFINITY
+        const bMs = bIso ? Date.parse(bIso) : Number.POSITIVE_INFINITY
+        if (aMs !== bMs) return aMs - bMs
+        return (b.published_at || b.created_at || '').localeCompare(
+          a.published_at || a.created_at || '',
+        )
       }
-      case 'highest-value':
+      case 'highest-value': {
+        const rankDiff = resolveListingPriorityRank(a) - resolveListingPriorityRank(b)
+        if (rankDiff !== 0) return rankDiff
         return (b.compensation_usd || 0) - (a.compensation_usd || 0)
+      }
       case 'newest':
       default:
-        return (b.created_at || '').localeCompare(a.created_at || '')
+        // Deterministic canonical ranking:
+        // 1. Subscription Tier Priority (Institutional -> Operator Pro -> Standard)
+        // 2. Active timed deadlines closing soonest (`deadline_at ASC NULLS LAST`)
+        // 3. Newest post date (`published_at DESC`)
+        return compareListingsByPriorityAndDeadline(a, b)
     }
   })
 }

@@ -18,6 +18,10 @@ import {
   VERIFICATION_STORAGE_BUCKET,
   type PreparedVerificationFile,
 } from './verificationUpload'
+import {
+  compareListingsByPriorityAndDeadline,
+  isListingExpired,
+} from './listingLifecycle'
 import type {
   AdminAuditLogRecord,
   AuditAction,
@@ -2332,6 +2336,7 @@ export async function createGuidedOpportunitySubmission(input: {
   opportunityMode?: 'asset_jv_offtake' | 'procurement_tender'
   location: string
   deadline: string
+  deadlineAt?: string | null
   submissionDeadline?: string | null
   compensationUsd: number
   description: string
@@ -2418,18 +2423,32 @@ export async function createGuidedOpportunitySubmission(input: {
   const cleanDeliverables = Array.isArray(input.deliverables)
     ? input.deliverables.map((d) => sanitizeString(d, 240)).filter(Boolean).slice(0, 20)
     : []
-  const resolvedSubmissionDeadline =
-    input.submissionDeadline && input.submissionDeadline.trim()
-      ? input.submissionDeadline.trim()
-      : /^\d{4}-\d{2}-\d{2}$/.test(deadline)
-        ? `${deadline}T23:59:59Z`
-        : null
+  const isOngoingTimeline =
+    input.deadlineAt === null ||
+    (!input.deadlineAt &&
+      (!deadline || deadline.trim().toLowerCase() === 'ongoing'))
+
+  const resolvedDeadlineAt = isOngoingTimeline
+    ? null
+    : input.deadlineAt && input.deadlineAt.trim()
+      ? input.deadlineAt.trim()
+      : input.submissionDeadline && input.submissionDeadline.trim()
+        ? input.submissionDeadline.trim()
+        : /^\d{4}-\d{2}-\d{2}$/.test(deadline)
+          ? `${deadline}T23:59:59Z`
+          : null
+
+  const resolvedLegacyDeadline = resolvedDeadlineAt
+    ? resolvedDeadlineAt.slice(0, 10)
+    : 'Ongoing'
 
   const mergedStructuredDetails = {
     ...(input.structuredDetails ?? {}),
     opportunityMode: resolvedMode,
     deliverables: cleanDeliverables,
-    submissionDeadline: resolvedSubmissionDeadline,
+    timelineMode: resolvedDeadlineAt ? 'deadline' : 'ongoing',
+    deadlineAt: resolvedDeadlineAt,
+    submissionDeadline: resolvedDeadlineAt,
     issuerVerified: publishDirectly,
     issuerVerificationLevel: publishDirectly ? issuerVerificationLevel : 'L0',
     publishedDirectly: publishDirectly,
@@ -2441,7 +2460,7 @@ export async function createGuidedOpportunitySubmission(input: {
     organization,
     category: input.category,
     location,
-    deadline,
+    deadline: resolvedLegacyDeadline,
     compensation_usd: Math.max(0, Number(input.compensationUsd) || 0),
     description,
     requirements,
@@ -2455,7 +2474,9 @@ export async function createGuidedOpportunitySubmission(input: {
   const fullPayload = {
     ...basePayload,
     opportunity_mode: resolvedMode,
-    submission_deadline: resolvedSubmissionDeadline,
+    deadline_at: resolvedDeadlineAt,
+    submission_deadline: resolvedDeadlineAt,
+    published_at: new Date().toISOString(),
     deliverables: cleanDeliverables as unknown as Json,
   }
 
@@ -2464,6 +2485,25 @@ export async function createGuidedOpportunitySubmission(input: {
     .insert(fullPayload)
     .select('*')
     .single()
+
+  // Graceful fallback if migration 20261205000001 (`deadline_at` / `published_at`) is still propagating
+  if (
+    error &&
+    /deadline_at|published_at|schema cache/i.test(error.message ?? '')
+  ) {
+    const prevSchemaRes = await supabase
+      .from('opportunities')
+      .insert({
+        ...basePayload,
+        opportunity_mode: resolvedMode,
+        submission_deadline: resolvedDeadlineAt,
+        deliverables: cleanDeliverables as unknown as Json,
+      })
+      .select('*')
+      .single()
+    data = prevSchemaRes.data
+    error = prevSchemaRes.error
+  }
 
   // Graceful fallback if migration 20261130000008 (opportunity_mode / submission_deadline / deliverables) is still propagating
   if (
@@ -2585,6 +2625,7 @@ export async function createGuidedServiceSubmission(input: {
   scopeDescription: string
   portfolioLinks: string
   certifications: string
+  deadlineAt?: string | null
   directPublish?: boolean
   structuredDetails?: Record<string, unknown>
   preparedAttachments?: Array<{
@@ -2661,14 +2702,18 @@ export async function createGuidedServiceSubmission(input: {
 
   const publishDirectly = isVerifiedIssuer
   const targetStatus = publishDirectly ? ('active' as const) : ('pending' as const)
+  const resolvedDeadlineAt =
+    input.deadlineAt && input.deadlineAt.trim() ? input.deadlineAt.trim() : null
   const mergedStructuredDetails = {
     ...(input.structuredDetails ?? {}),
+    timelineMode: resolvedDeadlineAt ? 'deadline' : 'ongoing',
+    deadlineAt: resolvedDeadlineAt,
     issuerVerified: publishDirectly,
     issuerVerificationLevel: publishDirectly ? issuerVerificationLevel : 'L0',
     publishedDirectly: publishDirectly,
   }
 
-  const fullPayload = {
+  const baseServicePayload = {
     user_id: session.user.id,
     service_name: serviceName,
     provider_organization: providerOrganization,
@@ -2686,11 +2731,31 @@ export async function createGuidedServiceSubmission(input: {
     approved: publishDirectly,
   }
 
+  const fullPayload = {
+    ...baseServicePayload,
+    deadline_at: resolvedDeadlineAt,
+    published_at: new Date().toISOString(),
+  }
+
   let { data, error } = await supabase
     .from('services')
     .insert(fullPayload)
     .select('*')
     .single()
+
+  // Graceful fallback if migration 20261205000001 (`deadline_at` / `published_at`) is still propagating
+  if (
+    error &&
+    /deadline_at|published_at|schema cache/i.test(error.message ?? '')
+  ) {
+    const retryRes = await supabase
+      .from('services')
+      .insert(baseServicePayload)
+      .select('*')
+      .single()
+    data = retryRes.data
+    error = retryRes.error
+  }
 
   // Graceful fallback if remote DB CHECK constraint hasn't yet added 'Others'
   if (
@@ -3630,29 +3695,92 @@ export async function adminModerateEntity(params: {
 }
 
 /**
- * Public Marketplace Feed: Loads live admin-approved Services directly from `public.services`.
- * RLS guarantees only `approved = true` rows are visible to public visitors.
+ * Public Marketplace Feed: Loads live verified Services via `get_public_services_feed()`,
+ * strictly excluding expired services (`deadline_at <= NOW()`) and ranking deterministically
+ * by Subscription Tier Priority -> Timed Deadlines Closing Soonest -> Newest Post Date.
  */
 export async function fetchApprovedPublicServices(): Promise<UserServiceRecord[]> {
   const supabase = getSupabaseClient()
   if (!supabase) return []
 
-  const { data, error } = await supabase
-    .from('services')
-    .select('*')
-    .eq('approved', true)
-    .in('status', ['approved', 'active'])
-    .order('is_featured', { ascending: false })
-    .order('created_at', { ascending: false })
+  const rpcRes = await supabase.rpc('get_public_services_feed')
+  let rows: UserServiceRecord[] = []
 
-  if (error) {
-    if (!isMissingRelationError(error)) {
-      console.error('[MineConnect Public] Failed fetching approved services:', error)
+  if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+    rows = rpcRes.data.map((raw) => raw as unknown as UserServiceRecord)
+  } else {
+    const { data, error } = await supabase
+      .from('services')
+      .select('*')
+      .eq('approved', true)
+      .in('status', ['approved', 'active'])
+      .order('is_featured', { ascending: false })
+      .order('created_at', { ascending: false })
+
+    if (error) {
+      if (!isMissingRelationError(error)) {
+        console.error('[MineConnect Public] Failed fetching approved services:', error)
+      }
+      return []
     }
-    return []
+    rows = data ?? []
   }
 
-  return data ?? []
+  return rows
+    .filter((srv) => !isListingExpired(srv))
+    .sort(compareListingsByPriorityAndDeadline)
+}
+
+/**
+ * Admin Action: Runs pre-expiry author notices (24h window) and permanently deletes
+ * expired opportunities and services (`deadline_at <= NOW()`).
+ */
+export async function adminRunListingLifecycleMaintenance(): Promise<{
+  ok: boolean
+  opportunitiesNotified: number
+  servicesNotified: number
+  opportunitiesDeleted: number
+  servicesDeleted: number
+  storagePathsQueued: number
+  error?: string
+}> {
+  const adminCheck = await verifyActiveAdmin()
+  if (!adminCheck.authorized) {
+    return {
+      ok: false,
+      opportunitiesNotified: 0,
+      servicesNotified: 0,
+      opportunitiesDeleted: 0,
+      servicesDeleted: 0,
+      storagePathsQueued: 0,
+      error: adminCheck.error,
+    }
+  }
+  const supabase = requireSupabaseClient()
+  const { data, error } = await supabase.rpc('run_listing_lifecycle_maintenance')
+  if (error) {
+    return {
+      ok: false,
+      opportunitiesNotified: 0,
+      servicesNotified: 0,
+      opportunitiesDeleted: 0,
+      servicesDeleted: 0,
+      storagePathsQueued: 0,
+      error: error.message,
+    }
+  }
+  const rec = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
+  const notices = (rec.notices && typeof rec.notices === 'object' ? rec.notices : {}) as Record<string, unknown>
+  const purged = (rec.purged && typeof rec.purged === 'object' ? rec.purged : {}) as Record<string, unknown>
+  return {
+    ok: rec.ok !== false,
+    opportunitiesNotified: Number(notices.opportunities_notified ?? 0) || 0,
+    servicesNotified: Number(notices.services_notified ?? 0) || 0,
+    opportunitiesDeleted: Number(purged.opportunities_deleted ?? 0) || 0,
+    servicesDeleted: Number(purged.services_deleted ?? 0) || 0,
+    storagePathsQueued: Number(purged.storage_paths_queued ?? 0) || 0,
+    error: typeof rec.error === 'string' ? rec.error : undefined,
+  }
 }
 
 /**
@@ -3724,7 +3852,9 @@ export async function fetchApprovedPublicOpportunities(): Promise<{
   }
 
   return {
-    opportunities,
+    opportunities: opportunities
+      .filter((opp) => !isListingExpired(opp))
+      .sort(compareListingsByPriorityAndDeadline),
     projects: projectsRes.data ?? [],
   }
 }

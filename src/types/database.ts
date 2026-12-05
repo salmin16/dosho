@@ -347,7 +347,12 @@ export interface UserOpportunityRecord {
   opportunity_mode?: OpportunityMode;
   location: string;
   deadline: string;
+  deadline_at?: string | null;
   submission_deadline?: string | null;
+  published_at?: string | null;
+  publisher_tier?: 'institutional' | 'operator_pro' | 'explorer' | string | null;
+  priority_rank?: number | null;
+  expiry_notified_at?: string | null;
   compensation_usd: number;
   description: string;
   requirements: string[];
@@ -396,6 +401,13 @@ export interface UserServiceRecord {
   status: ContentStatus;
   approved: boolean;
   is_featured?: boolean;
+  deadline_at?: string | null;
+  published_at?: string | null;
+  publisher_tier?: 'institutional' | 'operator_pro' | 'explorer' | string | null;
+  priority_rank?: number | null;
+  expiry_notified_at?: string | null;
+  counterparty_slug?: string | null;
+  avatar_url?: string | null;
   rejection_reason?: string | null;
   moderation_notes?: string | null;
   reviewed_by?: string | null;
@@ -830,7 +842,12 @@ export interface UserNotificationRecord {
   counterparty_name: string | null;
   listing_id: string;
   listing_type: 'opportunity' | 'service';
+  notification_type?: 'counterparty_post' | 'expiry_warning' | string;
   title: string;
+  message?: string | null;
+  action_url?: string | null;
+  deadline_at?: string | null;
+  email_queued_at?: string | null;
   is_read: boolean;
   created_at: string;
 }
@@ -1333,8 +1350,13 @@ export type Database = {
           category: OpportunitySubmissionCategory;
           opportunity_mode?: OpportunityMode;
           location: string;
-          deadline: string;
+          deadline?: string | null;
+          deadline_at?: string | null;
           submission_deadline?: string | null;
+          published_at?: string;
+          publisher_tier?: string;
+          priority_rank?: number;
+          expiry_notified_at?: string | null;
           compensation_usd?: number;
           description: string;
           requirements?: string[];
@@ -1356,8 +1378,13 @@ export type Database = {
           category?: OpportunitySubmissionCategory;
           opportunity_mode?: OpportunityMode;
           location?: string;
-          deadline?: string;
+          deadline?: string | null;
+          deadline_at?: string | null;
           submission_deadline?: string | null;
+          published_at?: string;
+          publisher_tier?: string;
+          priority_rank?: number;
+          expiry_notified_at?: string | null;
           compensation_usd?: number;
           description?: string;
           requirements?: string[];
@@ -1395,6 +1422,11 @@ export type Database = {
           status?: ContentStatus;
           approved?: boolean;
           is_featured?: boolean;
+          deadline_at?: string | null;
+          published_at?: string;
+          publisher_tier?: string;
+          priority_rank?: number;
+          expiry_notified_at?: string | null;
           rejection_reason?: string | null;
           moderation_notes?: string | null;
           created_at?: string;
@@ -1415,6 +1447,11 @@ export type Database = {
           status?: ContentStatus;
           approved?: boolean;
           is_featured?: boolean;
+          deadline_at?: string | null;
+          published_at?: string;
+          publisher_tier?: string;
+          priority_rank?: number;
+          expiry_notified_at?: string | null;
           rejection_reason?: string | null;
           moderation_notes?: string | null;
           reviewed_by?: string | null;
@@ -1755,6 +1792,8 @@ export type Database = {
           p_title: string;
           p_description: string;
           p_location: string;
+          p_deadline_at?: string | null;
+          p_update_deadline?: boolean;
         };
         Returns: Json;
       };
@@ -1779,6 +1818,14 @@ export type Database = {
         }[];
       };
       get_public_opportunities_feed: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      get_public_services_feed: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      run_listing_lifecycle_maintenance: {
         Args: Record<PropertyKey, never>;
         Returns: Json;
       };

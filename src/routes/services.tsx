@@ -65,6 +65,12 @@ import {
   verifyTurnstileForForm,
 } from '../lib/verifyTurnstileClient'
 import { useCurrency } from '../lib/currency'
+import {
+  compareListingsByPriorityAndDeadline,
+  formatListingTimelineLabel,
+  getPriorityBadgeLabel,
+  isListingExpired,
+} from '../lib/listingLifecycle'
 import type { UserServiceRecord } from '../types/database'
 
 export const Route = createFileRoute('/services')({
@@ -76,7 +82,7 @@ export const Route = createFileRoute('/services')({
 })
 
 function Services() {
-  const { t, tv, fixtures } = useI18n()
+  const { t, tv, lang, fixtures } = useI18n()
   const { category } = Route.useSearch()
   const session = useAuthSession()
   const {
@@ -141,7 +147,10 @@ function Services() {
   }, [])
 
   const filteredLiveServices = useMemo(
-    () => liveApprovedServices.filter((srv) => matchesLiveServiceFilters(srv, filters)),
+    () =>
+      liveApprovedServices
+        .filter((srv) => !isListingExpired(srv) && matchesLiveServiceFilters(srv, filters))
+        .sort(compareListingsByPriorityAndDeadline),
     [liveApprovedServices, filters],
   )
 
@@ -539,6 +548,8 @@ function Services() {
                 const rateLabel = getRateModelLabel(getLiveServiceRateModel(srv))
                 const nationwide = isLiveServiceNationwide(srv)
                 const displayCat = formatServiceCategory(srv)
+                const priorityBadge = getPriorityBadgeLabel(srv, lang)
+                const timelineInfo = formatListingTimelineLabel(srv, lang)
                 return (
                   <article
                     key={srv.id}
@@ -562,15 +573,31 @@ function Services() {
                           counterpartyKind="service_provider"
                           size="xs"
                         />
-                        {srv.is_featured && (
+                        {priorityBadge ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#B85D19]/35 bg-[#FDF6EE] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#9A470E]">
+                            <Star size={11} className="fill-[#B85D19] text-[#B85D19]" /> {priorityBadge}
+                          </span>
+                        ) : srv.is_featured ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-gold/25 px-2 py-0.5 font-mono text-[10px] font-semibold text-ochre">
                             <Star size={11} className="fill-gold text-gold" /> Featured
                           </span>
-                        )}
+                        ) : null}
                         <span className="rounded bg-ink px-2 py-0.5 font-mono text-[10px] text-gold">
                           {srv.reference_code}
                         </span>
                       </div>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                          timelineInfo.isExpiringSoon
+                            ? 'border-[#B85D19]/45 bg-[#FDF1E6] text-[#9A470E]'
+                            : 'border-[#DDD4C4] bg-[#F3EFE6] text-[#57534E]'
+                        }`}
+                      >
+                        <Clock size={10} className="shrink-0 text-[#B85D19]" />
+                        {timelineInfo.shortLabel}
+                      </span>
                     </div>
                     <div className="mt-3 flex items-start gap-3">
                       <CounterpartyAvatar

@@ -322,7 +322,7 @@ export const OpportunitySubmissionSchema = z.object({
     'Opportunity category'
   ),
   location: z.string({ min: 2, max: 120, fieldLabel: 'Regional location (Mkoa)' }),
-  deadline: z.string({ min: 8, max: 40, fieldLabel: 'Submission deadline' }),
+  deadline: z.string({ min: 0, max: 40, fieldLabel: 'Submission deadline' }),
   compensationUsd: z.number({
     min: 0,
     max: 500_000_000,

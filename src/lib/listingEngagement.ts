@@ -550,6 +550,8 @@ export async function ownerUpdateListingDetails(input: {
   title: string
   description: string
   location: string
+  deadlineAt?: string | null
+  updateDeadline?: boolean
 }): Promise<{ ok: boolean; error?: string }> {
   const session = await waitForAuthReady()
   if (!session || !isSupabaseConfigured()) {
@@ -568,14 +570,42 @@ export async function ownerUpdateListingDetails(input: {
   if (cleanDescription.length < 10) {
     return { ok: false, error: 'Description must be at least 10 characters.' }
   }
+  if (input.updateDeadline && input.deadlineAt) {
+    const ms = Date.parse(input.deadlineAt)
+    if (Number.isNaN(ms) || ms <= Date.now()) {
+      return {
+        ok: false,
+        error: 'Custom closing deadline must be in the future, or switch to Ongoing / Open-Ended.',
+      }
+    }
+  }
 
-  const { data, error } = await supabase.rpc('owner_update_listing_details', {
+  let { data, error } = await supabase.rpc('owner_update_listing_details', {
     p_listing_type: input.listingType,
     p_listing_id: input.listingId,
     p_title: cleanTitle,
     p_description: cleanDescription,
     p_location: cleanLocation,
+    ...(input.updateDeadline
+      ? {
+          p_deadline_at: input.deadlineAt ?? null,
+          p_update_deadline: true,
+        }
+      : {}),
   })
+
+  // Graceful fallback if 7-arg RPC migration is still propagating
+  if (error && /p_deadline_at|p_update_deadline|function.*does not exist|schema cache/i.test(error.message ?? '')) {
+    const retry = await supabase.rpc('owner_update_listing_details', {
+      p_listing_type: input.listingType,
+      p_listing_id: input.listingId,
+      p_title: cleanTitle,
+      p_description: cleanDescription,
+      p_location: cleanLocation,
+    })
+    data = retry.data
+    error = retry.error
+  }
 
   if (error) {
     return { ok: false, error: error.message }

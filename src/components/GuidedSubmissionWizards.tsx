@@ -35,6 +35,11 @@ import {
   validateAndCompressVerificationFile,
   type PreparedVerificationFile,
 } from '../lib/verificationUpload';
+import {
+  buildDefaultDeadlineLocalValue,
+  fromDateTimeLocalValue,
+  type ListingTimelineMode,
+} from '../lib/listingLifecycle';
 import TurnstileWidget, {
   isTurnstileEnabled,
   type TurnstileWidgetHandle,
@@ -477,7 +482,8 @@ export function GuidedOpportunityWizard({
   const [dealStructure, setDealStructure] = useState<string>('JV Equity');
   const [valueCurrency, setValueCurrency] = useState<'USD' | 'TZS'>('USD');
   const [indicativeValue, setIndicativeValue] = useState<string>('125000');
-  const [deadline, setDeadline] = useState<string>('2026-12-31');
+  const [timelineMode, setTimelineMode] = useState<ListingTimelineMode>('deadline');
+  const [deadline, setDeadline] = useState<string>(() => buildDefaultDeadlineLocalValue(30));
   const [requirementsText, setRequirementsText] = useState<string>('');
 
   // Step 3: Structured Attachments & Compliance Checklist
@@ -539,6 +545,9 @@ export function GuidedOpportunityWizard({
         if (d.valueCurrency === 'TZS' || d.valueCurrency === 'USD')
           setValueCurrency(d.valueCurrency);
         if (d.indicativeValue !== undefined) setIndicativeValue(String(d.indicativeValue));
+        if (d.timelineMode === 'deadline' || d.timelineMode === 'ongoing') {
+          setTimelineMode(d.timelineMode);
+        }
         if (d.deadline) setDeadline(d.deadline);
         if (
           typeof d.requirementsText === 'string' &&
@@ -586,6 +595,7 @@ export function GuidedOpportunityWizard({
         dealStructure,
         valueCurrency,
         indicativeValue,
+        timelineMode,
         deadline,
         requirementsText,
       }),
@@ -704,9 +714,14 @@ export function GuidedOpportunityWizard({
       );
       return false;
     }
-    if (!deadline) {
-      setError('Step 2 Validation: Please specify a valid closing deadline.');
-      return false;
+    if (timelineMode === 'deadline') {
+      const parsedIso = fromDateTimeLocalValue(deadline);
+      if (!parsedIso || Date.parse(parsedIso) <= Date.now()) {
+        setError(
+          'Step 2 Validation: Please choose a future closing date and time, or switch to Ongoing / Open-Ended.',
+        );
+        return false;
+      }
     }
     setError(null);
     return true;
@@ -792,9 +807,8 @@ export function GuidedOpportunityWizard({
         ? parseAndValidateTanzaniaCoordinates(coordinates)
         : null;
 
-      const submissionDeadlineIso = /^\d{4}-\d{2}-\d{2}$/.test(deadline)
-        ? `${deadline}T23:59:59Z`
-        : null;
+      const resolvedDeadlineIso =
+        timelineMode === 'deadline' ? fromDateTimeLocalValue(deadline) : null;
 
       const res = await createGuidedOpportunitySubmission({
         title: title.trim(),
@@ -805,8 +819,9 @@ export function GuidedOpportunityWizard({
             : selectedCategorySpec.dbCategory,
         opportunityMode,
         location: formattedLocation,
-        deadline,
-        submissionDeadline: submissionDeadlineIso,
+        deadline: resolvedDeadlineIso ? resolvedDeadlineIso.slice(0, 10) : 'Ongoing',
+        deadlineAt: resolvedDeadlineIso,
+        submissionDeadline: resolvedDeadlineIso,
         compensationUsd: normalizedCompensationUsd,
         description: description.trim(),
         requirements,
@@ -814,6 +829,8 @@ export function GuidedOpportunityWizard({
         directPublish: directPublishEligible,
         structuredDetails: {
           opportunityMode,
+          timelineMode,
+          deadlineAt: resolvedDeadlineIso,
           tenderDiscipline:
             opportunityMode === 'procurement_tender' ? tenderDiscipline : null,
           deliverables,
@@ -1435,25 +1452,80 @@ export function GuidedOpportunityWizard({
                 </div>
               </div>
 
-              <div className="field-group">
-                <label htmlFor="opp-deadline" className="block text-xs font-semibold uppercase tracking-wider text-paper/80">
+              <div className="field-group sm:col-span-3">
+                <span className="block text-xs font-semibold uppercase tracking-wider text-paper/80">
                   {opportunityMode === 'procurement_tender'
-                    ? 'Submission Deadline (Auto-Closes) *'
-                    : 'Closing Deadline *'}
-                </label>
-                <input
-                  id="opp-deadline"
-                  type="date"
-                  required
-                  value={deadline}
-                  onChange={(e) => setDeadline(e.target.value)}
-                  className="mt-1.5 min-h-[44px] w-full rounded-lg border border-paper/20 bg-ink-2 px-3.5 py-2.5 font-mono text-base text-paper focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
-                />
-                {opportunityMode === 'procurement_tender' && (
-                  <p className="mt-1 text-[11px] text-paper/60">
-                    Automatically transitions to Closed after this date so expired tenders never consume active listing slots.
-                  </p>
+                    ? 'Submission Timeline *'
+                    : 'Listing Timeline *'}
+                </span>
+                <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    aria-pressed={timelineMode === 'deadline'}
+                    onClick={() => {
+                      setTimelineMode('deadline');
+                      if (!deadline || !deadline.includes('T')) {
+                        setDeadline(buildDefaultDeadlineLocalValue(30));
+                      }
+                    }}
+                    className={`rounded-xl border p-3.5 text-left transition ${
+                      timelineMode === 'deadline'
+                        ? 'border-gold bg-gold/15 text-paper'
+                        : 'border-paper/15 bg-ink-2/70 text-paper/75 hover:border-paper/35'
+                    }`}
+                  >
+                    <p className="font-mono text-xs font-semibold uppercase tracking-wider text-gold">
+                      Custom Closing Deadline
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-paper/70">
+                      Set an exact closing date and time. You receive an automatic 24-hour pre-expiry extension alert before expired listings are automatically removed.
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={timelineMode === 'ongoing'}
+                    onClick={() => setTimelineMode('ongoing')}
+                    className={`rounded-xl border p-3.5 text-left transition ${
+                      timelineMode === 'ongoing'
+                        ? 'border-gold bg-gold/15 text-paper'
+                        : 'border-paper/15 bg-ink-2/70 text-paper/75 hover:border-paper/35'
+                    }`}
+                  >
+                    <p className="font-mono text-xs font-semibold uppercase tracking-wider text-gold">
+                      Ongoing / Open-Ended
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-paper/70">
+                      Remains active continuously without an automatic expiry date until you pause or close it.
+                    </p>
+                  </button>
+                </div>
+
+                {timelineMode === 'deadline' && (
+                  <div className="mt-3 max-w-md">
+                    <label
+                      htmlFor="opp-deadline"
+                      className="block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-paper/75"
+                    >
+                      Closing Date and Time *
+                    </label>
+                    <input
+                      id="opp-deadline"
+                      type="datetime-local"
+                      required
+                      value={deadline}
+                      onChange={(e) => setDeadline(e.target.value)}
+                      className="mt-1.5 min-h-[44px] w-full rounded-lg border border-paper/20 bg-ink-2 px-3.5 py-2.5 font-mono text-base text-paper focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
+                    />
+                    <p className="mt-1 text-[11px] text-paper/60">
+                      24 hours before expiry, MineConnect alerts you in-app and by email with a direct link to extend or switch to Ongoing / Open-Ended.
+                    </p>
+                  </div>
                 )}
+
+                <p className="mt-3 rounded-lg border border-gold/25 bg-gold/10 px-3.5 py-2 text-[11.5px] leading-relaxed text-paper/85">
+                  <strong className="text-gold">Automatic Subscriber Priority:</strong> Verified posts from active{' '}
+                  <strong>Institutional / JV Desk</strong> and <strong>Operator Pro</strong> subscribers automatically receive top feed ranking, GIS map prominence, and instant counterparty match alerts.
+                </p>
               </div>
             </div>
 
@@ -1555,8 +1627,20 @@ export function GuidedOpportunityWizard({
                   </dd>
                 </div>
                 <div>
-                  <dt className="font-mono text-[10px] uppercase text-paper/50">Closing Deadline</dt>
-                  <dd className="mt-0.5 font-mono text-paper">{deadline}</dd>
+                  <dt className="font-mono text-[10px] uppercase text-paper/50">Listing Timeline</dt>
+                  <dd className="mt-0.5 font-mono text-paper">
+                    {timelineMode === 'ongoing'
+                      ? 'Ongoing / Open-Ended'
+                      : deadline
+                        ? new Date(deadline).toLocaleString('en-GB', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : 'Custom Closing Deadline'}
+                  </dd>
                 </div>
               </dl>
 
@@ -1736,6 +1820,11 @@ export function GuidedServiceWizard({
   ]);
   const [extraCertNotes, setExtraCertNotes] = useState('');
   const [portfolioLinks, setPortfolioLinks] = useState('');
+  const [serviceTimelineMode, setServiceTimelineMode] =
+    useState<ListingTimelineMode>('ongoing');
+  const [serviceDeadline, setServiceDeadline] = useState<string>(() =>
+    buildDefaultDeadlineLocalValue(60),
+  );
 
   // Step 3: Credentials, Attachments & Review
   const [slotFiles, setSlotFiles] = useState<Record<string, PreparedVerificationFile>>({});
@@ -1781,6 +1870,10 @@ export function GuidedServiceWizard({
           setSelectedAccreditations(d.selectedAccreditations);
         if (d.extraCertNotes) setExtraCertNotes(d.extraCertNotes);
         if (d.portfolioLinks) setPortfolioLinks(d.portfolioLinks);
+        if (d.serviceTimelineMode === 'deadline' || d.serviceTimelineMode === 'ongoing') {
+          setServiceTimelineMode(d.serviceTimelineMode);
+        }
+        if (d.serviceDeadline) setServiceDeadline(d.serviceDeadline);
       }
     } catch {
       // ignore malformed draft
@@ -1847,6 +1940,8 @@ export function GuidedServiceWizard({
         selectedAccreditations,
         extraCertNotes,
         portfolioLinks,
+        serviceTimelineMode,
+        serviceDeadline,
       }),
     );
     setDraftSavedMsg('Service draft saved locally.');
@@ -1948,6 +2043,15 @@ export function GuidedServiceWizard({
       setError('Step 2 Validation: Please specify turnaround or mobilization lead time.');
       return false;
     }
+    if (serviceTimelineMode === 'deadline') {
+      const parsedIso = fromDateTimeLocalValue(serviceDeadline);
+      if (!parsedIso || Date.parse(parsedIso) <= Date.now()) {
+        setError(
+          'Step 2 Validation: Please choose a future closing date and time, or select Ongoing / Open-Ended.',
+        );
+        return false;
+      }
+    }
     setError(null);
     return true;
   };
@@ -2019,6 +2123,11 @@ export function GuidedServiceWizard({
           ? 'RFQ Only'
           : `${pricingModel} (${rateCurrency} ${numericRate.toLocaleString('en-US')})`;
 
+      const resolvedServiceDeadlineIso =
+        serviceTimelineMode === 'deadline'
+          ? fromDateTimeLocalValue(serviceDeadline)
+          : null;
+
       const res = await createGuidedServiceSubmission({
         serviceName: serviceName.trim(),
         providerOrganization: providerOrganization.trim(),
@@ -2029,11 +2138,14 @@ export function GuidedServiceWizard({
         scopeDescription: scopeDescription.trim(),
         portfolioLinks: portfolioLinks.trim(),
         certifications: combinedCertifications || 'Standard Commercial Provider',
+        deadlineAt: resolvedServiceDeadlineIso,
         directPublish: directPublishEligible,
         structuredDetails: {
           disciplineLabel: selectedDisciplineSpec.label,
           customCategory:
             disciplineLabel === 'Others' ? customServiceCategory.trim() : null,
+          timelineMode: serviceTimelineMode,
+          deadlineAt: resolvedServiceDeadlineIso,
           coverageRegions: selectedRegions,
           equipmentStandards: equipmentStandards.trim() || null,
           pricingModel,
@@ -2539,6 +2651,78 @@ export function GuidedServiceWizard({
               </div>
             </div>
 
+            {/* Flexible Listing Timeline Selector */}
+            <div className="field-group">
+              <span className="block text-xs font-semibold uppercase tracking-wider text-paper/80">
+                Service Availability Timeline *
+              </span>
+              <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  aria-pressed={serviceTimelineMode === 'ongoing'}
+                  onClick={() => setServiceTimelineMode('ongoing')}
+                  className={`rounded-xl border p-3.5 text-left transition ${
+                    serviceTimelineMode === 'ongoing'
+                      ? 'border-gold bg-gold/15 text-paper'
+                      : 'border-paper/15 bg-ink-2/70 text-paper/75 hover:border-paper/35'
+                  }`}
+                >
+                  <p className="font-mono text-xs font-semibold uppercase tracking-wider text-gold">
+                    Ongoing / Open-Ended (Recommended)
+                  </p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-paper/70">
+                    Ideal for continuous drilling, laboratory, ESIA, legal, and field service availability with no automatic expiration.
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={serviceTimelineMode === 'deadline'}
+                  onClick={() => {
+                    setServiceTimelineMode('deadline');
+                    if (!serviceDeadline) {
+                      setServiceDeadline(buildDefaultDeadlineLocalValue(60));
+                    }
+                  }}
+                  className={`rounded-xl border p-3.5 text-left transition ${
+                    serviceTimelineMode === 'deadline'
+                      ? 'border-gold bg-gold/15 text-paper'
+                      : 'border-paper/15 bg-ink-2/70 text-paper/75 hover:border-paper/35'
+                  }`}
+                >
+                  <p className="font-mono text-xs font-semibold uppercase tracking-wider text-gold">
+                    Custom Closing Deadline
+                  </p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-paper/70">
+                    For seasonal rig windows or fixed-term service campaigns. Sends a 24-hour pre-expiry extension notice before automatic removal.
+                  </p>
+                </button>
+              </div>
+
+              {serviceTimelineMode === 'deadline' && (
+                <div className="mt-3 max-w-md">
+                  <label
+                    htmlFor="srv-deadline"
+                    className="block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-paper/75"
+                  >
+                    Closing Date and Time *
+                  </label>
+                  <input
+                    id="srv-deadline"
+                    type="datetime-local"
+                    required
+                    value={serviceDeadline}
+                    onChange={(e) => setServiceDeadline(e.target.value)}
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-paper/20 bg-ink-2 px-3.5 py-2.5 font-mono text-base text-paper focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25"
+                  />
+                </div>
+              )}
+
+              <p className="mt-3 rounded-lg border border-gold/25 bg-gold/10 px-3.5 py-2 text-[11.5px] leading-relaxed text-paper/85">
+                <strong className="text-gold">Automatic Subscriber Priority:</strong> Active{' '}
+                <strong>Institutional / JV Desk</strong> and <strong>Operator Pro</strong> providers automatically rank at the top of the Services directory and trigger instant counterparty match alerts.
+              </p>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-paper/12 pt-5">
               <button
                 type="button"
@@ -2619,6 +2803,22 @@ export function GuidedServiceWizard({
                   <dt className="font-mono text-[10px] uppercase text-paper/50">Accreditations</dt>
                   <dd className="mt-0.5 text-[#9de4b4]">
                     {combinedCertifications || 'Standard Commercial Provider'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-[10px] uppercase text-paper/50">Availability Timeline</dt>
+                  <dd className="mt-0.5 font-mono text-paper">
+                    {serviceTimelineMode === 'ongoing'
+                      ? 'Ongoing / Open-Ended'
+                      : serviceDeadline
+                        ? new Date(serviceDeadline).toLocaleString('en-GB', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : 'Custom Closing Deadline'}
                   </dd>
                 </div>
               </dl>

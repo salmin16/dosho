@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   Coins,
   CreditCard,
   Crosshair,
@@ -32,6 +33,7 @@ import {
   adminDeleteUserProfile,
   adminModerateEntity,
   adminPurgeContentItem,
+  adminRunListingLifecycleMaintenance,
   adminUpdateComplaintStatus,
   adminUpdateUserProfile,
   adminVerifyUserProfile,
@@ -76,6 +78,14 @@ import { useMarketPrices } from '../context/MarketDataContext'
 import { formatOpportunityCategory } from '../lib/opportunityCategories'
 import { parseAndValidateTanzaniaCoordinates } from '../lib/tanzaniaCoordinates'
 import { mergeRecordsById } from '../lib/mergeRecords'
+import {
+  formatListingTimelineLabel,
+  getHoursUntilListingExpiry,
+  getPriorityBadgeLabel,
+  isListingExpired,
+  isPrioritySubscriberListing,
+  resolveListingDeadlineIso,
+} from '../lib/listingLifecycle'
 import {
   adminSyncLiveMarketBenchmarks,
   adminUpdateMineralPrice,
@@ -343,6 +353,7 @@ export function MasterAdminDashboard({
   const [auditActionFilter, setAuditActionFilter] = useState('ALL')
 
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [runningLifecycleSweep, setRunningLifecycleSweep] = useState(false)
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error'
     message: string
@@ -1235,6 +1246,210 @@ export function MasterAdminDashboard({
                 </button>
               ))}
             </div>
+
+            {/* Live 24/7 Account Certification and Active Deadline Monitor */}
+            {(() => {
+              const allTrackedListings = [
+                ...opportunities.map((o) => ({
+                  id: o.id,
+                  kind: 'Opportunity' as const,
+                  title: o.title,
+                  issuer: o.organization,
+                  referenceCode: o.reference_code,
+                  deadlineIso: resolveListingDeadlineIso(o),
+                  timeline: formatListingTimelineLabel(o),
+                  hoursLeft: getHoursUntilListingExpiry(o),
+                  expired: isListingExpired(o),
+                  isPriority: isPrioritySubscriberListing(o),
+                  priorityBadge: getPriorityBadgeLabel(o),
+                  expiryNotifiedAt: o.expiry_notified_at ?? null,
+                  live: normalizeDisplayStatus(o.status, o.approved) === 'approved',
+                })),
+                ...services.map((s) => ({
+                  id: s.id,
+                  kind: 'Service' as const,
+                  title: s.service_name,
+                  issuer: s.provider_organization,
+                  referenceCode: s.reference_code,
+                  deadlineIso: resolveListingDeadlineIso(s),
+                  timeline: formatListingTimelineLabel(s),
+                  hoursLeft: getHoursUntilListingExpiry(s),
+                  expired: isListingExpired(s),
+                  isPriority: isPrioritySubscriberListing(s),
+                  priorityBadge: getPriorityBadgeLabel(s),
+                  expiryNotifiedAt: s.expiry_notified_at ?? null,
+                  live: normalizeDisplayStatus(s.status, s.approved) === 'approved',
+                })),
+              ]
+              const liveTracked = allTrackedListings.filter((item) => item.live)
+              const priorityLiveCount = liveTracked.filter((i) => i.isPriority && !i.expired).length
+              const ongoingLiveCount = liveTracked.filter((i) => !i.deadlineIso).length
+              const expiring24h = liveTracked.filter(
+                (i) => i.hoursLeft !== null && i.hoursLeft > 0 && i.hoursLeft <= 24,
+              )
+              const overdueCount = allTrackedListings.filter((i) => i.expired).length
+              const upcomingTimed = liveTracked
+                .filter((i) => i.deadlineIso !== null)
+                .sort((a, b) => (a.deadlineIso || '').localeCompare(b.deadlineIso || ''))
+                .slice(0, 8)
+
+              return (
+                <section className="rounded-2xl border border-[#DDD4C4] bg-[#FAF8F5] p-6 shadow-xs">
+                  <div className="flex flex-col justify-between gap-4 border-b border-[#E6DFD3] pb-4 lg:flex-row lg:items-center">
+                    <div className="min-w-0">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B85D19]">
+                        <Clock size={13} className="shrink-0" />
+                        24/7 Account Certification and Active Deadline Monitor
+                      </span>
+                      <h2 className="mt-1 font-display text-2xl font-medium text-[#1C1917]">
+                        Verify-Once Certification Queue and Auto-Expiry Telemetry
+                      </h2>
+                      <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+                        Monitors one-time account certifications, automatic Institutional and Operator Pro priority listings, 24-hour pre-expiry extension alerts, and scheduled permanent removal of expired posts (`pg_cron` every 15 minutes).
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('account_verification')}
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19]"
+                      >
+                        <UserCheck size={14} className="text-[#B85D19]" />
+                        <span>Account Certifications ({kpis.pendingVerifications})</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={runningLifecycleSweep}
+                        onClick={async () => {
+                          setRunningLifecycleSweep(true)
+                          try {
+                            const res = await adminRunListingLifecycleMaintenance()
+                            if (!res.ok) {
+                              setFeedback({
+                                type: 'error',
+                                message: res.error || 'Lifecycle maintenance sweep failed.',
+                              })
+                            } else {
+                              setFeedback({
+                                type: 'success',
+                                message: `24/7 Deadline Sweep complete: ${res.opportunitiesNotified + res.servicesNotified} pre-expiry notice(s) dispatched, ${res.opportunitiesDeleted + res.servicesDeleted} expired listing(s) permanently removed.`,
+                              })
+                              await loadGovernanceTelemetry()
+                            }
+                          } finally {
+                            setRunningLifecycleSweep(false)
+                          }
+                        }}
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#B85D19] px-4 py-2 text-xs font-semibold text-[#FAF8F5] shadow-xs transition hover:bg-[#9E4D12] disabled:opacity-50"
+                      >
+                        <RefreshCw size={13} className={runningLifecycleSweep ? 'animate-spin' : ''} />
+                        <span>
+                          {runningLifecycleSweep
+                            ? 'Running Maintenance Sweep...'
+                            : 'Run Expiry Notices and Purge Now'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                    {[
+                      {
+                        label: 'Pending Account Certs',
+                        value: kpis.pendingVerifications,
+                        accent: 'text-[#B85D19]',
+                      },
+                      {
+                        label: 'Priority Subscriber Posts',
+                        value: priorityLiveCount,
+                        accent: 'text-[#14532D]',
+                      },
+                      {
+                        label: 'Ongoing / Open-Ended',
+                        value: ongoingLiveCount,
+                        accent: 'text-[#1C1917]',
+                      },
+                      {
+                        label: 'Expiring Within 24h',
+                        value: expiring24h.length,
+                        accent: expiring24h.length > 0 ? 'text-[#B85D19]' : 'text-[#57534E]',
+                      },
+                      {
+                        label: 'Due for Auto-Deletion',
+                        value: overdueCount,
+                        accent: overdueCount > 0 ? 'text-danger' : 'text-[#14532D]',
+                      },
+                    ].map((stat) => (
+                      <div
+                        key={stat.label}
+                        className="rounded-xl border border-[#DDD4C4] bg-white p-3.5"
+                      >
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                          {stat.label}
+                        </p>
+                        <p className={`mt-1.5 font-display text-2xl font-semibold tabular-nums ${stat.accent}`}>
+                          {stat.value}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {upcomingTimed.length > 0 && (
+                    <div className="mt-4 overflow-x-auto rounded-xl border border-[#E6DFD3] bg-white">
+                      <table className="w-full min-w-[640px] text-left text-xs">
+                        <thead className="border-b border-[#E6DFD3] bg-[#F3EFE6]/70 font-mono text-[10px] uppercase tracking-wider text-[#57534E]">
+                          <tr>
+                            <th className="px-4 py-2.5">Listing</th>
+                            <th className="px-4 py-2.5">Tier Priority</th>
+                            <th className="px-4 py-2.5">Closing Deadline</th>
+                            <th className="px-4 py-2.5">Pre-Expiry Alert</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#EFEAE0]">
+                          {upcomingTimed.map((item) => (
+                            <tr key={`${item.kind}-${item.id}`} className="hover:bg-[#FAF8F5]">
+                              <td className="px-4 py-2.5">
+                                <span className="font-semibold text-[#1C1917]">{item.title}</span>
+                                <span className="mt-0.5 block font-mono text-[10px] text-[#57534E]">
+                                  {item.kind} · {item.issuer} · {item.referenceCode}
+                                </span>
+                              </td>
+                              <td className="px-4 py-2.5">
+                                {item.priorityBadge ? (
+                                  <span className="inline-flex rounded-full border border-[#B85D19]/35 bg-[#FDF6EE] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#9A470E]">
+                                    {item.priorityBadge}
+                                  </span>
+                                ) : (
+                                  <span className="font-mono text-[10px] text-[#57534E]">Standard Certified</span>
+                                )}
+                              </td>
+                              <td className="px-4 py-2.5 font-mono tabular-nums text-[#1C1917]">
+                                {item.timeline.fullLabel}
+                              </td>
+                              <td className="px-4 py-2.5">
+                                {item.expired ? (
+                                  <span className="rounded-full border border-danger/40 bg-danger/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-danger">
+                                    Queued for Deletion
+                                  </span>
+                                ) : item.expiryNotifiedAt ? (
+                                  <span className="rounded-full border border-[#B7D7C4] bg-[#E7F3EC] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#14532D]">
+                                    24h Notice Sent
+                                  </span>
+                                ) : (
+                                  <span className="font-mono text-[10px] text-[#57534E]">
+                                    Monitoring
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              )
+            })()}
 
             {/* Live Recent Platform Activity Feed */}
             <section className="rounded-2xl border border-ink/12 bg-white/80 p-6">

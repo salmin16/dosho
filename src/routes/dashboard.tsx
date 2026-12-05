@@ -7,6 +7,7 @@ import {
   Briefcase,
   Check,
   CheckCircle2,
+  Clock,
   Compass,
   Copy,
   Crosshair,
@@ -18,6 +19,7 @@ import {
   LogOut,
   MapPin,
   Send,
+  Sparkles,
   UserCheck,
   UserCircle2,
   Wrench,
@@ -78,6 +80,15 @@ import {
 import { formatServiceCategory } from '../lib/serviceCategories'
 import { parseAndValidateTanzaniaCoordinates } from '../lib/tanzaniaCoordinates'
 import { mergeRecordsById, mergeSingleRecord } from '../lib/mergeRecords'
+import {
+  buildDefaultDeadlineLocalValue,
+  formatListingTimelineLabel,
+  fromDateTimeLocalValue,
+  getPriorityBadgeLabel,
+  resolveListingDeadlineIso,
+  toDateTimeLocalValue,
+  type ListingTimelineMode,
+} from '../lib/listingLifecycle'
 import type {
   JvDataRoomRequestRecord,
   JvDataRoomRequestStatus,
@@ -90,6 +101,26 @@ import type {
 } from '../types/database'
 
 export const Route = createFileRoute('/dashboard')({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): {
+    tab?: WorkspaceTab
+    edit?: string
+    editType?: 'opportunity' | 'service'
+  } => ({
+    tab:
+      s.tab === 'listings' ||
+      s.tab === 'rfqs_alerts' ||
+      s.tab === 'followed' ||
+      s.tab === 'account'
+        ? s.tab
+        : undefined,
+    edit: typeof s.edit === 'string' && s.edit.trim() ? s.edit.trim() : undefined,
+    editType:
+      s.editType === 'opportunity' || s.editType === 'service'
+        ? s.editType
+        : undefined,
+  }),
   head: () => ({ meta: [{ title: 'Workspace Dashboard — MineConnect' }] }),
   component: DashboardRouteComponent,
 })
@@ -113,6 +144,11 @@ interface UnifiedListingRow {
   status: ListingDisplayStatus
   inquiryCount: number
   createdAt: string
+  deadlineAt: string | null
+  priorityBadge: string | null
+  timelineShortLabel: string
+  isExpiringSoon: boolean
+  expiryNotifiedAt: string | null
 }
 
 const INQUIRY_STATUSES: readonly ListingInquiryStatus[] = [
@@ -238,6 +274,7 @@ function parseLocationAndPrecision(
 
 export function DashboardRouteComponent() {
   const navigate = useNavigate()
+  const searchParams = Route.useSearch()
   const { lang, ui, formatDate, dateLocale } = useLanguageUi()
   const { session, profile: authProfile, isAdmin, loading: authLoading } = useAuthState()
   const {
@@ -249,7 +286,9 @@ export function DashboardRouteComponent() {
   } = useSubscription()
   const { follows } = useFollowedCounterparties()
 
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('listings')
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>(
+    () => searchParams.tab ?? 'listings',
+  )
   const [listingFilter, setListingFilter] = useState<'all' | 'opportunity' | 'service'>(
     'all',
   )
@@ -277,8 +316,11 @@ export function DashboardRouteComponent() {
   const [editTitle, setEditTitle] = useState('')
   const [editDescription, setEditDescription] = useState('')
   const [editLocation, setEditLocation] = useState('')
+  const [editTimelineMode, setEditTimelineMode] = useState<ListingTimelineMode>('ongoing')
+  const [editDeadlineLocal, setEditDeadlineLocal] = useState('')
   const [savingEdit, setSavingEdit] = useState(false)
   const [editError, setEditError] = useState<string | null>(null)
+  const deepLinkedEditRef = useRef<string | null>(null)
   const [inspectingInquiry, setInspectingInquiry] =
     useState<ListingInquiryRecord | null>(null)
   const [myPublicSlug, setMyPublicSlug] = useState<string | null>(null)
@@ -509,6 +551,8 @@ export function DashboardRouteComponent() {
       const isExpiredTender =
         isProcurementTender && !Number.isNaN(deadlineMs) && deadlineMs <= Date.now()
       const loc = parseLocationAndPrecision(opp.structured_details, opp.location)
+      const deadlineIso = resolveListingDeadlineIso(opp)
+      const timelineInfo = formatListingTimelineLabel(opp, lang)
       return {
         id: opp.id,
         type: 'opportunity',
@@ -522,11 +566,16 @@ export function DashboardRouteComponent() {
         districtLabel: loc.districtLabel,
         rawLocation: opp.location,
         precision: loc.precision,
-        status: isExpiredTender
+        status: isExpiredTender || timelineInfo.isExpired
           ? 'Closed'
           : normalizeEffectiveStatus(opp.status, opp.approved),
         inquiryCount: inquiryCountsByListingId.get(opp.id) ?? 0,
         createdAt: opp.created_at,
+        deadlineAt: deadlineIso,
+        priorityBadge: getPriorityBadgeLabel(opp, lang),
+        timelineShortLabel: timelineInfo.shortLabel,
+        isExpiringSoon: timelineInfo.isExpiringSoon,
+        expiryNotifiedAt: opp.expiry_notified_at ?? null,
       }
     })
 
@@ -535,6 +584,8 @@ export function DashboardRouteComponent() {
         srv.structured_details,
         srv.regional_coverage,
       )
+      const deadlineIso = resolveListingDeadlineIso(srv)
+      const timelineInfo = formatListingTimelineLabel(srv, lang)
       return {
         id: srv.id,
         type: 'service',
@@ -547,9 +598,16 @@ export function DashboardRouteComponent() {
         districtLabel: loc.districtLabel,
         rawLocation: srv.regional_coverage,
         precision: loc.precision,
-        status: normalizeEffectiveStatus(srv.status, srv.approved),
+        status: timelineInfo.isExpired
+          ? 'Closed'
+          : normalizeEffectiveStatus(srv.status, srv.approved),
         inquiryCount: inquiryCountsByListingId.get(srv.id) ?? 0,
         createdAt: srv.created_at,
+        deadlineAt: deadlineIso,
+        priorityBadge: getPriorityBadgeLabel(srv, lang),
+        timelineShortLabel: timelineInfo.shortLabel,
+        isExpiringSoon: timelineInfo.isExpiringSoon,
+        expiryNotifiedAt: srv.expiry_notified_at ?? null,
       }
     })
 
@@ -561,7 +619,40 @@ export function DashboardRouteComponent() {
     userServices,
     inquiryCountsByListingId,
     canMaintainLiveListings,
+    lang,
   ])
+
+  const openEditModal = useCallback((row: UnifiedListingRow) => {
+    setEditingListing(row)
+    setEditTitle(row.title)
+    setEditDescription(row.description)
+    setEditLocation(row.rawLocation)
+    if (row.deadlineAt) {
+      setEditTimelineMode('deadline')
+      setEditDeadlineLocal(toDateTimeLocalValue(row.deadlineAt))
+    } else {
+      setEditTimelineMode('ongoing')
+      setEditDeadlineLocal(buildDefaultDeadlineLocalValue(30))
+    }
+    setEditError(null)
+  }, [])
+
+  // Deep-link support from pre-expiry email & in-app extension notices (`/dashboard?tab=listings&edit=<id>&editType=opportunity|service`)
+  useEffect(() => {
+    if (!searchParams.edit || unifiedListings.length === 0) return
+    const key = `${searchParams.editType ?? 'any'}:${searchParams.edit}`
+    if (deepLinkedEditRef.current === key) return
+    const match = unifiedListings.find(
+      (item) =>
+        item.id === searchParams.edit &&
+        (!searchParams.editType || item.type === searchParams.editType),
+    )
+    if (match) {
+      deepLinkedEditRef.current = key
+      setActiveTab('listings')
+      openEditModal(match)
+    }
+  }, [searchParams.edit, searchParams.editType, unifiedListings, openEditModal])
 
   const filteredListings = useMemo(() => {
     if (listingFilter === 'all') return unifiedListings
@@ -691,18 +782,24 @@ export function DashboardRouteComponent() {
     }
   }
 
-  const openEditModal = (row: UnifiedListingRow) => {
-    setEditingListing(row)
-    setEditTitle(row.title)
-    setEditDescription(row.description)
-    setEditLocation(row.rawLocation)
-    setEditError(null)
-  }
-
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!editingListing) return
     setEditError(null)
+    let nextDeadlineIso: string | null = null
+    if (editTimelineMode === 'deadline') {
+      nextDeadlineIso = fromDateTimeLocalValue(editDeadlineLocal)
+      if (!nextDeadlineIso || Date.parse(nextDeadlineIso) <= Date.now()) {
+        setEditError(
+          ui(
+            'Choose a future closing date and time, or switch to Ongoing / Open-Ended.',
+            'Chagua tarehe na saa ijayo ya mwisho, au chagua Endelevu / Bila Mwisho.',
+            'Elija una fecha y hora futura, o cambie a Continuo / Sin Fecha Límite.',
+          ),
+        )
+        return
+      }
+    }
     setSavingEdit(true)
     try {
       const res = await ownerUpdateListingDetails({
@@ -711,6 +808,8 @@ export function DashboardRouteComponent() {
         title: editTitle,
         description: editDescription,
         location: editLocation,
+        deadlineAt: nextDeadlineIso,
+        updateDeadline: true,
       })
       if (!res.ok) {
         setEditError(res.error || 'Unable to save changes.')
@@ -1134,6 +1233,22 @@ export function DashboardRouteComponent() {
                           <span className="font-mono text-[10.5px] text-[#57534E]">
                             {row.referenceCode}
                           </span>
+                          {row.priorityBadge && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[#B85D19]/35 bg-[#FDF6EE] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#9A470E]">
+                              <Sparkles size={10} className="shrink-0 text-[#B85D19]" />
+                              {row.priorityBadge}
+                            </span>
+                          )}
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                              row.isExpiringSoon
+                                ? 'border-[#B85D19]/50 bg-[#FDF1E6] text-[#9A470E]'
+                                : 'border-[#DDD4C4] bg-[#F3EFE6] text-[#57534E]'
+                            }`}
+                          >
+                            <Clock size={10} className="shrink-0 text-[#B85D19]" />
+                            {row.timelineShortLabel}
+                          </span>
                         </div>
 
                         <h3 className="font-display text-xl font-medium leading-snug text-[#1C1917]">
@@ -1437,74 +1552,120 @@ export function DashboardRouteComponent() {
                 </div>
               ) : (
                 <ul className="mt-5 space-y-2.5">
-                  {notifications.map((notif) => (
-                    <li
-                      key={notif.id}
-                      className={`rounded-xl border p-4 text-xs ${
-                        notif.is_read
-                          ? 'border-[#E6DFD3] bg-[#F3EFE6]/50'
-                          : 'border-[#B85D19]/35 bg-white'
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          {!notif.is_read && (
-                            <span
-                              className="h-2 w-2 shrink-0 rounded-full bg-[#B85D19]"
-                              aria-label="Unread alert"
-                            />
-                          )}
-                          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
-                            {notif.listing_type === 'service'
-                              ? ui('New Service', 'Huduma Mpya', 'Nuevo Servicio')
-                              : ui('New Opportunity', 'Fursa Mpya', 'Nueva Oportunidad')}
+                  {notifications.map((notif) => {
+                    const isExpiryWarning = notif.notification_type === 'expiry_warning'
+                    const matchingRow = isExpiryWarning
+                      ? unifiedListings.find(
+                          (item) =>
+                            item.id === notif.listing_id &&
+                            item.type === notif.listing_type,
+                        )
+                      : undefined
+                    return (
+                      <li
+                        key={notif.id}
+                        className={`rounded-xl border p-4 text-xs ${
+                          isExpiryWarning
+                            ? 'border-[#B85D19]/60 bg-[#FDF6EE]'
+                            : notif.is_read
+                              ? 'border-[#E6DFD3] bg-[#F3EFE6]/50'
+                              : 'border-[#B85D19]/35 bg-white'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            {!notif.is_read && (
+                              <span
+                                className="h-2 w-2 shrink-0 rounded-full bg-[#B85D19]"
+                                aria-label="Unread alert"
+                              />
+                            )}
+                            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B85D19]">
+                              {isExpiryWarning
+                                ? ui(
+                                    'Pre-Expiry Extension Notice',
+                                    'Tahadhari ya Kuisha Muda',
+                                    'Aviso de Vencimiento Próximo',
+                                  )
+                                : notif.listing_type === 'service'
+                                  ? ui('New Service', 'Huduma Mpya', 'Nuevo Servicio')
+                                  : ui('New Opportunity', 'Fursa Mpya', 'Nueva Oportunidad')}
+                            </span>
+                          </div>
+                          <span className="font-mono text-[10px] text-[#57534E] tabular-nums">
+                            {formatDate(notif.created_at)}
                           </span>
                         </div>
-                        <span className="font-mono text-[10px] text-[#57534E] tabular-nums">
-                          {formatDate(notif.created_at)}
-                        </span>
-                      </div>
 
-                      <p className="mt-1.5 font-display text-base font-medium text-[#1C1917]">
-                        {notif.title}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#57534E]">
-                        {ui('Published by', 'Imechapishwa na', 'Publicado por')}{' '}
-                        <strong className="font-medium text-[#1C1917]">
-                          {notif.counterparty_name || ui('Verified Counterparty', 'Mshirika Aliyethibitishwa', 'Contraparte Verificada')}
-                        </strong>
-                      </p>
-
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFEAE0] pt-2.5">
-                        <Link
-                          to={
-                            notif.listing_type === 'service'
-                              ? '/services'
-                              : '/opportunities'
-                          }
-                          search={
-                            notif.listing_type === 'opportunity'
-                              ? { q: notif.title }
-                              : undefined
-                          }
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#B85D19] hover:underline"
-                        >
-                          <span>{ui('View Listing', 'Tazama Tangazo', 'Ver Anuncio')}</span>
-                          <ArrowRight size={12} />
-                        </Link>
-                        {!notif.is_read && (
-                          <button
-                            type="button"
-                            disabled={busyId === notif.id}
-                            onClick={() => void handleMarkNotificationRead(notif.id)}
-                            className="rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-2.5 py-1 text-[11px] font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] disabled:opacity-50"
-                          >
-                            {ui('Mark as read', 'Weka imesomwa', 'Marcar leído')}
-                          </button>
+                        <p className="mt-1.5 font-display text-base font-medium text-[#1C1917]">
+                          {notif.title}
+                        </p>
+                        {isExpiryWarning && notif.message ? (
+                          <p className="mt-1 leading-relaxed text-[#44403C]">
+                            {notif.message}
+                          </p>
+                        ) : (
+                          <p className="mt-0.5 text-xs text-[#57534E]">
+                            {ui('Published by', 'Imechapishwa na', 'Publicado por')}{' '}
+                            <strong className="font-medium text-[#1C1917]">
+                              {notif.counterparty_name || ui('Verified Counterparty', 'Mshirika Aliyethibitishwa', 'Contraparte Verificada')}
+                            </strong>
+                          </p>
                         )}
-                      </div>
-                    </li>
-                  ))}
+
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFEAE0] pt-2.5">
+                          {isExpiryWarning ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveTab('listings')
+                                if (matchingRow) {
+                                  openEditModal(matchingRow)
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#B85D19] px-3 py-1.5 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#9E4D12]"
+                            >
+                              <Edit3 size={12} />
+                              <span>
+                                {ui(
+                                  'Extend Deadline / Edit Listing',
+                                  'Ongeza Muda / Hariri Tangazo',
+                                  'Extender Plazo / Editar',
+                                )}
+                              </span>
+                            </button>
+                          ) : (
+                            <Link
+                              to={
+                                notif.listing_type === 'service'
+                                  ? '/services'
+                                  : '/opportunities'
+                              }
+                              search={
+                                notif.listing_type === 'opportunity'
+                                  ? { q: notif.title }
+                                  : undefined
+                              }
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#B85D19] hover:underline"
+                            >
+                              <span>{ui('View Listing', 'Tazama Tangazo', 'Ver Anuncio')}</span>
+                              <ArrowRight size={12} />
+                            </Link>
+                          )}
+                          {!notif.is_read && (
+                            <button
+                              type="button"
+                              disabled={busyId === notif.id}
+                              onClick={() => void handleMarkNotificationRead(notif.id)}
+                              className="rounded-lg border border-[#DDD4C4] bg-[#FAF8F5] px-2.5 py-1 text-[11px] font-semibold text-[#1C1917] transition hover:border-[#B85D19] hover:text-[#B85D19] disabled:opacity-50"
+                            >
+                              {ui('Mark as read', 'Weka imesomwa', 'Marcar leído')}
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    )
+                  })}
                 </ul>
               )}
             </div>
@@ -2341,6 +2502,78 @@ export function DashboardRouteComponent() {
                   onChange={(e) => setEditDescription(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-[#DDD4C4] bg-white px-3.5 py-2.5 text-sm text-[#1C1917] focus:border-[#B85D19] focus:outline-none focus:ring-2 focus:ring-[#B85D19]/20"
                 />
+              </div>
+
+              {/* Flexible Timeline Extension / Switch to Ongoing */}
+              <div className="rounded-xl border border-[#DDD4C4] bg-[#F3EFE6]/70 p-4">
+                <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                  {ui('Listing Timeline and Auto-Expiry', 'Muda wa Tangazo na Kuisha Kiotomatiki', 'Plazo del Anuncio')}
+                </span>
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    aria-pressed={editTimelineMode === 'deadline'}
+                    onClick={() => {
+                      setEditTimelineMode('deadline')
+                      if (!editDeadlineLocal) {
+                        setEditDeadlineLocal(buildDefaultDeadlineLocalValue(30))
+                      }
+                    }}
+                    className={`rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
+                      editTimelineMode === 'deadline'
+                        ? 'border-[#B85D19] bg-white text-[#9A470E]'
+                        : 'border-[#DDD4C4] bg-[#FAF8F5] text-[#57534E] hover:border-[#B85D19]/60'
+                    }`}
+                  >
+                    {ui('Custom Closing Deadline', 'Tarehe Maalum ya Mwisho', 'Fecha Límite Personalizada')}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={editTimelineMode === 'ongoing'}
+                    onClick={() => setEditTimelineMode('ongoing')}
+                    className={`rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
+                      editTimelineMode === 'ongoing'
+                        ? 'border-[#B85D19] bg-white text-[#9A470E]'
+                        : 'border-[#DDD4C4] bg-[#FAF8F5] text-[#57534E] hover:border-[#B85D19]/60'
+                    }`}
+                  >
+                    {ui('Ongoing / Open-Ended', 'Endelevu / Bila Mwisho', 'Continuo / Sin Fecha Límite')}
+                  </button>
+                </div>
+
+                {editTimelineMode === 'deadline' ? (
+                  <div className="mt-3">
+                    <label
+                      htmlFor="edit-listing-deadline"
+                      className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#57534E]"
+                    >
+                      {ui('Closing Date and Time *', 'Tarehe na Saa ya Mwisho *', 'Fecha y Hora de Cierre *')}
+                    </label>
+                    <input
+                      id="edit-listing-deadline"
+                      type="datetime-local"
+                      required
+                      value={editDeadlineLocal}
+                      onChange={(e) => setEditDeadlineLocal(e.target.value)}
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-[#DDD4C4] bg-white px-3 py-2 font-mono text-sm text-[#1C1917] focus:border-[#B85D19] focus:outline-none focus:ring-2 focus:ring-[#B85D19]/20"
+                    />
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#57534E]">
+                      {ui(
+                        'Extending the deadline resets pre-expiry notices and prevents automatic removal.',
+                        'Kuongeza muda kutarejesha arifa za kabla ya kuisha na kuzuia tangazo kufutwa kiotomatiki.',
+                        'Extender el plazo evita la eliminación automática del anuncio.',
+                      )}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-2.5 text-[11px] leading-relaxed text-[#57534E]">
+                    {ui(
+                      'Ongoing / Open-Ended listings stay active continuously without automatic expiration.',
+                      'Matangazo ya Endelevu / Bila Mwisho hubaki hai bila kufutwa kiotomatiki.',
+                      'Los anuncios Continuos permanecen activos sin vencimiento automático.',
+                    )}
+                  </p>
+                )}
               </div>
             </div>
 

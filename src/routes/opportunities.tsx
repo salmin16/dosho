@@ -55,6 +55,10 @@ import {
   type OpportunityStatusSelection,
   type OpportunityTenementSelection,
 } from '../lib/opportunityFilters'
+import {
+  formatListingTimelineLabel,
+  getPriorityBadgeLabel,
+} from '../lib/listingLifecycle'
 import type { UserListedProject, UserOpportunityRecord } from '../types/database'
 
 type SearchParams = {
@@ -108,7 +112,7 @@ function buildInitialFiltersFromSearch(search: SearchParams): OpportunitiesFilte
 }
 
 function Opportunities() {
-  const { t, tv, localizeProject } = useI18n()
+  const { t, tv, lang, localizeProject } = useI18n()
   const { session } = useAuthState()
   const { isPaidActive, subscriptionTier } = useSubscription()
   const search = Route.useSearch()
@@ -940,6 +944,9 @@ function Opportunities() {
                       opp.is_redacted_tender || details?.redacted === true,
                     )
 
+                    const priorityBadge = getPriorityBadgeLabel(opp, lang)
+                    const timelineInfo = formatListingTimelineLabel(opp, lang)
+
                     if (isRedacted) {
                       const regionOnly =
                         typeof details?.region === 'string' && details.region.trim()
@@ -950,7 +957,8 @@ function Opportunities() {
                           key={`opp-${opp.id}`}
                           title={opp.title}
                           region={regionOnly}
-                          deadline={opp.deadline}
+                          deadline={timelineInfo.shortLabel}
+                          priorityBadge={priorityBadge}
                           referenceCode={opp.reference_code}
                           onClick={() =>
                             setActiveLiveDossier(buildLiveOpportunityDossier(opp))
@@ -988,6 +996,9 @@ function Opportunities() {
                             ? 'Procurement / Subcontract Tender'
                             : null
                         }
+                        priorityBadge={priorityBadge}
+                        timelineLabel={timelineInfo.shortLabel}
+                        isExpiringSoon={timelineInfo.isExpiringSoon}
                         onClick={() => setActiveLiveDossier(buildLiveOpportunityDossier(opp))}
                       />
                     )

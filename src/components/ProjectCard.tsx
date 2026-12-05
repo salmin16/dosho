@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Calendar, Lock, MapPin } from 'lucide-react'
+import { Calendar, Clock, Lock, MapPin, Sparkles } from 'lucide-react'
 import type { Project } from '../data/fixtures'
 import { img } from '../lib/img'
 import { useI18n } from '../i18n'
@@ -46,6 +46,9 @@ interface EditorialOpportunityCardProps {
   counterpartyId?: string | null
   counterpartyRole?: string | null
   modeLabel?: string | null
+  priorityBadge?: string | null
+  timelineLabel?: string | null
+  isExpiringSoon?: boolean
   layout?: 'grid' | 'row'
   onClick?: () => void
   to?: '/opportunities/$projectId'
@@ -60,12 +63,14 @@ export function AnonymizedTenderCard({
   title,
   region,
   deadline,
+  priorityBadge,
   referenceCode,
   onClick,
 }: {
   title: string
   region: string
   deadline?: string | null
+  priorityBadge?: string | null
   referenceCode?: string | null
   onClick: () => void
 }) {
@@ -73,7 +78,15 @@ export function AnonymizedTenderCard({
     <article className="group flex w-full flex-col rounded-xl border border-[#DDD4C4] bg-[#FAF8F5] text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B85D19]/60 hover:shadow-[0_12px_28px_-12px_rgba(24,24,27,0.12)]">
       <div className="flex flex-1 flex-col p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <VerifiedCounterpartyBadge size="xs" />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <VerifiedCounterpartyBadge size="xs" />
+            {priorityBadge && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#B85D19]/35 bg-[#FDF6EE] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#9A470E]">
+                <Sparkles size={10} className="shrink-0 text-[#B85D19]" />
+                {priorityBadge}
+              </span>
+            )}
+          </div>
           <span className="inline-flex items-center gap-1 rounded-full border border-[#DDD4C4] bg-[#F3EFE6] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#57534E]">
             <Lock size={10} className="text-[#B85D19]" />
             Subcontract Tender
@@ -144,6 +157,9 @@ export function EditorialOpportunityCard({
   counterpartyId,
   counterpartyRole,
   modeLabel,
+  priorityBadge,
+  timelineLabel,
+  isExpiringSoon = false,
   layout = 'grid',
   onClick,
   to,
@@ -195,6 +211,28 @@ export function EditorialOpportunityCard({
           {issuer}
         </p>
       </div>
+      {(priorityBadge || timelineLabel) && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          {priorityBadge && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#B85D19]/35 bg-[#FDF6EE] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#9A470E]">
+              <Sparkles size={10} className="shrink-0 text-[#B85D19]" />
+              {priorityBadge}
+            </span>
+          )}
+          {timelineLabel && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-semibold tabular-nums ${
+                isExpiringSoon
+                  ? 'border-[#B85D19]/50 bg-[#FDF1E6] text-[#9A470E]'
+                  : 'border-[#DDD4C4] bg-[#F3EFE6] text-[#57534E]'
+              }`}
+            >
+              <Clock size={10} className="shrink-0 text-[#B85D19]" />
+              {timelineLabel}
+            </span>
+          )}
+        </div>
+      )}
     </>
   )
 

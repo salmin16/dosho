@@ -3,10 +3,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight,
   BadgeCheck,
+  Clock,
   Crosshair,
   Info,
   MapPin,
   RotateCcw,
+  Sparkles,
 } from 'lucide-react'
 import {
   MINERALS,
@@ -46,6 +48,13 @@ import {
 } from '../lib/tanzaniaCoordinates'
 import { useI18n } from '../i18n'
 import { formatCurrencyFromUsd } from '../lib/currency'
+import {
+  compareListingsByPriorityAndDeadline,
+  formatListingTimelineLabel,
+  getPriorityBadgeLabel,
+  isListingExpired,
+  resolveListingPriorityRank,
+} from '../lib/listingLifecycle'
 import type { UserListedProject, UserOpportunityRecord } from '../types/database'
 
 export const Route = createFileRoute('/map')({
@@ -59,6 +68,10 @@ interface MappedCatalogItem {
   precisionLabel: 'Exact GPS coordinates' | 'District-level location'
   liveDossier?: CounterpartyDossierData
   isLiveRecord?: boolean
+  priorityRank?: 1 | 2 | 3
+  priorityBadge?: string | null
+  timelineLabel?: string | null
+  isExpiringSoon?: boolean
 }
 
 function liveOpportunityToProject(opp: UserOpportunityRecord): {
@@ -264,7 +277,7 @@ function liveProjectToProject(proj: UserListedProject): {
 }
 
 function MapPage() {
-  const { t, tv, localizeProject } = useI18n()
+  const { t, tv, lang, localizeProject } = useI18n()
   const { session, isAdmin, loading: authLoading } = useAuthState()
   const {
     isPaidActive,
@@ -297,17 +310,21 @@ function MapPage() {
     let active = true
     void fetchApprovedPublicOpportunities().then((res) => {
       if (!active) return
-      // Exclude redacted procurement tenders from GIS map pins
+      // Exclude expired posts and redacted procurement tenders from GIS map pins;
+      // rank deterministically by Subscription Tier Priority -> Timed Deadlines -> Newest
       setLiveOpps(
-        res.opportunities.filter(
-          (opp) =>
-            !opp.is_redacted_tender &&
-            !(
-              opp.structured_details &&
-              typeof opp.structured_details === 'object' &&
-              (opp.structured_details as Record<string, unknown>).redacted === true
-            ),
-        ),
+        res.opportunities
+          .filter(
+            (opp) =>
+              !isListingExpired(opp) &&
+              !opp.is_redacted_tender &&
+              !(
+                opp.structured_details &&
+                typeof opp.structured_details === 'object' &&
+                (opp.structured_details as Record<string, unknown>).redacted === true
+              ),
+          )
+          .sort(compareListingsByPriorityAndDeadline),
       )
       setLiveProjects(res.projects)
     })
@@ -327,7 +344,7 @@ function MapPage() {
     [selectedRegion],
   )
 
-  // Combine fixture projects + live verified records & resolve exact GPS vs District-level pins
+  // Combine live subscriber priority listings first + fixture projects, resolving exact GPS vs District-level pins
   const mappedCatalog = useMemo<MappedCatalogItem[]>(() => {
     const rawEntries: Array<{
       id: string
@@ -339,18 +356,14 @@ function MapPage() {
       project: Project
       liveDossier?: CounterpartyDossierData
       isLiveRecord?: boolean
+      priorityRank?: 1 | 2 | 3
+      priorityBadge?: string | null
+      timelineLabel?: string | null
+      isExpiringSoon?: boolean
     }> = [
-      ...PROJECTS.map((p) => ({
-        id: p.id,
-        region: p.region,
-        district: p.district,
-        lat: p.lat,
-        lng: p.lng,
-        hasExactGps: p.locationDisclosure === 'Exact on NDA',
-        project: p,
-      })),
       ...liveOpps.map((opp) => {
         const converted = liveOpportunityToProject(opp)
+        const timelineInfo = formatListingTimelineLabel(opp, lang)
         return {
           id: converted.project.id,
           region: converted.project.region,
@@ -361,6 +374,10 @@ function MapPage() {
           project: converted.project,
           liveDossier: buildLiveOpportunityDossier(opp),
           isLiveRecord: true,
+          priorityRank: resolveListingPriorityRank(opp),
+          priorityBadge: getPriorityBadgeLabel(opp, lang),
+          timelineLabel: timelineInfo.shortLabel,
+          isExpiringSoon: timelineInfo.isExpiringSoon,
         }
       }),
       ...liveProjects.map((proj) => {
@@ -375,8 +392,19 @@ function MapPage() {
           project: converted.project,
           liveDossier: buildLiveProjectDossier(proj),
           isLiveRecord: true,
+          priorityRank: 3 as const,
         }
       }),
+      ...PROJECTS.map((p) => ({
+        id: p.id,
+        region: p.region,
+        district: p.district,
+        lat: p.lat,
+        lng: p.lng,
+        hasExactGps: p.locationDisclosure === 'Exact on NDA',
+        project: p,
+        priorityRank: 3 as const,
+      })),
     ]
 
     const resolvedCoords = resolveMapCoordinatesForItems(rawEntries)
@@ -395,9 +423,13 @@ function MapPage() {
         precisionLabel: coord?.precisionLabel ?? 'District-level location',
         liveDossier: entry.liveDossier,
         isLiveRecord: entry.isLiveRecord,
+        priorityRank: entry.priorityRank,
+        priorityBadge: entry.priorityBadge,
+        timelineLabel: entry.timelineLabel,
+        isExpiringSoon: entry.isExpiringSoon,
       }
     })
-  }, [liveOpps, liveProjects])
+  }, [liveOpps, liveProjects, lang])
 
   const filteredCatalog = useMemo(
     () =>
@@ -650,8 +682,20 @@ function MapPage() {
                     </span>
                   </p>
 
-                  {/* Coordinate Precision Indicator */}
+                  {/* Coordinate Precision, Subscriber Priority & Timeline Indicators */}
                   <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    {currentItem.priorityBadge && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-gold/55 bg-gold/20 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-gold">
+                        <Sparkles size={10} />
+                        {currentItem.priorityBadge}
+                      </span>
+                    )}
+                    {currentItem.timelineLabel && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-paper/20 bg-paper/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-paper/85 tabular-nums">
+                        <Clock size={10} className="text-gold" />
+                        {currentItem.timelineLabel}
+                      </span>
+                    )}
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold ${
                         currentItem.precision === 'exact_gps'
@@ -761,13 +805,21 @@ function MapPage() {
                         <div className="min-w-0 flex-1">
                           <span className="block truncate font-medium">{p.title}</span>
                           <span className="mt-0.5 block truncate font-mono text-[10px] text-paper/50">
-                            {p.district}, {p.region} · {item.precisionLabel}
+                            {p.district}, {p.region} · {item.timelineLabel || item.precisionLabel}
                           </span>
                         </div>
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#B85D19]/40 bg-[#FAF8F5] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#B85D19]">
-                          <BadgeCheck size={10} className="shrink-0" />
-                          Verified
-                        </span>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {item.priorityRank && item.priorityRank <= 2 && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-gold/55 bg-gold/20 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-gold">
+                              <Sparkles size={9} className="shrink-0" />
+                              {item.priorityRank === 1 ? 'JV Priority' : 'Pro Priority'}
+                            </span>
+                          )}
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#B85D19]/40 bg-[#FAF8F5] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#B85D19]">
+                            <BadgeCheck size={10} className="shrink-0" />
+                            Verified
+                          </span>
+                        </div>
                       </button>
                     </li>
                   )
