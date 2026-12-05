@@ -436,6 +436,61 @@ export type Database = {
         }
         Relationships: []
       }
+      listing_expiry_email_queue: {
+        Row: {
+          attempts: number
+          created_at: string
+          deadline_at: string
+          edit_url: string
+          id: string
+          last_error: string | null
+          listing_id: string
+          listing_title: string
+          listing_type: string
+          recipient_email: string
+          recipient_name: string | null
+          reference_code: string | null
+          sent_at: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          created_at?: string
+          deadline_at: string
+          edit_url: string
+          id?: string
+          last_error?: string | null
+          listing_id: string
+          listing_title: string
+          listing_type: string
+          recipient_email: string
+          recipient_name?: string | null
+          reference_code?: string | null
+          sent_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          deadline_at?: string
+          edit_url?: string
+          id?: string
+          last_error?: string | null
+          listing_id?: string
+          listing_title?: string
+          listing_type?: string
+          recipient_email?: string
+          recipient_name?: string | null
+          reference_code?: string | null
+          sent_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       listing_inquiries: {
         Row: {
           created_at: string
@@ -537,6 +592,40 @@ export type Database = {
           local_content_ref?: string | null
           owner_id?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      listing_storage_cleanup_queue: {
+        Row: {
+          bucket_name: string
+          created_at: string
+          id: string
+          listing_id: string
+          listing_type: string
+          processed_at: string | null
+          status: string
+          storage_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          bucket_name?: string
+          created_at?: string
+          id?: string
+          listing_id: string
+          listing_type: string
+          processed_at?: string | null
+          status?: string
+          storage_path: string
+        }
+        Update: {
+          bucket_name?: string
+          created_at?: string
+          id?: string
+          listing_id?: string
+          listing_type?: string
+          processed_at?: string | null
+          status?: string
+          storage_path?: string
         }
         Relationships: []
       }
@@ -660,15 +749,20 @@ export type Database = {
           category: string
           compensation_usd: number
           created_at: string
-          deadline: string
+          deadline: string | null
+          deadline_at: string | null
           deliverables: NonNullable<Json>
           description: string
+          expiry_notified_at: string | null
           id: string
           is_featured: boolean
           location: string
           moderation_notes: string | null
           opportunity_mode: string
           organization: string
+          priority_rank: number
+          published_at: string
+          publisher_tier: string
           reference_code: string
           rejection_reason: string | null
           requirements: string[]
@@ -688,15 +782,20 @@ export type Database = {
           category: string
           compensation_usd?: number
           created_at?: string
-          deadline: string
+          deadline?: string | null
+          deadline_at?: string | null
           deliverables?: NonNullable<Json>
           description: string
+          expiry_notified_at?: string | null
           id?: string
           is_featured?: boolean
           location: string
           moderation_notes?: string | null
           opportunity_mode?: string
           organization: string
+          priority_rank?: number
+          published_at?: string
+          publisher_tier?: string
           reference_code: string
           rejection_reason?: string | null
           requirements?: string[]
@@ -715,15 +814,20 @@ export type Database = {
           category?: string
           compensation_usd?: number
           created_at?: string
-          deadline?: string
+          deadline?: string | null
+          deadline_at?: string | null
           deliverables?: NonNullable<Json>
           description?: string
+          expiry_notified_at?: string | null
           id?: string
           is_featured?: boolean
           location?: string
           moderation_notes?: string | null
           opportunity_mode?: string
           organization?: string
+          priority_rank?: number
+          published_at?: string
+          publisher_tier?: string
           reference_code?: string
           rejection_reason?: string | null
           requirements?: string[]
@@ -1146,13 +1250,18 @@ export type Database = {
           attachments: NonNullable<Json>
           certifications: string
           created_at: string
+          deadline_at: string | null
           estimated_rate_usd: number
           expertise_area: string
+          expiry_notified_at: string | null
           id: string
           is_featured: boolean
           moderation_notes: string | null
           portfolio_links: string
+          priority_rank: number
           provider_organization: string
+          published_at: string
+          publisher_tier: string
           rate_or_pricing_model: string
           reference_code: string
           regional_coverage: string
@@ -1172,13 +1281,18 @@ export type Database = {
           attachments?: NonNullable<Json>
           certifications?: string
           created_at?: string
+          deadline_at?: string | null
           estimated_rate_usd?: number
           expertise_area: string
+          expiry_notified_at?: string | null
           id?: string
           is_featured?: boolean
           moderation_notes?: string | null
           portfolio_links?: string
+          priority_rank?: number
           provider_organization: string
+          published_at?: string
+          publisher_tier?: string
           rate_or_pricing_model: string
           reference_code: string
           regional_coverage?: string
@@ -1197,13 +1311,18 @@ export type Database = {
           attachments?: NonNullable<Json>
           certifications?: string
           created_at?: string
+          deadline_at?: string | null
           estimated_rate_usd?: number
           expertise_area?: string
+          expiry_notified_at?: string | null
           id?: string
           is_featured?: boolean
           moderation_notes?: string | null
           portfolio_links?: string
+          priority_rank?: number
           provider_organization?: string
+          published_at?: string
+          publisher_tier?: string
           rate_or_pricing_model?: string
           reference_code?: string
           regional_coverage?: string
@@ -1398,36 +1517,51 @@ export type Database = {
       }
       user_notifications: {
         Row: {
+          action_url: string | null
           counterparty_id: string
           counterparty_name: string | null
           created_at: string
+          deadline_at: string | null
+          email_queued_at: string | null
           id: string
           is_read: boolean
           listing_id: string
           listing_type: string
+          message: string | null
+          notification_type: string
           title: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          action_url?: string | null
           counterparty_id: string
           counterparty_name?: string | null
           created_at?: string
+          deadline_at?: string | null
+          email_queued_at?: string | null
           id?: string
           is_read?: boolean
           listing_id: string
           listing_type: string
+          message?: string | null
+          notification_type?: string
           title: string
           user_id: string
         }
         Update: {
+          action_url?: string | null
           counterparty_id?: string
           counterparty_name?: string | null
           created_at?: string
+          deadline_at?: string | null
+          email_queued_at?: string | null
           id?: string
           is_read?: boolean
           listing_id?: string
           listing_type?: string
+          message?: string | null
+          notification_type?: string
           title?: string
           user_id?: string
         }
@@ -1796,6 +1930,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      get_public_services_feed: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_user_entitlement: { Args: { uid: string }; Returns: Json }
       get_user_entitlements: { Args: { uid: string }; Returns: Json }
       has_approved_jv_data_room_access: {
@@ -1823,12 +1961,22 @@ export type Database = {
       }
       owner_update_listing_details: {
         Args: {
+          p_deadline_at?: string
           p_description: string
           p_listing_id: string
           p_listing_type: string
           p_location: string
           p_title: string
+          p_update_deadline?: boolean
         }
+        Returns: Json
+      }
+      process_listing_expiry_notices: {
+        Args: { p_window_hours?: number }
+        Returns: Json
+      }
+      purge_expired_listings: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       reconcile_clickpesa_payment: {
@@ -1838,6 +1986,14 @@ export type Database = {
           p_signature_verified: boolean
         }
         Returns: Json
+      }
+      resolve_publisher_priority: {
+        Args: { uid: string }
+        Returns: {
+          is_priority: boolean
+          priority_rank: number
+          tier: string
+        }[]
       }
       resolve_verified_counterparty_avatars: {
         Args: { p_user_ids: string[] }
@@ -1853,6 +2009,10 @@ export type Database = {
           slug: string
           user_id: string
         }[]
+      }
+      run_listing_lifecycle_maintenance: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       slugify_counterparty_name: { Args: { p_raw: string }; Returns: string }
       update_my_profile_avatar: {
